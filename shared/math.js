@@ -78,3 +78,23 @@ export function pathDist(px, pz, pts) {
   }
   return { d: best, along };
 }
+
+/** Point a given distance along a polyline. */
+export function pointAlong(pts, dist) {
+  for (let i = 0; i < pts.length - 1; i++) {
+    const a = pts[i], b = pts[i + 1];
+    const l = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    if (dist <= l) return { x: a[0] + ((b[0] - a[0]) * dist) / l, z: a[1] + ((b[1] - a[1]) * dist) / l };
+    dist -= l;
+  }
+  const e = pts[pts.length - 1];
+  return { x: e[0], z: e[1] };
+}
+/** Where to aim from (x, z): the hole when it is close, otherwise a point further along the course's route. */
+export function aimPoint(course, x, z) {
+  const h = course.hole;
+  if (Math.hypot(h.x - x, h.z - z) < 85) return { x: h.x, z: h.z };
+  const pd = pathDist(x, z, course.path);
+  const p = pointAlong(course.path, pd.along + 55);
+  return Math.hypot(p.x - h.x, p.z - h.z) < 30 ? { x: h.x, z: h.z } : p;
+}

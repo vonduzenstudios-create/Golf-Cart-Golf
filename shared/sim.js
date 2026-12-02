@@ -3,7 +3,7 @@
 // copy on online clients, which is why every bit of state can be serialized and restored.
 import RAPIER from '@dimforge/rapier3d-compat';
 import { DT, GRAVITY, CART, BALL, RULES, SURF_INFO, SURF } from './constants.js';
-import { clamp, add, sub, scale, dot, cross, len, norm, addScaled, qRotate, qConj, qYaw, qMul, qFromAxisAngle, yawFromDir } from './math.js';
+import { clamp, add, sub, scale, dot, cross, len, norm, addScaled, qRotate, qConj, qYaw, qMul, qFromAxisAngle, yawFromDir, aimPoint } from './math.js';
 import { buildTerrain } from './terrain.js';
 import { propSolids } from './courses/index.js';
 
@@ -152,7 +152,8 @@ export class Game {
   placeBehindBall(cart, ball) {
     const c = this.course;
     const bp = ball.body.translation();
-    const dir = norm({ x: c.hole.x - bp.x, y: 0, z: c.hole.z - bp.z });
+    const ap = aimPoint(c, bp.x, bp.z);
+    const dir = norm({ x: ap.x - bp.x, y: 0, z: ap.z - bp.z });
     const base = Math.atan2(dir.x, dir.z);
     for (const dist of [13, 10, 7.5, 5.5]) for (const off of [0, 0.4, -0.4, 0.85, -0.85, 1.4, -1.4, 2.2, -2.2, Math.PI]) {
       const a = base + off;
@@ -431,7 +432,7 @@ export class Game {
     const v = body.linvel();
     const s = len(v);
     if (s > BALL.maxSpeed) body.setLinvel(scale(v, BALL.maxSpeed / s), true);
-    if (b.grounded && s < 0.55) b.restT += DT; else b.restT = 0;
+    if (b.grounded && s < 0.8) b.restT += DT; else b.restT = 0;
     if (b.restT > 0.5) { body.setLinvel({ x: 0, y: 0, z: 0 }, false); body.setAngvel({ x: 0, y: 0, z: 0 }, false); }
     if (this.authoritative && b.grounded && this.tick % 15 === 0) {
       const p = body.translation();

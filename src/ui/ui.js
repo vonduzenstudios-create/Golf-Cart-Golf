@@ -1,0 +1,278 @@
+// DOM user interface: menus, lobby, HUD, scorecards.
+import { COURSES } from '../../shared/courses/index.js';
+import { PLAYER_COLORS, RULES } from '../../shared/constants.js';
+import { sound } from '../optional.js';
+
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const el = (html) => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild; };
+const SWATCH = { green: 'linear-gradient(#bfe6ff 45%, #6ec24f 45%)', sky: 'linear-gradient(#9fd6ff 55%, #fff 55% 62%, #78cc55 62%)', christmas: 'linear-gradient(#2b3f7a 45%, #f2f7ff 45%)' };
+
+const CONTROLS = `
+<table class="keys">
+<tr><td><kbd>W</kbd> <kbd>S</kbd></td><td>Drive and reverse. In the air: tilt forward and back</td></tr>
+<tr><td><kbd>A</kbd> <kbd>D</kbd></td><td>Steer. In the air: turn</td></tr>
+<tr><td><kbd>Shift</kbd> or left click</td><td>Boost</td></tr>
+<tr><td><kbd>Space</kbd> or right click</td><td>Jump. Press again in the air for a double jump, or with a direction for a flip</td></tr>
+<tr><td><kbd>C</kbd></td><td>Drift on the ground. In the air: hold with <kbd>A</kbd> <kbd>D</kbd> to roll (or <kbd>Q</kbd> <kbd>E</kbd>)</td></tr>
+<tr><td><kbd>V</kbd></td><td>Ball cam on and off</td></tr>
+<tr><td><kbd>R</kbd></td><td>Reset your cart</td></tr>
+<tr><td><kbd>H</kbd></td><td>Horn</td></tr>
+<tr><td><kbd>Tab</kbd></td><td>Scorecard</td></tr>
+<tr><td><kbd>Esc</kbd></td><td>Pause menu</td></tr>
+</table>
+<p class="muted">Gamepad: left stick steers, right trigger drives, left trigger reverses, A jumps, B or RB boosts, X or LB drifts and air rolls, Y toggles ball cam, Start pauses.</p>`;
+
+export class UI {
+  constructor(root, actions) {
+    this.root = root;
+    this.actions = actions;
+    this.screen = null;
+    this.hudEl = null;
+    this.name = localStorage.getItem('gcg.name') || '';
+    this.lastHudKey = '';
+  }
+
+  clearScreen() { if (this.screen) { this.screen.remove(); this.screen = null; } }
+  show(node) { this.clearScreen(); this.screen = node; this.root.appendChild(node); const f = node.querySelector('[autofocus]') || node.querySelector('button'); if (f) f.focus({ preventScroll: true }); return node; }
+  click(node, sel, fn) { for (const b of node.querySelectorAll(sel)) b.addEventListener('click', (e) => { sound.play('click'); fn(e, b); }); }
+  getName() { return this.name.trim() || 'Golfer'; }
+
+  // ------------------------------------------------------------ menus
+
+  menu(message = '') {
+    this.hideHud();
+    const n = this.show(el(`
+      <div class="screen">
+        <div class="logo">GOLF <span>CART</span><br>GOLF</div>
+        <div class="tag">Ram a giant golf ball with a golf cart. Get it in the hole.</div>
+        <div class="err">${esc(message)}</div>
+        <label class="field" style="color:#fff;text-shadow:0 2px 0 #1a1a22">Your name<input class="text" id="name" maxlength="14" placeholder="Golfer" value="${esc(this.name)}"></label>
+        <div class="col">
+          <button class="btn" data-a="solo" autofocus>Play solo</button>
+          <button class="btn alt" data-a="online">Play online</button>
+          <button class="btn plain" data-a="garage">Garage</button>
+          <button class="btn plain" data-a="how">How to play</button>
+        </div>
+        ${sound.available ? `<div class="row" style="color:#fff;font-weight:800;text-shadow:0 2px 0 #1a1a22">Music <input type="range" id="vm" min="0" max="1" step="0.05" value="${sound.getVolume('music')}"> Sound <input type="range" id="vs" min="0" max="1" step="0.05" value="${sound.getVolume('sfx')}"></div>` : ''}
+      </div>`));
+    n.querySelector('#name').addEventListener('input', (e) => { this.name = e.target.value; localStorage.setItem('gcg.name', this.name); });
+    n.querySelector('#vm')?.addEventListener('input', (e) => sound.setVolume('music', Number(e.target.value)));
+    n.querySelector('#vs')?.addEventListener('input', (e) => sound.setVolume('sfx', Number(e.target.value)));
+    this.click(n, '[data-a]', (e, b) => ({ solo: () => this.solo(), online: () => this.online(), garage: () => this.actions.garage(() => this.menu()), how: () => this.how(() => this.menu()) })[b.dataset.a]());
+  }
+
+  how(back) {
+    const n = this.show(el(`
+      <div class="screen"><div class="panel">
+        <h2>How to play</h2>
+        <p><b>Classic:</b> take turns. Drive into your ball to hit it; every ram is a stroke. Whoever is farthest from the hole goes next, once the ball has stopped. Fewest strokes wins.</p>
+        <p><b>Chaos:</b> everyone drives at once. Carts and balls all collide. First ball in the hole wins the hole.</p>
+        <p>Hit the ball faster to send it farther. Boost into it for a monster drive, tap it gently to putt.</p>
+        ${CONTROLS}
+        <div class="row" style="margin-top:12px"><button class="btn" data-a="back" autofocus>Back</button></div>
+      </div></div>`));
+    this.click(n, '[data-a]', back);
+  }
+
+  solo() {
+    const n = this.show(el(`
+      <div class="screen"><div class="panel">
+        <h2>Solo play</h2>
+        <p>Play for your best score. Pick a hole, or play all three.</p>
+        <div class="cards">${COURSES.map((c, i) => `<button class="card" data-h="${i}"><div class="swatch" style="background:${SWATCH[c.theme]}"></div><b>${esc(c.name)}</b>Par ${c.par}<small>${esc(c.describe || '')}</small></button>`).join('')}</div>
+        <div class="row" style="margin-top:16px"><button class="btn" data-h="all" autofocus>Play all 3 holes</button><button class="btn plain" data-h="back">Back</button></div>
+      </div></div>`));
+    this.click(n, '[data-h]', (e, b) => {
+      const h = b.dataset.h;
+      if (h === 'back') this.menu();
+      else this.actions.solo(h === 'all' ? COURSES.map((_, i) => i) : [Number(h)]);
+    });
+  }
+
+  online(message = '') {
+    const n = this.show(el(`
+      <div class="screen"><div class="panel">
+        <h2>Play online</h2>
+        <p>Start a room and share its code, or join a friend's room. 2 to 4 players.</p>
+        <div class="row" style="margin:14px 0"><button class="btn" data-a="create" autofocus>Create a room</button></div>
+        <div class="row"><input class="text code" id="code" maxlength="4" placeholder="CODE" aria-label="Room code"><button class="btn alt" data-a="join">Join room</button></div>
+        <div class="err" id="err">${esc(message)}</div>
+        <div class="row"><button class="btn plain small" data-a="back">Back</button></div>
+      </div></div>`));
+    const code = n.querySelector('#code');
+    const join = () => { const c = code.value.trim().toUpperCase(); if (c.length !== 4) { n.querySelector('#err').textContent = 'Enter the 4-letter room code.'; return; } this.actions.join(c); };
+    code.addEventListener('keydown', (e) => { if (e.key === 'Enter') join(); });
+    this.click(n, '[data-a]', (e, b) => ({ create: () => this.actions.create(), join, back: () => this.menu() })[b.dataset.a]());
+  }
+
+  connecting() {
+    this.show(el('<div class="screen"><div class="panel"><h2>Connecting…</h2><p>If the server was asleep it can take up to a minute to wake up.</p></div></div>'));
+  }
+
+  lobby(room, myId) {
+    const host = room.host === myId;
+    const n = this.show(el(`
+      <div class="screen"><div class="panel">
+        <h2>Room code</h2>
+        <div class="code-big">${esc(room.code)}</div>
+        <p class="muted" style="text-align:center">Friends open this page, choose Play online, and enter the code.</p>
+        <ul class="plist">${room.players.map((p) => `<li><span class="dot" style="background:${PLAYER_COLORS[p.slot % 4]}"></span>${esc(p.name)}${p.id === room.host ? ' <span class="muted">host</span>' : ''}${p.id === myId ? ' <span class="muted">(you)</span>' : ''}</li>`).join('')}</ul>
+        <div class="row"><button class="btn small ${room.mode === 'classic' ? 'on' : 'plain'}" data-a="classic" ${host ? '' : 'disabled'}>Classic</button><button class="btn small ${room.mode === 'chaos' ? 'on' : 'plain'}" data-a="chaos" ${host ? '' : 'disabled'}>Chaos</button></div>
+        <p class="muted" style="text-align:center">${room.mode === 'classic' ? 'Classic: take turns, fewest strokes wins.' : 'Chaos: everyone at once, first ball in the hole wins.'}</p>
+        <div class="row" style="margin-top:10px">
+          ${host ? '<button class="btn" data-a="start" autofocus>Start game</button>' : '<p><b>Waiting for the host to start…</b></p>'}
+        </div>
+        <div class="row" style="margin-top:10px"><button class="btn plain small" data-a="garage">Garage</button><button class="btn warn small" data-a="leave">Leave</button></div>
+      </div></div>`));
+    this.click(n, '[data-a]', (e, b) => ({
+      classic: () => this.actions.setMode('classic'), chaos: () => this.actions.setMode('chaos'), start: () => this.actions.start(),
+      garage: () => this.actions.garage(() => this.actions.backToLobby()), leave: () => this.actions.leave(),
+    })[b.dataset.a]());
+  }
+
+  pause(online) {
+    const n = this.show(el(`
+      <div class="screen"><div class="panel">
+        <h2>Paused</h2>
+        ${online ? '<p class="muted">The game keeps going for the other players.</p>' : ''}
+        ${CONTROLS}
+        <div class="row" style="margin-top:12px"><button class="btn" data-a="resume" autofocus>Resume</button><button class="btn warn" data-a="quit">Quit to menu</button></div>
+      </div></div>`));
+    this.click(n, '[data-a]', (e, b) => (b.dataset.a === 'resume' ? this.actions.resume() : this.actions.leave()));
+  }
+
+  /** Fallback garage used only when the customizer module is not in the build. */
+  simpleGarage(cfg, onDone) {
+    const n = this.show(el(`
+      <div class="screen"><div class="panel">
+        <h2>Garage</h2>
+        <div class="row"><label class="field">Paint<input type="color" id="p" value="${esc(cfg.paint || '#f4f1e8')}"></label><label class="field">Accent<input type="color" id="a" value="${esc(cfg.accent || '#2e7d32')}"></label></div>
+        <div class="row" style="margin-top:14px"><button class="btn" data-a="ok" autofocus>Done</button></div>
+      </div></div>`));
+    this.click(n, '[data-a]', () => onDone({ ...cfg, paint: n.querySelector('#p').value, accent: n.querySelector('#a').value }));
+  }
+
+  // ------------------------------------------------------------ HUD
+
+  showHud() {
+    this.clearScreen();
+    if (this.hudEl) return;
+    this.hudEl = el(`
+      <div class="hud">
+        <div class="tl"><b id="h-name"></b><span id="h-sub"></span></div>
+        <div class="tc" id="h-turn" hidden></div>
+        <div class="tr" id="h-players"></div>
+        <div class="bl"><b id="h-strokes"></b><span id="h-dist"></span></div>
+        <div class="br"><span id="h-speed"></span><div class="boostbar"><i id="h-boost"></i></div></div>
+        <div class="hint" id="h-hint"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> drive · <kbd>Shift</kbd> boost · <kbd>Space</kbd> jump · <kbd>V</kbd> ball cam · <kbd>Esc</kbd> more</div>
+        <div class="toasts" id="h-toasts"></div>
+        <div class="overlay" id="h-overlay"></div>
+      </div>`);
+    this.root.appendChild(this.hudEl);
+    this.q = (id) => this.hudEl.querySelector('#' + id);
+    setTimeout(() => { if (this.hudEl) this.q('h-hint').style.opacity = 0; }, 14000);
+  }
+  hideHud() { if (this.hudEl) { this.hudEl.remove(); this.hudEl = null; } this.lastHudKey = ''; }
+
+  setHole({ index, total, course, mode }) {
+    this.showHud();
+    this.q('h-name').textContent = course.name;
+    this.q('h-sub').textContent = `Hole ${index + 1} of ${total} · Par ${course.par} · ${mode === 'chaos' ? 'Chaos' : mode === 'solo' ? 'Solo' : 'Classic'}`;
+    this.q('h-overlay').innerHTML = '';
+    this.q('h-overlay').style.pointerEvents = 'none';
+    this.holeInfo = { index, total, course, mode };
+  }
+
+  toast(text, kind = '') {
+    if (!this.hudEl) return;
+    const box = this.q('h-toasts');
+    const t = el(`<div class="toast ${kind}">${esc(text)}</div>`);
+    box.appendChild(t);
+    while (box.children.length > 3) box.firstChild.remove();
+    setTimeout(() => t.remove(), 2700);
+  }
+  countdown(text) {
+    if (!this.hudEl) return;
+    const c = el(`<div class="count">${esc(text)}</div>`);
+    this.hudEl.appendChild(c);
+    setTimeout(() => c.remove(), 950);
+  }
+
+  update(s) {
+    if (!this.hudEl) return;
+    const r = s.rules;
+    this.q('h-boost').style.width = s.boost.toFixed(0) + '%';
+    const mine = r.strokes[s.myId] || 0;
+    // Throttle text updates to when something changed.
+    const key = [Math.round(s.speed), s.dist === null ? 'x' : Math.round(s.dist), r.phase, r.turn, r.turnPhase, Math.ceil(r.turnClock), JSON.stringify(r.strokes), JSON.stringify(r.done), s.showScores, Math.ceil(s.time), s.players.length].join('|');
+    if (key === this.lastHudKey) return;
+    this.lastHudKey = key;
+    this.q('h-speed').textContent = `${Math.round(s.speed * 3.6)} km/h`;
+    this.q('h-dist').textContent = s.dist === null ? 'In the hole' : `${Math.round(s.dist)} m to the hole`;
+    this.q('h-strokes').textContent = s.mode === 'chaos' ? `${mine} hit${mine === 1 ? '' : 's'}` : `Strokes: ${mine}`;
+    const turn = this.q('h-turn');
+    if (r.phase !== 'play') turn.hidden = true;
+    else if (s.mode === 'chaos') { turn.hidden = false; turn.className = 'tc'; const t = Math.ceil(s.time); turn.textContent = `First ball in wins · ${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`; }
+    else if (s.mode === 'solo') turn.hidden = true;
+    else if (r.turn === null || r.turnPhase === 'wait') turn.hidden = true;
+    else {
+      turn.hidden = false;
+      const me = r.turn === s.myId;
+      const nm = me ? 'Your turn' : `${(s.players.find((p) => p.id === r.turn) || { name: '?' }).name}'s turn`;
+      turn.className = 'tc' + (me ? ' mine' : '');
+      turn.textContent = r.turnPhase === 'aim' ? `${nm} · ${Math.max(0, Math.ceil(r.turnClock))}s` : `${nm} · ball in play`;
+    }
+    this.q('h-players').innerHTML = s.players.length < 2 ? '' : s.players.map((p) => {
+      const tot = (s.card[p.id] || []).reduce((a, b) => a + (b || 0), 0);
+      const val = s.mode === 'chaos' ? `${tot} won` : `${r.strokes[p.id] || 0}${r.done[p.id] ? ' ✓' : ''} <span class="muted">(${tot + (r.strokes[p.id] || 0)})</span>`;
+      return `<div class="${r.turn === p.id ? 'turn' : ''}">${esc(p.name)} · ${val}<span class="dot" style="background:${PLAYER_COLORS[p.slot % 4]}"></span></div>`;
+    }).join('');
+    const ov = this.q('h-overlay');
+    if (!this.cardPinned) ov.innerHTML = s.showScores ? `<div class="panel">${this.cardHtml(s.players, s.card, s.mode, s.myId, 'Scorecard', r)}</div>` : '';
+  }
+
+  cardHtml(players, card, mode, myId, title, liveRules) {
+    const n = this.holeInfo ? this.holeInfo.total : COURSES.length;
+    const chaos = mode === 'chaos';
+    const cell = (v, i) => {
+      if (v === undefined || v === null) return '–';
+      if (chaos) return v ? '★' : '·';
+      return v > RULES.maxStrokes ? `${RULES.maxStrokes}+` : String(v);
+    };
+    const rows = players.map((p) => {
+      const col = card[p.id] || [];
+      const total = col.reduce((a, b) => a + (b || 0), 0);
+      return { p, col, total };
+    }).sort((a, b) => (chaos ? b.total - a.total : a.total - b.total));
+    void liveRules;
+    return `<h2>${esc(title)}</h2><table class="score"><tr><th>Player</th>${Array.from({ length: n }, (_, i) => `<th>${i + 1}</th>`).join('')}<th>${chaos ? 'Wins' : 'Total'}</th></tr>
+      ${rows.map(({ p, col, total }) => `<tr class="${p.id === myId ? 'me' : ''}"><td><span class="dot" style="background:${PLAYER_COLORS[p.slot % 4]}"></span> ${esc(p.name)}</td>${Array.from({ length: n }, (_, i) => `<td>${cell(col[i], i)}</td>`).join('')}<td class="total">${total}</td></tr>`).join('')}
+      </table>`;
+  }
+
+  holeEnd({ players, card, mode, myId, last, headline }) {
+    if (!this.hudEl) return;
+    this.cardPinned = true;
+    this.q('h-overlay').innerHTML = `<div class="panel">${this.cardHtml(players, card, mode, myId, headline)}<p class="muted" style="text-align:center">${last ? 'Final results coming up…' : 'Next hole starting…'}</p></div>`;
+    setTimeout(() => { this.cardPinned = false; }, (RULES.holeEndDelay - 0.3) * 1000);
+  }
+
+  final({ players, card, mode, myId, again, menuLabel }) {
+    this.cardPinned = false;
+    const chaos = mode === 'chaos';
+    const totals = players.map((p) => ({ p, t: (card[p.id] || []).reduce((a, b) => a + (b || 0), 0) })).sort((a, b) => (chaos ? b.t - a.t : a.t - b.t));
+    let headline = 'Round complete';
+    if (players.length > 1 && totals.length) {
+      const tie = totals.length > 1 && totals[0].t === totals[1].t;
+      headline = tie ? "It's a tie!" : totals[0].p.id === myId ? 'You win!' : `${totals[0].p.name} wins!`;
+    } else if (totals.length && !chaos) {
+      const par = (this.holeInfo && this.holeInfo.total === COURSES.length) ? COURSES.reduce((a, c) => a + c.par, 0) : this.holeInfo.course.par;
+      const d = totals[0].t - par;
+      headline = `Round complete: ${totals[0].t} stroke${totals[0].t === 1 ? '' : 's'} (${d === 0 ? 'level par' : d > 0 ? `${d} over par` : `${-d} under par`})`;
+    }
+    this.hideHud();
+    const n = this.show(el(`<div class="screen"><div class="panel">${this.cardHtml(players, card, mode, myId, headline)}
+      <div class="row" style="margin-top:16px"><button class="btn" data-a="again" autofocus>${esc(menuLabel)}</button><button class="btn plain" data-a="menu">Main menu</button></div></div></div>`));
+    this.click(n, '[data-a]', (e, b) => (b.dataset.a === 'again' ? again() : this.actions.leave()));
+  }
+}

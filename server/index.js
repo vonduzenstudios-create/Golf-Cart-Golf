@@ -133,7 +133,7 @@ class Room {
     if (!m) return;
     if (m.over) { this.endMatch(); return; }
     for (const p of this.clients.values()) {
-      if (p.queue.length > 6) p.queue.splice(0, p.queue.length - 3);
+      if (p.queue.length > 14) p.queue.splice(0, p.queue.length - 4);
       const next = p.queue.shift();
       if (next) { p.input = next.i; p.ack = next.s; }
       if (p.input) m.game.setInput(p.id, p.input);
