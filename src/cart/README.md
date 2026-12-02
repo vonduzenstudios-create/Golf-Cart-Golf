@@ -15,7 +15,7 @@ Carts are built from `public/models/golf-cart.glb` (CC0, from the Cozy Cars Kit 
 
 ## Drivers
 
-The driver characters are rigged models in `public/models/drivers/*.glb`. `node scripts/build-drivers.mjs <folder of character .gltf files>` converts the uploaded glTF files: every character shares one rig and is only ever shown seated, so the last frame of `SitDown` is baked into the bones and all animations are dropped, then the mesh is quantised and meshopt-compressed (about 2 MB each becomes 50 to 130 KB). In the cart the steering wheel is moved within reach, the arms are bent onto it, and the head turns into corners in `updateCart`.
+The driver characters are rigged models in `public/models/drivers/*.glb`. `node scripts/build-drivers.mjs <folder of character .gltf files>` converts the uploaded glTF files: every character shares one rig and is only ever shown seated, so the last frame of `SitDown` is baked into the bones and all animations are dropped, then the mesh is quantised and meshopt-compressed (about 2 MB each becomes 50 to 130 KB). In the cart the steering wheel stays on its stock column. The driver leans forward, the legs bend so the feet rest on the footwell, the arms reach the rim, and the head turns into corners in `updateCart`.
 
 To add a driver: put its file name and id in `SOURCES` in the build script, add an `opt(id, label, group)` line to `CART_OPTIONS.driver` in `config.js` (the group is its heading in the garage), and run the script.
 

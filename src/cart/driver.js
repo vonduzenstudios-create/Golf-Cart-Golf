@@ -10,6 +10,7 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { toonRamp, createOutlineMaterial } from './materials.js';
 import { CART_OPTIONS } from './config.js';
 import { DRIVER_SIT_TOP } from './driver-data.js';
+import { MODEL } from './model.js';
 
 export const DRIVER_IDS = Object.freeze(CART_OPTIONS.driver.map((o) => o.id).filter((id) => id !== 'none'));
 
@@ -17,12 +18,19 @@ export const DRIVER_IDS = Object.freeze(CART_OPTIONS.driver.map((o) => o.id).fil
 export const DRIVER_SEAT = Object.freeze({
   x: 0.27, // driver's side
   seatY: 0.75, // top of the seat cushion
-  hipZ: -0.46,
+  hipZ: -0.38, // moved forward from -0.46 so the feet reach the footwell
   scale: 0.5,
   sitHeight: 0.5, // height of the underside of the thighs in the character's own units
   hipOffsetZ: -0.42, // where the hips are in the character's own units when seated
-  wheelHub: [0.27, 1.14, -0.12], // the steering wheel is moved here, within the driver's reach
-  gripRadius: 0.14,
+  // The wheel stays on its stock column (MODEL.steerHub); the driver leans forward to reach it.
+  lean: 0.55, // radians the upper body tips forward about the hips
+  gripRadius: 0.19, // rim radius of the steering wheel
+  gripDrop: 0.45, // radians below the wheel's centre line where the hands grip (8 and 4 o'clock)
+  // the feet rest on the footwell mat (top at about y 0.44, in front of the seat)
+  footY: 0.49,
+  footX: 0.13, // half the distance between the feet
+  footZ: 0.0,
+  shinLength: 0.454, // shin bone length in the character's own units
 });
 
 /**
@@ -192,9 +200,9 @@ function reach(upper, lower, hand, target) {
   rotateWorld(upper, _q.setFromUnitVectors(_v1, _v2));
 }
 
-/** Where the steering wheel hub sits when a driver is aboard (pulled toward them). */
+/** Centre of the steering wheel, in cart space. It is always the stock hub, on the column. */
 export function driverWheelHub() {
-  return new THREE.Vector3(...DRIVER_SEAT.wheelHub);
+  return new THREE.Vector3(...MODEL.steerHub);
 }
 
 /**
@@ -229,9 +237,40 @@ export function createDriver(asset) {
   }
   object.updateMatrixWorld(true);
 
-  // hands to the wheel
   const bone = (name) => figure.getObjectByName(name);
   const hub = driverWheelHub();
+
+  // 1. lean the upper body forward (the legs hang from the root, so they stay put)
+  const hips = bone('Hips');
+  if (hips) rotateWorld(hips, _q.setFromAxisAngle(_v1.set(1, 0, 0), S.lean));
+
+  // 2. feet onto the footwell mat, knees bent forward
+  const legs = [
+    ['UpperLegL', 'LowerLegL', 'FootL', 1],
+    ['UpperLegR', 'LowerLegR', 'FootR', -1],
+  ];
+  // The foot bones hang from the root, not from the shin, so the shin's end
+  // point is solved for and the foot bone is then moved onto it.
+  for (const [u, l, f, side] of legs) {
+    const upper = bone(u);
+    const lower = bone(l);
+    const foot = bone(f);
+    if (!upper || !lower || !foot) continue;
+    const tip = new THREE.Object3D();
+    tip.position.set(0, S.shinLength, 0);
+    lower.add(tip);
+    const target = new THREE.Vector3(S.x + side * S.footX, S.footY, S.footZ);
+    reach(upper, lower, tip, target);
+    reach(upper, lower, tip, target);
+    tip.getWorldPosition(_a);
+    foot.parent.worldToLocal(_a);
+    foot.position.copy(_a);
+    lower.remove(tip);
+    object.updateMatrixWorld(true);
+  }
+
+  // 3. hands on the rim, a little below the centre line
+  const up = new THREE.Vector3(0, 0.636, 0.772); // in the wheel's plane, toward the front and top
   const arms = [
     ['UpperArmL', 'LowerArmL', 'FistL', 1],
     ['UpperArmR', 'LowerArmR', 'FistR', -1],
@@ -241,7 +280,9 @@ export function createDriver(asset) {
     const lower = bone(l);
     const hand = bone(h);
     if (!upper || !lower || !hand) continue;
-    const target = new THREE.Vector3(hub.x + side * S.gripRadius, hub.y + 0.02, hub.z - 0.03);
+    const r = S.gripRadius;
+    const target = new THREE.Vector3(hub.x + side * r * Math.cos(S.gripDrop), hub.y, hub.z)
+      .addScaledVector(up, -r * Math.sin(S.gripDrop));
     reach(upper, lower, hand, target);
     reach(upper, lower, hand, target);
   }
