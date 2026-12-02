@@ -194,7 +194,11 @@ class Room {
   }
 }
 
-const wss = new WebSocketServer({ server, path: '/ws', maxPayload: 16 * 1024 });
+// permessage-deflate shrinks the JSON snapshots about 2x. The default threshold (1 KB) would skip them, so compress from 256 bytes.
+const wss = new WebSocketServer({
+  server, path: '/ws', maxPayload: 16 * 1024,
+  perMessageDeflate: { threshold: 256, zlibDeflateOptions: { level: 1 } },
+});
 wss.on('connection', (ws) => {
   ws.alive = true;
   ws.on('pong', () => { ws.alive = true; });
