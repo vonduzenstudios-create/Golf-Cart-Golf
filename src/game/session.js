@@ -18,6 +18,30 @@ export function serverUrl() {
   return parsed.toString();
 }
 
+/**
+ * Watches the server's list of open rooms for the Join screen. Calls onList(rooms) on every change and
+ * onStatus('connecting' | 'live' | 'offline'). Keeps retrying until the returned stop() is called.
+ */
+export function watchRooms(onList, onStatus = () => {}) {
+  let ws = null, retry = null, stopped = false;
+  const open = () => {
+    if (stopped) return;
+    onStatus('connecting');
+    try { ws = new WebSocket(serverUrl()); } catch { onStatus('offline'); return; }
+    const mine = ws;
+    mine.onopen = () => mine.send('{"t":"rooms"}');
+    mine.onmessage = (ev) => {
+      if (stopped) return;
+      let m; try { m = JSON.parse(ev.data); } catch { return; }
+      if (m.t === 'rooms' && Array.isArray(m.rooms)) { onStatus('live'); onList(m.rooms); }
+    };
+    mine.onclose = () => { if (stopped || ws !== mine) return; onStatus('offline'); retry = setTimeout(open, 4000); };
+    mine.onerror = () => {};
+  };
+  open();
+  return () => { stopped = true; clearTimeout(retry); if (ws) { ws.onclose = null; ws.close(); } };
+}
+
 class Base {
   constructor() { this.handlers = {}; this.acc = 0; this.game = null; this.players = []; this.myId = null; this.card = {}; }
   on(type, fn) { (this.handlers[type] ||= []).push(fn); return this; }

@@ -32,7 +32,7 @@ export class UI {
     this.lastHudKey = '';
   }
 
-  clearScreen() { if (this.screen) { this.screen.remove(); this.screen = null; } }
+  clearScreen() { if (this.cleanup) { const c = this.cleanup; this.cleanup = null; c(); } if (this.screen) { this.screen.remove(); this.screen = null; } }
   show(node) { this.clearScreen(); this.screen = node; this.root.appendChild(node); const f = node.querySelector('[autofocus]') || node.querySelector('button'); if (f) f.focus({ preventScroll: true }); return node; }
   click(node, sel, fn) { for (const b of node.querySelectorAll(sel)) b.addEventListener('click', (e) => { sound.play('click'); fn(e, b); }); }
   getName() { return this.name.trim() || 'Golfer'; }
@@ -90,19 +90,47 @@ export class UI {
   }
 
   online(message = '') {
+    const priv = localStorage.getItem('gcg.private') === '1';
     const n = this.show(el(`
-      <div class="screen"><div class="panel">
+      <div class="screen"><div class="panel online">
         <h2>Play online</h2>
-        <p>Start a room and share its code, or join a friend's room. 2 to 4 players.</p>
-        <div class="row" style="margin:14px 0"><button class="btn" data-a="create" autofocus>Create a room</button></div>
-        <div class="row"><input class="text code" id="code" maxlength="4" placeholder="CODE" aria-label="Room code"><button class="btn alt" data-a="join">Join room</button></div>
+        <p>Join an open room below, enter a friend's room code, or start your own. 2 to 4 players.</p>
+        <h3>Open rooms</h3>
+        <div class="rooms" id="rooms" aria-live="polite"><p class="muted">Looking for open rooms…</p></div>
+        <div class="row" style="margin-top:14px"><input class="text code" id="code" maxlength="4" placeholder="CODE" aria-label="Room code"><button class="btn alt small" data-a="join">Join with code</button></div>
         <div class="err" id="err">${esc(message)}</div>
-        <div class="row"><button class="btn plain small" data-a="back">Back</button></div>
+        <div class="row"><button class="btn" data-a="create" autofocus>Create a room</button></div>
+        <div class="row" style="margin-top:8px"><label class="check"><input type="checkbox" id="priv" ${priv ? 'checked' : ''}> Private room (join by code only)</label></div>
+        <div class="row" style="margin-top:10px"><button class="btn plain small" data-a="back">Back</button></div>
       </div></div>`));
     const code = n.querySelector('#code');
+    const box = n.querySelector('#rooms');
+    const privBox = n.querySelector('#priv');
+    privBox.addEventListener('change', () => localStorage.setItem('gcg.private', privBox.checked ? '1' : '0'));
     const join = () => { const c = code.value.trim().toUpperCase(); if (c.length !== 4) { n.querySelector('#err').textContent = 'Enter the 4-letter room code.'; return; } this.actions.join(c); };
     code.addEventListener('keydown', (e) => { if (e.key === 'Enter') join(); });
-    this.click(n, '[data-a]', (e, b) => ({ create: () => this.actions.create(), join, back: () => this.menu() })[b.dataset.a]());
+    this.click(n, '[data-a]', (e, b) => ({ create: () => this.actions.create(privBox.checked), join, back: () => this.menu() })[b.dataset.a]());
+
+    // Live list of open rooms. Rows are rebuilt on every update; one delegated listener handles the joins.
+    let live = false;
+    box.addEventListener('click', (e) => { const b = e.target.closest('[data-code]'); if (b) { sound.play('click'); this.actions.join(b.dataset.code); } });
+    const render = (rooms) => {
+      const focused = document.activeElement?.dataset?.code;
+      box.innerHTML = rooms.length ? rooms.map((r) => `
+        <div class="room">
+          <div class="who"><b>${esc(r.host)}'s room</b><span class="muted">${r.mode === 'chaos' ? 'Chaos' : 'Classic'} · ${r.state === 'waiting' ? 'Waiting to start' : esc(r.state)}</span></div>
+          <div class="seats" title="Players">${Array.from({ length: r.max }, (_, i) => `<span class="dot" style="background:${i < r.n ? PLAYER_COLORS[i % 4] : 'transparent'}"></span>`).join('')}<b>${r.n}/${r.max}</b></div>
+          <button class="btn small" data-code="${esc(r.code)}" aria-label="Join ${esc(r.host)}'s room">Join</button>
+        </div>`).join('') : '<p class="muted">No open rooms right now. Create one and it will show up here for everyone.</p>';
+      if (focused) box.querySelector(`[data-code="${focused}"]`)?.focus({ preventScroll: true });
+    };
+    const stop = this.actions.watchRooms?.(render, (st) => {
+      if (st === 'live') { live = true; return; }
+      if (st === 'offline') live = false;
+      if (!live) box.innerHTML = `<p class="muted">${st === 'offline' ? 'Could not reach the game server. Trying again…' : 'Looking for open rooms… If the server was asleep it can take up to a minute to wake up.'}</p>`;
+    });
+    if (stop) this.cleanup = stop;
+    else box.innerHTML = '<p class="muted">Room list is unavailable.</p>';
   }
 
   connecting() {
@@ -115,17 +143,17 @@ export class UI {
       <div class="screen"><div class="panel">
         <h2>Room code</h2>
         <div class="code-big">${esc(room.code)}</div>
-        <p class="muted" style="text-align:center">Friends open this page, choose Play online, and enter the code.</p>
+        <p class="muted" style="text-align:center">${room.private ? 'Private room. Friends open this page, choose Play online, and enter the code.' : 'This room is listed under Play online for anyone to join. Friends can also enter the code.'}</p>
         <ul class="plist">${room.players.map((p) => `<li><span class="dot" style="background:${PLAYER_COLORS[p.slot % 4]}"></span>${esc(p.name)}${p.id === room.host ? ' <span class="muted">host</span>' : ''}${p.id === myId ? ' <span class="muted">(you)</span>' : ''}</li>`).join('')}</ul>
         <div class="row"><button class="btn small ${room.mode === 'classic' ? 'on' : 'plain'}" data-a="classic" ${host ? '' : 'disabled'}>Classic</button><button class="btn small ${room.mode === 'chaos' ? 'on' : 'plain'}" data-a="chaos" ${host ? '' : 'disabled'}>Chaos</button></div>
         <p class="muted" style="text-align:center">${room.mode === 'classic' ? 'Classic: take turns, fewest strokes wins.' : 'Chaos: everyone at once, first ball in the hole wins.'}</p>
         <div class="row" style="margin-top:10px">
           ${host ? '<button class="btn" data-a="start" autofocus>Start game</button>' : '<p><b>Waiting for the host to start…</b></p>'}
         </div>
-        <div class="row" style="margin-top:10px"><button class="btn plain small" data-a="garage">Garage</button><button class="btn warn small" data-a="leave">Leave</button></div>
+        <div class="row" style="margin-top:10px">${host ? `<button class="btn plain small" data-a="private" aria-pressed="${room.private ? 'true' : 'false'}">${room.private ? 'Private: code only' : 'Public: listed'}</button>` : ''}<button class="btn plain small" data-a="garage">Garage</button><button class="btn warn small" data-a="leave">Leave</button></div>
       </div></div>`));
     this.click(n, '[data-a]', (e, b) => ({
-      classic: () => this.actions.setMode('classic'), chaos: () => this.actions.setMode('chaos'), start: () => this.actions.start(),
+      classic: () => this.actions.setMode('classic'), chaos: () => this.actions.setMode('chaos'), start: () => this.actions.start(), private: () => this.actions.setPrivate(!room.private),
       garage: () => this.actions.garage(() => this.actions.backToLobby()), leave: () => this.actions.leave(),
     })[b.dataset.a]());
   }

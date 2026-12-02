@@ -34,5 +34,28 @@ for (const mode of ['classic', 'chaos']) {
   a.close(); b.close();
   await wait(200);
 }
+{
+  console.log('lobby browser');
+  const w = await open(), a = await open(), b = await open();
+  const latest = () => w.msgs.filter((m) => m.t === 'rooms').pop();
+  const listed = async (f, ms = 2000) => { const t = Date.now(); for (;;) { const l = latest(); if (l && f(l.rooms)) return true; if (Date.now() - t > ms) return false; await wait(20); } };
+  w.send(JSON.stringify({ t: 'rooms' }));
+  await until(w, (m) => m.t === 'rooms');
+  a.send(JSON.stringify({ t: 'create', name: 'Ann', cart: {}, mode: 'chaos' }));
+  const code = (await until(a, (m) => m.t === 'room')).code;
+  const has = (rs) => rs.find((r) => r.code === code);
+  check(await listed((rs) => { const r = has(rs); return r && r.host === 'Ann' && r.mode === 'chaos' && r.n === 1 && r.max === 4; }), 'new room is pushed to the browser with host, mode and player count');
+  a.send(JSON.stringify({ t: 'private', on: true }));
+  check(await listed((rs) => !has(rs)), 'private room is hidden');
+  b.send(JSON.stringify({ t: 'join', code, name: 'Bob', cart: {} }));
+  await until(b, (m) => m.t === 'room');
+  check(true, 'private room can still be joined by code');
+  a.send(JSON.stringify({ t: 'private', on: false }));
+  check(await listed((rs) => has(rs) && has(rs).n === 2), 'public again, showing 2 players');
+  a.send(JSON.stringify({ t: 'start' }));
+  check(await listed((rs) => !has(rs)), 'room is hidden once the game starts');
+  a.close(); b.close(); w.close();
+  await wait(200);
+}
 console.log(failed ? `${failed} check(s) failed` : 'All checks passed');
 process.exit(failed ? 1 : 0);
