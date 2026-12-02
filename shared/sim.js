@@ -50,6 +50,7 @@ export class Game {
     this.rules = { phase: 'countdown', clock: RULES.countdown, turn: null, turnPhase: 'wait', turnClock: 0, time: 0, strokes: {}, done: {}, winner: null };
     this.waitT = 0;
     this.flightT = 0;
+    this.dawdleT = 0;
 
     const world = (this.world = new RAPIER.World({ x: 0, y: GRAVITY, z: 0 }));
     world.timestep = DT;
@@ -410,7 +411,7 @@ export class Game {
     c.hitCd = 0.4;
     const r = this.rules;
     r.strokes[c.id] = (r.strokes[c.id] || 0) + 1;
-    if (this.turnBased) { r.turnPhase = 'flight'; this.flightT = 0; }
+    if (this.turnBased) { r.turnPhase = 'flight'; this.flightT = 0; this.dawdleT = 0; }
     this.events.push({ t: 'hit', id: c.id, ball: b.id, v: r3(dv), p: [r3(point.x), r3(point.y), r3(point.z)], n: r.strokes[c.id] });
   }
 
@@ -422,9 +423,18 @@ export class Game {
     b.grounded = onLand && p.y - BALL.radius - c.heightAt(p.x, p.z) < 0.35;
     const drag = b.grounded ? (SURF_INFO[c.surfaceAt(p.x, p.z)] || SURF_INFO[SURF.ROUGH]).ballDrag : 0;
     const v = { ...body.linvel() };
-    const { sub, spin } = ballFluid(this.wx, c, p, v, b.grounded, drag, this.wind);
+    let { sub, spin } = ballFluid(this.wx, c, p, v, b.grounded, drag, this.wind);
     b.sub = sub;
     if (!b.grounded && !sub && !this.wind.s && !this.wx.ball.air) return;
+    if (b.grounded) {
+      // Rolling resistance for the last few metres: see BALL.settleSpeed. Ice keeps most of its slide.
+      const sp = Math.hypot(v.x, v.z);
+      if (sp < BALL.settleSpeed) {
+        const cut = BALL.settleDecel * clamp(drag / 0.4, 0.25, 1) * (1 - sp / BALL.settleSpeed) * DT;
+        const k = sp > cut ? (sp - cut) / sp : 0;
+        v.x *= k; v.z *= k; spin *= k;
+      }
+    }
     body.setLinvel(v, false);
     if (spin !== 1) { const w = body.angvel(); body.setAngvel({ x: w.x * spin, y: w.y * spin, z: w.z * spin }, false); }
   }
@@ -436,8 +446,8 @@ export class Game {
     const s = len(v);
     if (s > BALL.maxSpeed) body.setLinvel(scale(v, BALL.maxSpeed / s), true);
     // A ball bobbing in a lake counts as stopped once it is still, the same as one on the ground.
-    if ((b.grounded || b.sub > 0.3) && s < 0.8) b.restT += DT; else b.restT = 0;
-    if (b.restT > 0.5) { body.setLinvel({ x: 0, y: 0, z: 0 }, false); body.setAngvel({ x: 0, y: 0, z: 0 }, false); }
+    if ((b.grounded || b.sub > 0.3) && s < BALL.restSpeed) b.restT += DT; else b.restT = 0;
+    if (b.restT > BALL.restTime - HALF) { body.setLinvel({ x: 0, y: 0, z: 0 }, false); body.setAngvel({ x: 0, y: 0, z: 0 }, false); }
     if (this.authoritative && b.grounded && this.tick % 15 === 0) {
       const p = body.translation();
       if (!this.course.inWater(p.x, p.z) && this.course.maskAt(p.x, p.z)) b.safe = { x: p.x, y: p.y, z: p.z };
@@ -517,7 +527,10 @@ export class Game {
       const pl = this.players.get(r.turn);
       if (!pl) { this.endTurn(); return; }
       const b = pl.ball;
-      if (!b.holed && !b.locked && (b.restT > 0.7 || this.flightT > RULES.flightTimeout)) {
+      // Rolling back and forth in a hollow, or trickling down a long slope, also counts as stopped after a moment.
+      const slow = (b.grounded || b.sub > 0.3) && len(b.body.linvel()) < BALL.dawdleSpeed;
+      this.dawdleT = slow ? this.dawdleT + DT : 0;
+      if (!b.holed && !b.locked && (b.restT > BALL.restTime + 0.1 - HALF || this.dawdleT > BALL.dawdleTime || this.flightT > RULES.flightTimeout)) {
         const p = b.body.translation();
         b.lastRest = { x: p.x, y: p.y, z: p.z };
         this.lockBall(b, true);
@@ -537,7 +550,7 @@ export class Game {
       this.events.push({ t: 'pickup', id });
     }
     r.turnPhase = 'wait';
-    this.waitT = RULES.betweenTurns;
+    this.waitT = this.mode === 'solo' ? RULES.soloBetweenShots : RULES.betweenTurns;
   }
 
   nextTurn(first) {

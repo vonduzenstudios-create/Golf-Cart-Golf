@@ -12,13 +12,14 @@ for (const course of COURSES) {
   const t0 = performance.now();
   const g = new Game(course, { mode: 'solo' });
   const p = g.addPlayer('a', 1);
-  let hit = null, rested = null, maxSpeed = 0, steps = 0;
+  let hit = null, rested = null, maxSpeed = 0, steps = 0, slowFor = 0;
   for (let i = 0; i < 60 * 40 && !rested; i++) {
     g.setInput('a', input({ throttle: hit ? 0 : 1, pitch: hit ? 0 : 1 }));
     g.step(); steps++;
     const v = p.cart.body.linvel();
     maxSpeed = Math.max(maxSpeed, Math.hypot(v.x, v.y, v.z));
     for (const e of g.events) { if (e.t === 'hit') hit = e; if (e.t === 'rest' || e.t === 'oob' || e.t === 'holed') rested = e; }
+    if (hit && !rested) { const bv = p.ball.body.linvel(); if (p.ball.grounded && Math.hypot(bv.x, bv.y, bv.z) < 4) slowFor += 1 / 60; }
     g.events.length = 0;
   }
   const ms = (performance.now() - t0) / steps;
@@ -26,6 +27,7 @@ for (const course of COURSES) {
   check(!!hit, `cart rammed the ball (ball speed ${hit && hit.v})`);
   check(!!rested, `ball came to rest: ${rested && rested.t}, travelled ${Math.hypot(bp.x - course.tee.x, bp.z - course.tee.z).toFixed(1)} m, ${rested && rested.d} m from hole`);
   check(g.rules.strokes.a === 1, `stroke counted (${g.rules.strokes.a})`);
+  if (rested && rested.t === 'rest') check(slowFor < 2.6, `ball settled promptly once it slowed down (${slowFor.toFixed(2)} s under 4 m/s)`);
   check(maxSpeed > 8 && maxSpeed < 47, `cart top speed sane (${maxSpeed.toFixed(1)} m/s)`);
   check(ms < 2, `step cost ${ms.toFixed(3)} ms`);
   // snapshot round trip

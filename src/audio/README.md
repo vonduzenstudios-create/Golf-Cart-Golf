@@ -35,7 +35,7 @@ audio.playHorn('aooga');                           // or audio.play('horn', { ty
 | --- | --- |
 | Cart | `hit` `bump` `boost` `jump` `flip` `land` |
 | Course | `hole` `cheer` `splash` `oob` |
-| Match | `stroke` `turn` `countdown` `win` |
+| Match | `stroke` `turn` `ready` `countdown` `win` |
 | Interface | `click` `hover` `confirm` `back` `error` |
 | Horns | `beep` `aooga` `clown` `truck` `duck` `cucaracha` `sleigh` `laser` |
 

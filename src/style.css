@@ -88,3 +88,19 @@ label.check input { width: 18px; height: 18px; }
 select.text { font: inherit; font-weight: 700; font-size: 18px; padding: 8px 12px; border: 4px solid var(--ink); border-radius: 12px; background: #fff; min-width: 230px; box-sizing: border-box; cursor: pointer; pointer-events: auto; }
 select.text:disabled { opacity: 0.75; cursor: default; }
 .toast.long { max-width: min(80vw, 620px); white-space: normal; text-align: center; font-size: 18px; animation: pop 0.25s ease-out, fade 0.4s ease-in 5.5s forwards; }
+
+/* Shot status: can my ball be hit right now? */
+.hud .shot { position: absolute; left: 50%; bottom: 64px; transform: translateX(-50%); font-size: 20px; padding: 7px 20px 7px 40px; border-radius: 999px; white-space: nowrap; background: rgba(26, 26, 34, 0.6); border: 3px solid transparent; }
+.hud .shot[hidden] { display: none; }
+.hud .shot::before { content: ''; position: absolute; left: 14px; top: 50%; width: 14px; height: 14px; margin-top: -7px; border-radius: 50%; background: #b9bec9; box-shadow: 0 0 0 2px var(--ink); }
+.hud .shot.ready { font-size: 26px; background: #5dff6a; color: var(--ink); text-shadow: none; border-color: var(--ink); box-shadow: 0 4px 0 var(--ink); animation: shotpop 0.35s ease-out, shotpulse 1.05s ease-in-out 0.35s infinite; }
+.hud .shot.ready::before { background: #fff; }
+.hud .shot.blocked { background: #ffb03b; color: var(--ink); text-shadow: none; border-color: var(--ink); }
+.hud .shot.blocked::before { background: var(--red); }
+.hud .shot.moving::before { background: #ff7a3d; animation: shotblink 0.6s steps(2) infinite; }
+.hud .shot.locked { opacity: 0.85; font-size: 17px; }
+@keyframes shotpop { from { transform: translateX(-50%) scale(1.5); } to { transform: translateX(-50%) scale(1); } }
+@keyframes shotpulse { 0%, 100% { transform: translateX(-50%) scale(1); } 50% { transform: translateX(-50%) scale(1.06); } }
+@keyframes shotblink { to { opacity: 0.25; } }
+@media (max-width: 700px) { .hud .shot { bottom: 84px; font-size: 16px; } .hud .shot.ready { font-size: 20px; } }
+@media (prefers-reduced-motion: reduce) { .hud .shot.ready, .hud .shot.moving::before { animation: none; } }

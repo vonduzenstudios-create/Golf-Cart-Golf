@@ -42,6 +42,15 @@ export const BALL = {
   maxSpeed: 64,
   cupRadius: 2.5,
   cupMaxSpeed: 20,
+  // Settling. Surface drag is proportional to speed, so on its own a slow ball creeps for seconds. Below
+  // settleSpeed a rolling ball also gets a flat braking force that grows to settleDecel (m/s^2) as it slows,
+  // which stops it promptly and holds it on gentle slopes. Fast balls are untouched, so shots carry as before.
+  settleSpeed: 6,
+  settleDecel: 8,
+  restSpeed: 1.1, // slower than this on the ground counts towards being at rest
+  restTime: 0.3, // seconds below restSpeed before the ball is stopped and can be played again
+  dawdleSpeed: 3, // a ball that stays under this for dawdleTime is called at rest even if it never quite stops
+  dawdleTime: 2,
 };
 
 export const RULES = {
@@ -49,7 +58,8 @@ export const RULES = {
   shotClock: 75, // includes the drive to the ball
   flightTimeout: 14,
   maxStrokes: 10,
-  betweenTurns: 1.4,
+  betweenTurns: 0.9,
+  soloBetweenShots: 0.35, // solo play: the pause between the ball stopping and it being live again
   chaosTimeLimit: 300,
   holeEndDelay: 6,
   maxPlayers: 4,

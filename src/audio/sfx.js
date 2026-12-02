@@ -181,6 +181,15 @@ export const SFX = {
     return 1.1;
   },
 
+  /** "Your ball can be hit now": a quick, bright two-note ding that cuts through engine noise. */
+  ready(core, t, i, opts) {
+    const out = voice(core, { ...opts, volume: (opts.volume ?? 1) * 0.9, reverb: 0.25 }, 1.1);
+    bell(core.ctx, out, 783.99, t, 0.35, 0.2);
+    bell(core.ctx, out, 1174.7, t + 0.12, 0.7, 0.24);
+    blip(core.ctx, out, { type: 'triangle', f0: 1174.7, t: t + 0.12, dur: 0.12, peak: 0.16 });
+    return 0.85;
+  },
+
   /** Countdown beep. Pass { final: true } for the "go" beep. */
   countdown(core, t, i, opts) {
     const out = voice(core, { ...opts, volume: (opts.volume ?? 1) * 0.7, reverb: 0.15 }, 0.8);
@@ -267,5 +276,6 @@ export const MIN_GAP = {
   hole: 0.5,
   splash: 0.2,
   thunder: 3,
+  ready: 0.6,
   hover: 0.03,
 };
