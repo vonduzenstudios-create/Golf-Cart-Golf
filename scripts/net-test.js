@@ -57,5 +57,24 @@ for (const mode of ['classic', 'chaos']) {
   a.close(); b.close(); w.close();
   await wait(200);
 }
+{
+  console.log('weather');
+  const a = await open(), b = await open();
+  a.send(JSON.stringify({ t: 'create', name: 'Ann', cart: {}, private: true }));
+  const room = await until(a, (m) => m.t === 'room');
+  check(room.weather === 'auto', 'rooms start on the course default weather');
+  b.send(JSON.stringify({ t: 'join', code: room.code, name: 'Bob', cart: {} }));
+  await until(b, (m) => m.t === 'room' && m.players.length === 2);
+  b.send(JSON.stringify({ t: 'weather', weather: 'rain' }));
+  a.send(JSON.stringify({ t: 'weather', weather: 'tornado' }));
+  a.send(JSON.stringify({ t: 'weather', weather: 'fog' }));
+  await until(b, (m) => m.t === 'room' && m.weather === 'fog');
+  check(!b.msgs.some((m) => m.t === 'room' && (m.weather === 'rain' || m.weather === 'tornado')), 'only the host can change the weather, and only to a real kind');
+  a.send(JSON.stringify({ t: 'start' }));
+  const hole = await until(b, (m) => m.t === 'hole');
+  check(hole.wx && hole.wx.id === 'fog', `every client is told the weather for the hole (${JSON.stringify(hole.wx)})`);
+  a.close(); b.close();
+  await wait(200);
+}
 console.log(failed ? `${failed} check(s) failed` : 'All checks passed');
 process.exit(failed ? 1 : 0);

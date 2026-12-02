@@ -7,6 +7,7 @@ import { WebSocketServer } from 'ws';
 import { initPhysics } from '../shared/sim.js';
 import { Match, decodeInput } from '../shared/match.js';
 import { TICK_RATE, SNAPSHOT_EVERY, RULES } from '../shared/constants.js';
+import { WEATHER_CHOICES } from '../shared/weather.js';
 
 const PORT = Number(process.env.PORT) || 3000;
 const DIST = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'dist');
@@ -92,6 +93,7 @@ class Room {
     this.code = code;
     this.clients = new Map(); // ws -> player
     this.mode = 'classic';
+    this.weather = 'auto'; // host's pick: the hole's own weather, random, or one kind for the round
     this.private = false;
     this.state = 'lobby';
     this.match = null;
@@ -107,7 +109,7 @@ class Room {
   }
 
   info() {
-    return { t: 'room', code: this.code, host: this.host, mode: this.mode, private: this.private, state: this.state, players: [...this.clients.values()].map((p) => ({ id: p.id, name: p.name, slot: p.slot, cart: p.cart })) };
+    return { t: 'room', code: this.code, host: this.host, mode: this.mode, weather: this.weather, private: this.private, state: this.state, players: [...this.clients.values()].map((p) => ({ id: p.id, name: p.name, slot: p.slot, cart: p.cart })) };
   }
 
   join(ws, name, cart) {
@@ -143,6 +145,7 @@ class Room {
     this.match = new Match({
       mode: this.clients.size === 1 && this.mode === 'classic' ? 'solo' : this.mode,
       players: [...this.clients.values()].map((p) => ({ id: p.id, slot: p.slot })),
+      weather: this.weather,
       emit: (msg) => { if (msg.t === 'hole') this.holeMsg = msg; this.broadcast(msg); },
     });
     this.broadcast(this.info());
@@ -203,6 +206,7 @@ wss.on('connection', (ws) => {
         if (room) room.leave(ws);
         const r = new Room(newCode());
         if (m.mode === 'chaos') r.mode = 'chaos';
+        if (WEATHER_CHOICES.includes(m.weather)) r.weather = m.weather;
         if (m.private === true) r.private = true;
         rooms.set(r.code, r);
         r.join(ws, m.name, m.cart);
@@ -217,6 +221,9 @@ wss.on('connection', (ws) => {
       }
       case 'mode':
         if (me && room.host === me.id && room.state === 'lobby' && (m.mode === 'classic' || m.mode === 'chaos')) { room.mode = m.mode; room.broadcast(room.info()); }
+        break;
+      case 'weather':
+        if (me && room.host === me.id && room.state === 'lobby' && WEATHER_CHOICES.includes(m.weather)) { room.weather = m.weather; room.broadcast(room.info()); }
         break;
       case 'private':
         if (me && room.host === me.id) { room.private = m.on === true; room.broadcast(room.info()); }

@@ -7,6 +7,20 @@ Rocket League-style golf in the browser. Drive a golf cart into a giant golf bal
 
 Built with Three.js, Vite, Rapier physics and a Node WebSocket server. Courses, props, effects and UI are generated in code. The golf ball model (`public/models/golf-ball.glb`) is a CC0 asset by Innerscene.
 
+## Weather
+
+Every hole has weather, and it changes how both the carts and the balls behave. The physics run on the server, so everyone in a room gets the same conditions.
+
+| Weather | Carts | Balls |
+| --- | --- | --- |
+| Rain | Less grip, longer braking | Skid and run on further after landing, softer bounce |
+| Snow | Slide, pull away slower, lower top speed | Plug on landing and stop short |
+| Wind | Tailwind adds top speed, headwind takes it away, pushed about in the air | Carried sideways in flight and nudged while rolling. The HUD arrow shows where it is blowing |
+| Fog | A little less grip | Shorter flight in the heavy air, slower roll on the dew. You can only see about 80 m |
+| Water (any weather) | Sink and drive along the lake bed at half speed with floaty jumps | Float. No penalty stroke: ram it back out and it pops into the air |
+
+Defaults are rain on Classic Green, wind on Sky Islands and snow in Christmas Land. The host of a room (or you, in solo play) can keep the course default, pick one kind for the whole round, or have it rolled at random on every hole. The tuning lives in `shared/weather.js`, the visuals in `src/game/weather.js` and the sounds in `src/audio/weather.js`.
+
 ## Run it locally
 
 You need Node 18 or newer.
@@ -25,7 +39,7 @@ npm run build
 npm start        # serves the game and the WebSocket on http://localhost:3000
 ```
 
-`npm test` runs a headless check of the physics and rules. `node scripts/net-test.js` plays two simulated clients against a running server.
+`npm test` runs a headless check of the physics, rules and weather. `node scripts/net-test.js` plays two simulated clients against a running server.
 
 ## Controls
 

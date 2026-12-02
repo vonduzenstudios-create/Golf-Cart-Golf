@@ -1,7 +1,7 @@
 // Audio graph backbone: context, buses, shared buffers, volume state.
 //
 //   music ─┐
-//          ├─> master ─> limiter ─> analyser ─> speakers
+//          ├─> master ─> muffle ─> limiter ─> analyser ─> speakers
 //   sfx ───┘
 //
 // Nothing here is created until build() runs, which happens on the first
@@ -51,9 +51,16 @@ export class AudioCore {
     this.analyser = ctx.createAnalyser();
     this.analyser.fftSize = 2048;
 
+    // Wide open normally; closes down to a dull thud when the camera goes under water.
+    this.muffle = ctx.createBiquadFilter();
+    this.muffle.type = 'lowpass';
+    this.muffle.frequency.value = 20000;
+    this.muffle.Q.value = 0.5;
+
     this.musicBus.connect(this.master);
     this.sfxBus.connect(this.master);
-    this.master.connect(this.limiter);
+    this.master.connect(this.muffle);
+    this.muffle.connect(this.limiter);
     this.limiter.connect(this.analyser);
     this.analyser.connect(ctx.destination);
 
@@ -101,6 +108,15 @@ export class AudioCore {
       }
     }
     return buf;
+  }
+
+  /** 0 = clear air, 1 = head under water. */
+  setMuffle(amount) {
+    if (!this.ready) return;
+    const a = clamp(amount);
+    if (a === this._muffle) return;
+    this._muffle = a;
+    this.muffle.frequency.setTargetAtTime(20000 * Math.pow(650 / 20000, a), this.ctx.currentTime, 0.08);
   }
 
   /** Looping noise source; caller connects and starts it. */

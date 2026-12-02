@@ -4,7 +4,7 @@ export type HornId =
   | 'beep' | 'aooga' | 'clown' | 'truck' | 'duck' | 'cucaracha' | 'sleigh' | 'laser';
 export type SoundName =
   | 'hit' | 'bump' | 'boost' | 'jump' | 'flip' | 'land'
-  | 'hole' | 'cheer' | 'splash' | 'oob' | 'stroke' | 'turn' | 'countdown' | 'win'
+  | 'hole' | 'cheer' | 'splash' | 'thunder' | 'oob' | 'stroke' | 'turn' | 'countdown' | 'win'
   | 'click' | 'hover' | 'confirm' | 'back' | 'error'
   | 'horn';
 
@@ -41,11 +41,21 @@ export interface LoopOptions {
   pan?: number;
 }
 
+export type WeatherSound = 'clear' | 'rain' | 'snow' | 'wind' | 'fog';
+
+export interface WeatherOptions {
+  /** 0..1, how hard the wind is blowing right now. */
+  wind?: number;
+  /** 0..1, muffles the whole mix and adds the lake rumble and bubbles. */
+  underwater?: number;
+}
+
 export interface AudioManager {
   readonly unlocked: boolean;
   readonly horns: ReadonlyArray<{ id: HornId; name: string }>;
   readonly themes: ReadonlyArray<{ id: MusicTheme; name: string }>;
   readonly sounds: ReadonlyArray<SoundName>;
+  readonly weathers: ReadonlyArray<WeatherSound>;
   readonly currentMusic: MusicTheme | null;
   readonly muted: boolean;
   readonly analyser: AnalyserNode | null;
@@ -61,6 +71,7 @@ export interface AudioManager {
   stopEngine(id?: string): void;
   setBoost(on: boolean, id?: string, opts?: { volume?: number; pan?: number }): void;
   setBallRoll(speed: number, opts?: LoopOptions): void;
+  setWeather(id: WeatherSound, opts?: WeatherOptions): void;
   stopAllLoops(): void;
 
   playMusic(theme: MusicTheme): void;

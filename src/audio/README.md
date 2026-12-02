@@ -56,7 +56,12 @@ audio.stopEngine(playerId);       // when a cart leaves
 // every frame per ball; pass 0 when it is in the air or at rest
 audio.setBallRoll(ballSpeed / maxBallSpeed, { id: ballId });
 
-audio.stopAllLoops();             // leaving a hole
+// every frame: weather bed. wind is how hard it is blowing right now (0..1);
+// underwater (0..1) muffles the whole mix and adds a lake rumble with bubbles
+audio.setWeather('rain', { wind: 0.4, underwater: 0 });   // clear | rain | snow | wind | fog
+audio.play('thunder', { intensity: 0.7, delay: 1.2 });
+
+audio.stopAllLoops();             // leaving a hole (also stops the weather)
 ```
 
 `boosting` drives the held boost roar and fires the ignition whoosh on the frame it turns on. `setBoost(on, id)` does the same without touching the engine.
