@@ -87,13 +87,18 @@ for (const course of COURSES) {
   check(cartAtRest && cartAtTurn && secondTurnAt !== null, 'turn hand-over observed');
   // b's cart is past its ball now; it must turn round and come back for the ram to count.
   const bb = B.ball.body.translation();
-  let bHit = false;
-  for (let i = 0; i < 60 * 30 && !bHit; i++) {
+  let bHit = false, slow = 0, backUp = 0;
+  for (let i = 0; i < 60 * 40 && !bHit; i++) {
     const t = B.cart.body.translation(), q = B.cart.body.rotation();
     const fx = 2 * (q.x * q.z + q.w * q.y), fz = 1 - 2 * (q.x * q.x + q.y * q.y);
     const dx = bb.x - t.x, dz = bb.z - t.z;
     const cross = fx * dz - fz * dx, dotp = fx * dx + fz * dz;
-    g.setInput('b', input({ throttle: 1, steer: dotp < 0 ? 1 : Math.max(-1, Math.min(1, cross * 0.3)) }));
+    // Like a player would, back away when wedged against a rock, log or tree.
+    const v = B.cart.body.linvel();
+    slow = Math.hypot(v.x, v.z) < 0.6 ? slow + 1 : 0;
+    if (slow > 40) { backUp = 80; slow = 0; }
+    if (backUp > 0) { backUp--; g.setInput('b', input({ throttle: -1, steer: -0.6 })); }
+    else g.setInput('b', input({ throttle: 1, steer: dotp < 0 ? 1 : Math.max(-1, Math.min(1, cross * 0.3)) }));
     g.step();
     if (g.events.some((e) => e.t === 'hit' && e.id === 'b')) bHit = true;
     g.events.length = 0;

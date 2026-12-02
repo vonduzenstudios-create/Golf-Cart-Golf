@@ -107,10 +107,14 @@ const scatter = (kind, count, pad, s0, s1, solidPad) => {
     placed++;
   }
 };
-scatter('tree', 16, 8, 0.9, 1.5, 15);
-scatter('rock', 9, 8, 0.8, 1.5, 14);
+scatter('palm', 10, 8, 0.9, 1.3, 15);
+scatter('tree', 8, 8, 0.9, 1.4, 15);
+scatter('autumntree', 6, 8, 0.9, 1.3, 15);
+scatter('rock', 9, 8, 0.8, 1.4, 14);
 scatter('bush', 26, 3, 0.7, 1.2, 12);
+scatter('plant', 24, 3, 0.8, 1.4, 11);
 scatter('flowers', 30, 2.5, 0.8, 1.2, 4);
+scatter('grass', 90, 1.6, 0.7, 1.3, 10.5);
 
 export default {
   id: 'sky', name: 'Sky Islands', par: 4, theme: 'sky', music: 'sky',

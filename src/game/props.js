@@ -1,6 +1,73 @@
-// Procedural low-poly props. Each kind builds a few vertex-coloured variants that are drawn instanced.
+// Low-poly props, drawn instanced. Nature (trees, rocks, plants) comes from public/models/nature.glb, which
+// scripts/build-nature.mjs makes from Quaternius' CC0 "Ultimate Nature Pack"; it is flat-shaded and painted
+// here with the game's toon palette. Themed props (gifts, candy canes, lamps...) are built in code, and so
+// are stand-ins for the nature kinds if the model file fails to load.
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { NATURE } from '../../shared/nature-data.js';
 import { paint, merge, mat4, vcolMat } from './toon.js';
+
+// Pack material name -> toon colour. Kinds can override single entries.
+const PALETTE = {
+  Wood: '#7a5230', LightWood: '#c79a62', White: '#ece8dc', Black: '#3b3a40', Green: '#55b548', DarkGreen: '#3f9d4b',
+  Orange: '#e9742b', LightOrange: '#f5a83a', Snow: '#f4f9ff', Rock: '#8d8f98', Berry: '#e23d55', Pink: '#ff6b9d',
+  Yellow: '#ffd23f', Cyan: '#6fd3ea', Coconuts: '#5d4028', Leaves: '#58b24c', Mushroom_Top: '#e0503f', Mushroom_Bottom: '#f3e9d4',
+};
+const KIND_PALETTE = {
+  pine: { Green: '#2f7d4f', DarkGreen: '#286e45', Wood: '#6b4a2e' },
+  snowpine: { Green: '#2f6f57', Wood: '#6b4a2e' },
+  snowtree: { Green: '#3c8a5c', DarkGreen: '#2f6f57' },
+  snowbush: { Green: '#3c8a5c' },
+  deadtree: { Wood: '#6f5a4c' },
+  willow: { Green: '#7cc653', DarkGreen: '#5aa946' },
+  palm: { Green: '#5cc04f', DarkGreen: '#3fa04a', Wood: '#a57c4f' },
+  birch: { Green: '#7ccf52', DarkGreen: '#58b24c' },
+  grass: { Green: '#5db54a' },
+  plant: { Green: '#49a651', DarkGreen: '#3f9d4b' },
+  lilypad: { Green: '#3fa35a' },
+  rock: { Green: '#6aa84f' },
+};
+const shadeBy = [1, 1.07, 0.93, 1.03, 0.97];
+
+let nature = null; // Map of model name -> [{ material, geometry }]
+/** Loads the nature models once. Safe to skip: props fall back to code-built stand-ins. */
+export async function loadNatureAsset() {
+  if (nature) return nature;
+  try {
+    const gltf = await new GLTFLoader().loadAsync(`${import.meta.env.BASE_URL}models/nature.glb`);
+    gltf.scene.updateMatrixWorld(true);
+    const map = new Map(), v = new THREE.Vector3();
+    for (const node of gltf.scene.children) {
+      const parts = [];
+      node.traverse((o) => {
+        if (!o.isMesh) return;
+        // Positions are 16-bit integers scaled by the node; bake them to floats in game units.
+        const src = o.geometry.attributes.position, pos = new Float32Array(src.count * 3);
+        for (let i = 0; i < src.count; i++) v.fromBufferAttribute(src, i).applyMatrix4(o.matrixWorld).toArray(pos, i * 3);
+        const g = new THREE.BufferGeometry();
+        g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+        g.setIndex(o.geometry.index);
+        parts.push({ material: o.material.name, geometry: g });
+      });
+      map.set(node.name, parts);
+    }
+    nature = map;
+  } catch (e) {
+    console.warn('nature models failed to load, using code-built props', e);
+    nature = new Map();
+  }
+  return nature;
+}
+function natureGeo(kind, v) {
+  const entry = NATURE[kind]?.[v];
+  const parts = entry && nature?.get(entry.m);
+  if (!parts?.length) return null;
+  const k = shadeBy[v % shadeBy.length];
+  return merge(parts.map((p) => {
+    const hex = entry.tint?.[p.material] || KIND_PALETTE[kind]?.[p.material] || PALETTE[p.material] || '#ff00ff';
+    return paint(p.geometry, '#' + new THREE.Color(hex).multiplyScalar(k).getHexString());
+  }));
+}
 
 const cyl = (rt, rb, h, seg = 6) => new THREE.CylinderGeometry(rt, rb, h, seg);
 const cone = (r, h, seg = 7) => new THREE.ConeGeometry(r, h, seg);
@@ -106,22 +173,28 @@ const BUILDERS = {
   bush, flowers, gift, candy, snowman, lamp, bigtree,
 };
 const VARIANTS = { tree: 3, pine: 3, snowpine: 3, rock: 3, snowrock: 3, bush: 3, flowers: 4, gift: 4, candy: 1, snowman: 1, lamp: 1, bigtree: 1 };
-const NO_SHADOW = new Set(['flowers']);
+// Code-built stand-ins for nature kinds that have no builder of their own.
+const FALLBACK = { birch: 'tree', willow: 'tree', palm: 'tree', autumntree: 'tree', snowtree: 'snowpine', deadtree: 'snowpine', snowbush: 'bush' };
+const NO_SHADOW = new Set(['flowers', 'grass', 'plant', 'lilypad']);
 
 export function buildProps(course) {
   const group = new THREE.Group();
   const material = vcolMat();
   const buckets = new Map();
+  const loaded = nature && nature.size > 0;
   for (const p of course.props) {
-    if (!BUILDERS[p.kind]) continue;
-    const key = p.kind + ':' + ((p.v || 0) % VARIANTS[p.kind]);
+    const fromPack = loaded && NATURE[p.kind];
+    const kind = fromPack ? p.kind : BUILDERS[p.kind] ? p.kind : FALLBACK[p.kind];
+    if (!kind) continue;
+    const key = (fromPack ? 'n:' : 'b:') + kind + ':' + ((p.v || 0) % (fromPack ? NATURE[kind].length : VARIANTS[kind]));
     if (!buckets.has(key)) buckets.set(key, []);
     buckets.get(key).push(p);
   }
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
   for (const [key, list] of buckets) {
-    const [kind, v] = key.split(':');
-    const geo = BUILDERS[kind](Number(v));
+    const [from, kind, v] = key.split(':');
+    const geo = from === 'n' ? natureGeo(kind, Number(v)) : BUILDERS[kind](Number(v));
+    if (!geo) continue;
     const mesh = new THREE.InstancedMesh(geo, material, list.length);
     list.forEach((p, i) => {
       const s = p.s || 1;

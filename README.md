@@ -5,7 +5,7 @@ Rocket League-style golf in the browser. Drive a golf cart into a giant golf bal
 - **Classic:** take turns. Every ram is a stroke, the farthest ball plays next once the last one has stopped, and the fewest strokes wins.
 - **Chaos:** everyone drives at once, carts and balls all collide, and the first ball in the hole wins the hole.
 
-Built with Three.js, Vite, Rapier physics and a Node WebSocket server. Courses, props, effects and UI are generated in code. The golf ball model (`public/models/golf-ball.glb`) is a CC0 asset by Innerscene.
+Built with Three.js, Vite, Rapier physics and a Node WebSocket server. Courses, themed props, effects and UI are generated in code. The golf ball model (`public/models/golf-ball.glb`) is a CC0 asset by Innerscene. Trees, rocks and plants (`public/models/nature.glb`) come from the CC0 [Ultimate Nature Pack](https://quaternius.com) by Quaternius; `node scripts/build-nature.mjs <FBX folder>` rebuilds that file and the collider table in `shared/nature-data.js` from the pack's FBX files, and its `KINDS` table is where to add more models.
 
 ## Run it locally
 

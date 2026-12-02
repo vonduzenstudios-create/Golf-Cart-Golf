@@ -3,6 +3,7 @@ import './style.css';
 import { initPhysics } from '../shared/sim.js';
 import { GameView } from './game/game.js';
 import { loadBallAsset } from './game/entities.js';
+import { loadNatureAsset } from './game/props.js';
 import { Input } from './game/input.js';
 import { LocalSession, NetSession, watchRooms } from './game/session.js';
 import { UI } from './ui/ui.js';
@@ -16,7 +17,7 @@ loading.innerHTML = '<div class="logo">GOLF <span>CART</span><br>GOLF</div><div 
 uiRoot.appendChild(loading);
 
 await initPhysics();
-await loadBallAsset();
+await Promise.all([loadBallAsset(), loadNatureAsset()]);
 if (cartMod?.loadCartAssets) { try { await cartMod.loadCartAssets(); } catch (e) { console.warn('cart assets', e); } }
 loading.remove();
 
