@@ -17,6 +17,8 @@ Carts are built from `public/models/golf-cart.glb` (CC0, from the Cozy Cars Kit 
 
 The driver characters are rigged models in `public/models/drivers/*.glb`, converted from the uploaded glTF files with only the `SitDown`, `Idle`, `Victory` and `Defeat` clips kept to save space. A driver is seated in the last frame of `SitDown`, the steering wheel is moved within reach, and the arms are bent onto it. The head turns into corners in `updateCart`.
 
+Tall hats need headroom, so any roof is raised (its posts stretch) by just enough to clear the driver. The heights are in `DRIVER_TOP` in `driver.js`; add one for each new driver.
+
 Each driver loads on first use and is added to the cart when it arrives, so a cart never waits for its driver. Call `loadDriverAssets()` in a loading screen to have them all ready.
 
 Tall hats poke through solid roofs. That is a known limit of fitting these characters under the stock canopy.

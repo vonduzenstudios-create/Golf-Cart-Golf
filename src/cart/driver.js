@@ -20,6 +20,18 @@ export const DRIVER_SEAT = Object.freeze({
   gripRadius: 0.14,
 });
 
+/**
+ * Top of each seated driver's head or hat in cart space (metres), measured
+ * from the models. The roof is raised to clear anything taller than it.
+ */
+export const DRIVER_TOP = Object.freeze({ cow: 1.72, pirate: 2.3, viking: 2.09, wizard: 2.32, elf: 2.32, ninja: 1.91 });
+
+/** How far the roof must rise so this driver's hat fits under it. */
+export function driverRoofLift(driverId, roofUndersideY, clearance = 0.07) {
+  const top = DRIVER_TOP[driverId];
+  return top ? Math.max(0, Math.round((top + clearance - roofUndersideY) * 100) / 100) : 0;
+}
+
 const cache = new Map();
 
 function baseUrl() {

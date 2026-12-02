@@ -8,7 +8,7 @@ import { loadCartAssets, getCartAssets, MODEL } from './model.js';
 import { Parts, outlineGeometry } from './geo.js';
 import { buildWheelParts } from './wheels.js';
 import { addRoof, addKit, addAccessory } from './addons.js';
-import { loadDriver, createDriver, driverWheelHub } from './driver.js';
+import { loadDriver, createDriver, driverWheelHub, driverRoofLift } from './driver.js';
 import { strut } from './geo.js';
 
 const _axis = new THREE.Vector3(...MODEL.steerAxis).normalize();
@@ -58,13 +58,38 @@ function bundle(merged, extra = {}) {
   };
 }
 
+function roofLift(config) {
+  return config.roof === 'none' ? 0 : driverRoofLift(config.driver, MODEL.roofY);
+}
+
+// Tall hats: everything from the top of the posts up moves by `lift`, and the
+// posts stretch to follow.
+function raiseRoof(parts, lift) {
+  if (!lift) return;
+  const y0 = 0.85;
+  const y1 = 1.6;
+  for (const list of parts.buckets.values()) {
+    for (const g of list) {
+      const pos = g.attributes.position;
+      for (let i = 0; i < pos.count; i++) {
+        const y = pos.getY(i);
+        if (y > y0) pos.setY(i, y + lift * Math.min(1, (y - y0) / (y1 - y0)));
+      }
+      pos.needsUpdate = true;
+    }
+  }
+}
+
 function bodyBundle(assets, config) {
   const parts = new Parts();
   for (const name of ['paint', 'accent', 'dark', 'metal', 'headlight', 'taillight']) {
     if (assets.body[name]) parts.add(name, assets.body[name].clone());
   }
   const kit = addKit(parts, assets, config);
-  addRoof(parts, assets, config);
+  const roof = new Parts();
+  addRoof(roof, assets, config);
+  raiseRoof(roof, roofLift(config));
+  for (const [name, list] of roof.buckets) parts.add(name, list);
   addAccessory(parts, assets, config);
   return bundle(parts.merged(), { kit });
 }
@@ -135,7 +160,7 @@ function fill(state, assets) {
   state.materials = Object.values(materials);
 
   // --- body -------------------------------------------------------------
-  const bodyEntry = acquire(`body|${config.body}|${config.roof}|${config.accessory}`, () => bodyBundle(assets, config));
+  const bodyEntry = acquire(`body|${config.body}|${config.roof}|${config.accessory}|${roofLift(config)}`, () => bodyBundle(assets, config));
   state.entries.push(bodyEntry);
   const kit = bodyEntry.data.kit || {};
   const ws = { front: 1, rear: 1, width: 1, ...(kit.wheelScale || {}) };
