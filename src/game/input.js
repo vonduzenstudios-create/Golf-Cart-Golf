@@ -41,6 +41,12 @@ export class Input {
     const back = this.keys.has('KeyX') || !!(p && p.buttons[11] && p.buttons[11].pressed);
     return { orbit, back };
   }
+  // True when the latest sample has the player actually driving (not just stick drift past the pad deadzone).
+  driving() {
+    const o = this.last;
+    if (!o) return false;
+    return Math.abs(o.throttle) > 0.3 || Math.abs(o.steer) > 0.3 || Math.abs(o.roll) > 0.3 || o.boost || o.jump || o.brake;
+  }
   sample() {
     const k = this.keys, m = this.mouse;
     const down = (...codes) => codes.some((c) => k.has(c));
@@ -72,7 +78,7 @@ export class Input {
       const edge = (i, action) => { const now = b(i) > 0.5; if (now && !this.padPrev[i]) this.pressed.add(action); this.padPrev[i] = now; };
       edge(3, 'cam'); edge(9, 'menu');
     }
-    if (!this.enabled) return { throttle: 0, steer: 0, pitch: 0, roll: 0, jump: false, boost: false, brake: false, horn: false, reset: false };
-    return out;
+    if (!this.enabled) return (this.last = { throttle: 0, steer: 0, pitch: 0, roll: 0, jump: false, boost: false, brake: false, horn: false, reset: false });
+    return (this.last = out);
   }
 }

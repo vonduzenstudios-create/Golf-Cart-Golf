@@ -261,10 +261,20 @@ export class GameView {
     // My ball is in the air or rolling after my hit. The camera follows it by default; the cam button flips
     // between the ball and the cart at any time, in flight or not.
     const flight = !!(myTurn && playing && rules.turnPhase === 'flight' && mine && !mine.ball.holed);
-    if (flight && !this.inFlight) this.watchBall = true;
+    // Driving while the camera follows the ball glides it back to the cart. The hit itself is a ram, so the
+    // controls held through it don't count: the player has to let go first, then any new input brings the cart
+    // back. If they pick the ball again with the cam button, that choice sticks for the rest of the flight.
+    const driving = input.driving();
+    if (flight && !this.inFlight) { this.watchBall = true; this.ballPicked = false; this.driveArmed = !driving; }
     this.inFlight = flight;
+    if (flight && !driving) this.driveArmed = true;
+    if (flight && this.watchBall && !this.ballPicked && this.driveArmed && driving) this.watchBall = false;
     if (input.take('cam')) {
-      if (flight) { this.watchBall = !this.watchBall; this.hud.toast(this.watchBall ? 'Following the ball' : 'Back to the cart', 'small'); }
+      if (flight) {
+        this.watchBall = !this.watchBall;
+        if (this.watchBall) this.ballPicked = true;
+        this.hud.toast(this.watchBall ? 'Following the ball' : 'Back to the cart', 'small');
+      }
       else { this.ballCam = !this.ballCam; this.hud.toast(this.ballCam ? 'Ball cam on' : 'Ball cam off', 'small'); }
     }
 
