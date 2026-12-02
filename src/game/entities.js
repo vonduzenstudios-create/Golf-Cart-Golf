@@ -83,26 +83,94 @@ export async function loadBallAsset() {
     ballAsset = { geo: paint(new THREE.IcosahedronGeometry(BALL.radius, 2), '#ffffff'), mat: vcolMat() };
   }
   const probe = new THREE.Mesh(ballAsset.geo, ballAsset.mat);
-  ballAsset.hull = addOutline(probe, 0.07).geometry;
+  const hull = addOutline(probe, 0.07);
+  ballAsset.hull = hull.geometry;
+  ballAsset.hullMat = hull.material;
   return ballAsset;
 }
-const hullMat = new THREE.MeshBasicMaterial({ color: 0x1a1a22, side: THREE.BackSide });
 const bandGeo = new THREE.SphereGeometry(BALL.radius * 1.014, 32, 3, 0, Math.PI * 2, Math.PI / 2 - 0.13, 0.26);
+
+const Y_AXIS = new THREE.Vector3(0, 1, 0);
+const ringGeo = new THREE.RingGeometry(BALL.radius * 1.25, BALL.radius * 1.6, 48).rotateX(-Math.PI / 2);
+const haloGeo = new THREE.SphereGeometry(BALL.radius * 1.13, 24, 16);
+const BEAM_H = 46;
+const beamGeo = new THREE.CylinderGeometry(0.2, 0.75, BEAM_H, 6, 1, true).translate(0, BEAM_H / 2 + BALL.radius, 0);
+export const BALL_LOOK = {
+  ready: { color: '#5dff6a', ring: 0.95, halo: 0.9 },
+  blocked: { color: '#ffb03b', ring: 0.8, halo: 0.6 },
+  moving: { color: '#ff7a3d', ring: 0, halo: 0.85 },
+  locked: { color: '#b9bec9', ring: 0.4, halo: 0 },
+};
 
 export class BallView {
   constructor(color) {
     const a = ballAsset || { geo: new THREE.IcosahedronGeometry(BALL.radius, 2), mat: toonMat('#ffffff'), hull: null };
     this.root = new THREE.Mesh(a.geo, a.mat);
     this.root.castShadow = true;
-    if (a.hull) { const h = new THREE.Mesh(a.hull, hullMat); h.userData.outline = true; this.root.add(h); }
+    if (a.hull) { const h = new THREE.Mesh(a.hull, a.hullMat); h.userData.outline = true; this.root.add(h); }
     // A band in the player's colour tells the balls apart and shows the roll.
     this.band = new THREE.Mesh(bandGeo, toonMat(color));
     this.root.add(this.band);
     this.marker = new THREE.Mesh(new THREE.ConeGeometry(0.7, 1.4, 4), new THREE.MeshBasicMaterial({ color, fog: false }));
     this.marker.rotation.x = Math.PI;
     this.sink = 0;
+    // Shot status: a ring on the ground, a coloured halo round the ball and, for a ball that is ready to be
+    // hit, a beam of light that can be seen from the far end of the hole. Driven by setState().
+    const glowMat = (opacity, side = THREE.DoubleSide) => new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity, depthWrite: false, side, fog: false });
+    this.ring = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.9, depthWrite: false, side: THREE.DoubleSide, fog: false }));
+    this.ring.renderOrder = 3;
+    this.halo = new THREE.Mesh(haloGeo, glowMat(0.8, THREE.BackSide));
+    this.beam = new THREE.Mesh(beamGeo, glowMat(0.3));
+    this.beam.renderOrder = 4;
+    this.status = new THREE.Group();
+    this.status.add(this.ring, this.halo, this.beam);
+    this.status.visible = false;
+    this.state = 'none';
+    this.stateT = 0;
   }
-  dispose() { this.root.removeFromParent(); this.marker.removeFromParent(); this.band.material.dispose(); this.marker.geometry.dispose(); this.marker.material.dispose(); }
+
+  /**
+   * state: 'ready' (can be hit now), 'blocked' (your turn, but the cart has to back off first),
+   * 'moving' (in flight or rolling), 'locked' (at rest, not playable yet) or 'none'.
+   * mine: the local player's ball gets the full treatment; other players' balls a quieter ring.
+   */
+  setState(state, mine, dt, time, pos, normal) {
+    if (state !== this.state) { this.state = state; this.stateT = 0; }
+    this.stateT += dt;
+    const look = BALL_LOOK[state];
+    this.status.visible = !!look && (mine || state === 'ready');
+    if (!this.status.visible) return;
+    this.status.position.copy(pos);
+    const ring = this.ring, halo = this.halo, beam = this.beam;
+    const pop = Math.max(0, 1 - this.stateT / 0.45); // a short flash when the state changes
+    ring.visible = state !== 'moving';
+    if (ring.visible) {
+      ring.material.color.set(look.color);
+      ring.position.set(0, -BALL.radius + 0.22, 0).addScaledVector(normal, 0.12);
+      ring.quaternion.setFromUnitVectors(Y_AXIS, normal);
+      const pulse = state === 'ready' ? 1 + 0.12 * Math.sin(time * 6) + 0.6 * pop : 1;
+      ring.scale.setScalar(pulse * (mine ? 1 : 0.85));
+      ring.material.opacity = (mine ? look.ring : look.ring * 0.55) * (state === 'ready' ? 0.8 + 0.2 * Math.sin(time * 6) : 1);
+    }
+    halo.visible = mine && look.halo > 0;
+    if (halo.visible) {
+      halo.material.color.set(look.color);
+      halo.material.opacity = look.halo * (state === 'ready' ? 0.75 + 0.25 * Math.sin(time * 6) : 1) + 0.4 * pop;
+      halo.scale.setScalar(1 + 0.08 * pop);
+    }
+    beam.visible = mine && state === 'ready';
+    if (beam.visible) {
+      beam.material.color.set(look.color);
+      beam.material.opacity = 0.38 + 0.1 * Math.sin(time * 6) + 0.3 * pop;
+      beam.rotation.y = time * 0.8;
+    }
+  }
+
+  dispose() {
+    this.root.removeFromParent(); this.marker.removeFromParent(); this.status.removeFromParent();
+    this.band.material.dispose(); this.marker.geometry.dispose(); this.marker.material.dispose();
+    this.ring.material.dispose(); this.halo.material.dispose(); this.beam.material.dispose();
+  }
 }
 
 export function nameTag(text, color) {

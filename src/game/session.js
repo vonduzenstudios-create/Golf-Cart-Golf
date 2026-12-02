@@ -18,6 +18,30 @@ export function serverUrl() {
   return parsed.toString();
 }
 
+/**
+ * Watches the server's list of open rooms for the Join screen. Calls onList(rooms) on every change and
+ * onStatus('connecting' | 'live' | 'offline'). Keeps retrying until the returned stop() is called.
+ */
+export function watchRooms(onList, onStatus = () => {}) {
+  let ws = null, retry = null, stopped = false;
+  const open = () => {
+    if (stopped) return;
+    onStatus('connecting');
+    try { ws = new WebSocket(serverUrl()); } catch { onStatus('offline'); return; }
+    const mine = ws;
+    mine.onopen = () => mine.send('{"t":"rooms"}');
+    mine.onmessage = (ev) => {
+      if (stopped) return;
+      let m; try { m = JSON.parse(ev.data); } catch { return; }
+      if (m.t === 'rooms' && Array.isArray(m.rooms)) { onStatus('live'); onList(m.rooms); }
+    };
+    mine.onclose = () => { if (stopped || ws !== mine) return; onStatus('offline'); retry = setTimeout(open, 4000); };
+    mine.onerror = () => {};
+  };
+  open();
+  return () => { stopped = true; clearTimeout(retry); if (ws) { ws.onclose = null; ws.close(); } };
+}
+
 class Base {
   constructor() { this.handlers = {}; this.acc = 0; this.game = null; this.players = []; this.myId = null; this.card = {}; }
   on(type, fn) { (this.handlers[type] ||= []).push(fn); return this; }
@@ -26,12 +50,12 @@ class Base {
 }
 
 export class LocalSession extends Base {
-  constructor({ holes, name, cart }) {
+  constructor({ holes, name, cart, weather }) {
     super();
     this.myId = 'me';
     this.online = false;
     this.players = [{ id: 'me', name, slot: 1, cart }];
-    this.match = new Match({ mode: 'solo', players: [{ id: 'me', slot: 1 }], holes, emit: (m) => this.onMsg(m) });
+    this.match = new Match({ mode: 'solo', players: [{ id: 'me', slot: 1 }], holes, weather, emit: (m) => this.onMsg(m) });
   }
   start() { this.match.start(); }
   onMsg(m) {
@@ -93,7 +117,7 @@ export class NetSession extends Base {
         break;
       case 'hole': {
         if (this.game) this.game.free();
-        this.game = new Game(courseById(m.course), { mode: m.mode, authoritative: false });
+        this.game = new Game(courseById(m.course), { mode: m.mode, authoritative: false, weather: m.wx });
         for (const p of this.players) this.game.addPlayer(p.id, p.slot);
         this.pending.length = 0; this.snap = null; this.lastTick = -1;
         this.card = m.card;

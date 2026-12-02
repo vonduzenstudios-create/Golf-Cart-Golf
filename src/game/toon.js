@@ -2,13 +2,12 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
+import { celRamp, inkMaterial } from '../gfx/cel.js';
+
 let gradient = null;
+/** The shared toon ramp for the course and the ball. It follows the cel-shading settings. */
 export function toonGradient() {
-  if (gradient) return gradient;
-  const steps = new Uint8Array([105, 105, 105, 255, 170, 170, 170, 255, 228, 228, 228, 255, 255, 255, 255, 255]);
-  gradient = new THREE.DataTexture(steps, 4, 1, THREE.RGBAFormat);
-  gradient.minFilter = gradient.magFilter = THREE.NearestFilter;
-  gradient.needsUpdate = true;
+  if (!gradient) gradient = celRamp([105, 170, 228, 255]);
   return gradient;
 }
 export const toonMat = (color, opts = {}) => new THREE.MeshToonMaterial({ color, gradientMap: toonGradient(), ...opts });
@@ -37,12 +36,13 @@ export const merge = (parts) => mergeGeometries(parts, false);
 export const mat4 = (x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, sx = 1, sy = sx, sz = sx) =>
   new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz)), new THREE.Vector3(sx, sy, sz));
 
-const outlineMat = new THREE.MeshBasicMaterial({ color: 0x1a1a22, side: THREE.BackSide });
-/** Inverted-hull outline: a slightly inflated back-face copy. */
+const outlineMats = new Map();
+/** Inverted-hull outline: a back-face copy pushed out along smoothed normals by the ink shader. */
 export function addOutline(mesh, thickness = 0.04) {
   const g = mesh.geometry.clone();
   const pos = g.attributes.position, nrm = g.attributes.normal;
-  // Smooth normals for the hull so flat-shaded edges do not split apart.
+  // Smooth normals for the hull so flat-shaded edges do not split apart. The hull is unlit, so its
+  // normal attribute only steers the push.
   const key = (i) => `${pos.getX(i).toFixed(3)},${pos.getY(i).toFixed(3)},${pos.getZ(i).toFixed(3)}`;
   const acc = new Map();
   for (let i = 0; i < pos.count; i++) {
@@ -51,11 +51,14 @@ export function addOutline(mesh, thickness = 0.04) {
     a.x += nrm.getX(i); a.y += nrm.getY(i); a.z += nrm.getZ(i);
     acc.set(k, a);
   }
+  const out = new Float32Array(pos.count * 3);
   for (let i = 0; i < pos.count; i++) {
     const a = acc.get(key(i)).clone().normalize();
-    pos.setXYZ(i, pos.getX(i) + a.x * thickness, pos.getY(i) + a.y * thickness, pos.getZ(i) + a.z * thickness);
+    out[i * 3] = a.x; out[i * 3 + 1] = a.y; out[i * 3 + 2] = a.z;
   }
-  const hull = new THREE.Mesh(g, outlineMat);
+  g.setAttribute('normal', new THREE.BufferAttribute(out, 3));
+  if (!outlineMats.has(thickness)) outlineMats.set(thickness, inkMaterial(thickness));
+  const hull = new THREE.Mesh(g, outlineMats.get(thickness));
   hull.userData.outline = true;
   mesh.add(hull);
   return hull;

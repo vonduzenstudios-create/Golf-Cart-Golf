@@ -1,11 +1,25 @@
 # Golf Cart Golf
 
-Rocket League-style golf in the browser. Drive a golf cart into a giant golf ball and get it in the hole. A tech demo with three holes (Classic Green, Sky Islands, Christmas Land), solo play, and online multiplayer for 2 to 4 players.
+Rocket League-style golf in the browser. Drive a golf cart into a giant golf ball and get it in the hole. Two courses: **Hickory Hollow**, a nine-hole par-36 parkland course laid out like a real front nine, and **Fun Park**, the original three holes (Classic Green, Sky Islands, Christmas Land). Solo play, and online multiplayer for 2 to 4 players; the host picks the course in the lobby.
 
 - **Classic:** take turns. Every ram is a stroke, the farthest ball plays next once the last one has stopped, and the fewest strokes wins.
 - **Chaos:** everyone drives at once, carts and balls all collide, and the first ball in the hole wins the hole.
 
-Built with Three.js, Vite, Rapier physics and a Node WebSocket server. Courses, props, effects and UI are generated in code. The golf ball model (`public/models/golf-ball.glb`) is a CC0 asset by Innerscene.
+Built with Three.js, Vite, Rapier physics and a Node WebSocket server. Courses, themed props, effects and UI are generated in code. The golf ball model (`public/models/golf-ball.glb`) is a CC0 asset by Innerscene. Trees, rocks and plants (`public/models/nature.glb`) come from the CC0 [Ultimate Nature Pack](https://quaternius.com) by Quaternius; `node scripts/build-nature.mjs <FBX folder>` rebuilds that file and the collider table in `shared/nature-data.js` from the pack's FBX files, and its `KINDS` table is where to add more models.
+
+## Weather
+
+Every hole has weather, and it changes how both the carts and the balls behave. The physics run on the server, so everyone in a room gets the same conditions.
+
+| Weather | Carts | Balls |
+| --- | --- | --- |
+| Rain | Less grip, longer braking | Skid and run on further after landing, softer bounce |
+| Snow | Slide, pull away slower, lower top speed | Plug on landing and stop short |
+| Wind | Tailwind adds top speed, headwind takes it away, pushed about in the air | Carried sideways in flight and nudged while rolling. The HUD arrow shows where it is blowing |
+| Fog | A little less grip | Shorter flight in the heavy air, slower roll on the dew. You can only see about 80 m |
+| Water (any weather) | Sink and drive along the lake bed at half speed with floaty jumps | Float. No penalty stroke: ram it back out and it pops into the air |
+
+Defaults are rain on Classic Green, wind on Sky Islands and snow in Christmas Land. The host of a room (or you, in solo play) can keep the course default, pick one kind for the whole round, or have it rolled at random on every hole. The tuning lives in `shared/weather.js`, the visuals in `src/game/weather.js` and the sounds in `src/audio/weather.js`.
 
 ## Run it locally
 
@@ -25,7 +39,7 @@ npm run build
 npm start        # serves the game and the WebSocket on http://localhost:3000
 ```
 
-`npm test` runs a headless check of the physics and rules. `node scripts/net-test.js` plays two simulated clients against a running server.
+`npm test` runs a headless check of the physics, rules and weather. `node scripts/net-test.js` plays two simulated clients against a running server.
 
 ## Controls
 
@@ -36,7 +50,7 @@ npm start        # serves the game and the WebSocket on http://localhost:3000
 | Boost | Shift or left click | B or RB |
 | Jump, double jump, flip | Space or right click (again in the air, with a direction to flip) | A |
 | Drift, air roll | C (hold with A/D in the air), or Q/E | X or LB |
-| Ball cam | V | Y |
+| Ball cam: switch the camera between your ball and your cart, also while the ball is flying | V | Y |
 | Reset cart | R | D-pad down |
 | Horn | H | D-pad up |
 | Scorecard | Tab | Back |
@@ -71,7 +85,7 @@ Solo play works on Pages without a server. You can also point any build at a ser
 
 ## How it is put together
 
-- `shared/` runs on both sides: `sim.js` (cart and ball physics, rules for both modes, snapshots), `match.js` (hole sequence and scorecard), `courses/` (the three holes as code), `terrain.js` (the grid mesh used for physics and drawing).
+- `shared/` runs on both sides: `sim.js` (cart and ball physics, rules for both modes, snapshots), `match.js` (hole sequence and scorecard), `courses/` (every hole as code; `links.js` builds realistic parkland holes from a yardage-book style description and `hollow.js` lays out the nine Hickory Hollow holes), `terrain.js` (the grid mesh used for physics and drawing).
 - `server/index.js` runs rooms with an authoritative simulation at 60 Hz and sends snapshots at 30 Hz.
 - `src/` is the client: `game/` (rendering, camera, effects, input, sessions), `ui/` (menus and HUD). Online clients predict their own cart and roll back to each server snapshot.
 - `src/cart/`, `src/customizer/` and `src/audio/` are optional modules. The game loads them when they are present and falls back to a simple cart and silence when they are not.

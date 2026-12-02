@@ -3,9 +3,10 @@
 // copy on online clients, which is why every bit of state can be serialized and restored.
 import RAPIER from '@dimforge/rapier3d-compat';
 import { DT, GRAVITY, CART, BALL, RULES, SURF_INFO, SURF } from './constants.js';
-import { clamp, add, sub, scale, dot, cross, len, norm, addScaled, qRotate, qConj, qYaw, qMul, qFromAxisAngle, yawFromDir, aimPoint } from './math.js';
+import { clamp, add, sub, scale, dot, cross, len, norm, addScaled, qRotate, qConj, qYaw, qMul, qFromAxisAngle } from './math.js';
 import { buildTerrain } from './terrain.js';
 import { propSolids } from './courses/index.js';
+import { WATER, makeWeather, windAt, cartEnv, cartFluid, ballFluid, windSpeedScale, windSideKick, waterLevel } from './weather.js';
 
 let ready = null;
 export function initPhysics() {
@@ -20,6 +21,10 @@ const UP = { x: 0, y: 1, z: 0 };
 const ZERO_INPUT = Object.freeze({ throttle: 0, steer: 0, pitch: 0, roll: 0, jump: false, boost: false, brake: false, reset: false, horn: false });
 const r3 = (n) => Math.round(n * 1000) / 1000;
 const r4 = (n) => Math.round(n * 10000) / 10000;
+// Timers count up in ticks and reach clients rounded to three decimals. A limit that falls exactly on a tick
+// (0.8 s is tick 48) can then land on either side for the server and for a predicting client, so every timer
+// limit below is moved half a tick off the tick: both sides always agree which tick crosses it.
+const HALF = DT / 2;
 
 const terrainCache = new Map();
 export function terrainFor(course) {
@@ -28,9 +33,14 @@ export function terrainFor(course) {
 }
 
 export class Game {
-  /** mode: 'classic' | 'chaos' | 'solo' (solo = classic rules, one player, no shot clock) */
-  constructor(course, { mode = 'solo', authoritative = true } = {}) {
+  /**
+   * mode: 'classic' | 'chaos' | 'solo' (solo = classic rules, one player, no shot clock)
+   * weather: { id, a, s } from resolveWeather(); leave it out for a clear, calm day.
+   */
+  constructor(course, { mode = 'solo', authoritative = true, weather = null } = {}) {
     this.course = course;
+    this.wx = makeWeather(weather);
+    this.wind = windAt(this.wx, 0);
     this.mode = mode;
     this.turnBased = mode !== 'chaos';
     this.authoritative = authoritative;
@@ -40,6 +50,7 @@ export class Game {
     this.rules = { phase: 'countdown', clock: RULES.countdown, turn: null, turnPhase: 'wait', turnClock: 0, time: 0, strokes: {}, done: {}, winner: null };
     this.waitT = 0;
     this.flightT = 0;
+    this.dawdleT = 0;
 
     const world = (this.world = new RAPIER.World({ x: 0, y: GRAVITY, z: 0 }));
     world.timestep = DT;
@@ -91,14 +102,14 @@ export class Game {
     const cart = {
       id, body, collider, input: { ...ZERO_INPUT }, prevJump: false, prevReset: false,
       boost: 100, boosting: false, grounded: false, wheels: 0, airTime: 0, jumps: 0, jumpTimer: 0,
-      flipT: 0, flipX: 0, flipZ: 0, hitCd: 0, upsideT: 0, resetCd: 0, steerVis: 0,
+      flipT: 0, flipX: 0, flipZ: 0, hitCd: 0, upsideT: 0, resetCd: 0, steerVis: 0, armed: true,
       safe: { x: spot.x, y: cy, z: spot.z - 11, yaw: 0 },
     };
     const by = course.heightAt(spot.x, spot.z) + BALL.radius;
     const bbody = world.createRigidBody(
       RAPIER.RigidBodyDesc.dynamic().setTranslation(spot.x, by, spot.z).setLinearDamping(0.1).setAngularDamping(0.45).setCcdEnabled(true));
     world.createCollider(
-      RAPIER.ColliderDesc.ball(BALL.radius).setMass(BALL.mass).setFriction(0.7).setRestitution(0.55)
+      RAPIER.ColliderDesc.ball(BALL.radius).setMass(BALL.mass).setFriction(this.wx.ball.friction).setRestitution(this.wx.ball.bounce)
         .setCollisionGroups(groups(G_BALL, G_TERRAIN | G_BALL | G_CART)), bbody);
     const ball = { id, body: bbody, locked: false, holed: false, restT: 0, grounded: true, lastRest: { x: spot.x, y: by, z: spot.z }, safe: { x: spot.x, y: by, z: spot.z } };
     const player = { id, slot, cart, ball };
@@ -148,29 +159,9 @@ export class Game {
     return !this.solids.some((s) => Math.hypot(s.x - x, s.z - z) < s.r);
   }
 
-  /** Puts a cart a short run-up behind its ball, facing the hole. */
-  placeBehindBall(cart, ball) {
-    const c = this.course;
-    const bp = ball.body.translation();
-    const ap = aimPoint(c, bp.x, bp.z);
-    const dir = norm({ x: ap.x - bp.x, y: 0, z: ap.z - bp.z });
-    const base = Math.atan2(dir.x, dir.z);
-    for (const dist of [13, 10, 7.5, 5.5]) for (const off of [0, 0.4, -0.4, 0.85, -0.85, 1.4, -1.4, 2.2, -2.2, Math.PI]) {
-      const a = base + off;
-      const x = bp.x - Math.sin(a) * dist, z = bp.z - Math.cos(a) * dist;
-      if (!this.spotFree(x, z)) continue;
-      const mx = (x + bp.x) / 2, mz = (z + bp.z) / 2;
-      if (!c.maskAt(mx, mz)) continue;
-      this.teleportCart(cart, x, c.heightAt(x, z) + CART.rideHeight + 0.15, z, yawFromDir(bp.x - x, bp.z - z));
-      return;
-    }
-    this.teleportCart(cart, bp.x, bp.y + BALL.radius + 1.5, bp.z, base);
-  }
-
   respawnCart(cart) {
-    const p = this.players.get(cart.id);
-    if (this.turnBased && p && !p.ball.holed && (this.rules.turn !== cart.id || this.rules.turnPhase === 'aim')) this.placeBehindBall(cart, p.ball);
-    else this.teleportCart(cart, cart.safe.x, cart.safe.y + 0.4, cart.safe.z, cart.safe.yaw);
+    // Back to the last safe ground the cart drove on. Carts are never moved to their ball: driving there is the game.
+    this.teleportCart(cart, cart.safe.x, cart.safe.y + 0.4, cart.safe.z, cart.safe.yaw);
     this.events.push({ t: 'respawn', id: cart.id });
   }
 
@@ -183,6 +174,7 @@ export class Game {
 
   step() {
     this.tick++;
+    windAt(this.wx, this.tick, this.wind);
     const frozen = this.rules.phase === 'countdown';
     for (const p of this.players.values()) this.stepCart(p.cart, frozen);
     if (this.rules.phase === 'play') this.detectHits();
@@ -221,16 +213,18 @@ export class Game {
     const grounded = wheels >= 2;
     c.wheels = wheels;
     c.grounded = grounded;
-    if (grounded && !wasGrounded && c.airTime > 0.35) this.events.push({ t: 'land', id: c.id, v: r3(c.airTime) });
+    if (grounded && !wasGrounded && c.airTime > 0.35 - HALF) this.events.push({ t: 'land', id: c.id, v: r3(c.airTime) });
     c.airTime = grounded ? 0 : c.airTime + DT;
     if (c.jumps > 0) c.jumpTimer += DT;
-    if (grounded && (c.jumps === 0 || c.jumpTimer > 0.15) && c.flipT <= 0) { c.jumps = 0; c.jumpTimer = 0; }
+    if (grounded && (c.jumps === 0 || c.jumpTimer > 0.15 - HALF) && c.flipT <= HALF) { c.jumps = 0; c.jumpTimer = 0; }
     c.hitCd = Math.max(0, c.hitCd - DT);
     c.resetCd = Math.max(0, c.resetCd - DT);
 
     let v = { ...body.linvel() };
     let w = { ...body.angvel() };
-    const surf = SURF_INFO[course.surfaceAt(p.x, p.z)] || SURF_INFO[SURF.ROUGH];
+    // Surface, weather and water rolled into one set of multipliers.
+    const surf = cartEnv(this.wx, course, p, SURF_INFO[course.surfaceAt(p.x, p.z)] || SURF_INFO[SURF.ROUGH], this.wind);
+    const accel = CART.accel * surf.accel, brake = CART.brake * surf.brake;
     const wantBoost = inp.boost && c.boost > 0 && !frozen;
     c.boosting = wantBoost;
     if (wantBoost) c.boost = Math.max(0, c.boost - CART.boostDrain * DT);
@@ -242,24 +236,25 @@ export class Game {
       const r = cross(f, n);
       let vf = dot(v, f), vr = dot(v, r);
       const vn = dot(v, n);
-      const maxF = CART.maxSpeed * surf.speed, maxR = CART.maxReverse * surf.speed;
+      const windK = windSpeedScale(this.wind, f);
+      const maxF = CART.maxSpeed * surf.speed * windK, maxR = CART.maxReverse * surf.speed;
       const th = inp.throttle;
       if (frozen) { vf *= 0.8; }
       else if (th > 0.05) {
-        if (vf < -0.5) vf = Math.min(0, vf + CART.brake * DT);
-        else if (vf < maxF) vf = Math.min(maxF, vf + th * CART.accel * (1 - 0.6 * (vf / maxF) ** 2) * DT);
+        if (vf < -0.5) vf = Math.min(0, vf + brake * DT);
+        else if (vf < maxF) vf = Math.min(maxF, vf + th * accel * (1 - 0.6 * (vf / maxF) ** 2) * DT);
       } else if (th < -0.05) {
-        if (vf > 0.5) vf = Math.max(0, vf - CART.brake * DT);
-        else if (vf > -maxR) vf = Math.max(-maxR, vf + th * CART.accel * 0.8 * DT);
+        if (vf > 0.5) vf = Math.max(0, vf - brake * DT);
+        else if (vf > -maxR) vf = Math.max(-maxR, vf + th * accel * 0.8 * DT);
       } else {
         const dec = CART.coast * DT;
         vf = Math.abs(vf) <= dec ? 0 : vf - Math.sign(vf) * dec;
         if (Math.abs(vf) < 1.5) vf *= 0.9;
       }
-      if (wantBoost) vf = Math.min(Math.max(vf, 0) + CART.boostAccel * DT, Math.max(vf, CART.boostSpeed * surf.speed));
+      if (wantBoost) vf = Math.min(Math.max(vf, 0) + CART.boostAccel * surf.accel * DT, Math.max(vf, CART.boostSpeed * surf.speed * windK));
       else if (vf > maxF) vf = Math.max(maxF, vf - 9 * DT);
       const grip = (inp.brake ? CART.driftGrip : CART.grip) * surf.grip;
-      vr *= 1 - Math.min(1, grip);
+      vr = (vr + windSideKick(this.wind, r)) * (1 - Math.min(1, grip));
       if (frozen) vr *= 0.8;
       v = add(add(scale(f, vf), scale(r, vr)), scale(n, vn));
 
@@ -273,11 +268,11 @@ export class Game {
       w = sub(w, scale(wt, 0.08));
     } else {
       let wl = qRotate(qConj(q), w);
-      if (c.flipT > 0) {
+      if (c.flipT > HALF) {
         const rate = (Math.PI * 2) / CART.flipTime;
         wl = { x: c.flipX * rate, y: wl.y * 0.9, z: c.flipZ * rate };
         c.flipT -= DT;
-        if (c.flipT <= 0) wl = scale(wl, 0.2);
+        if (c.flipT <= HALF) wl = scale(wl, 0.2);
         if (v.y < 0) v.y *= 0.92;
       } else {
         const a = CART.airAccel * DT;
@@ -298,7 +293,7 @@ export class Game {
         v = addScaled(v, up, CART.jumpV);
         c.jumps = 1; c.jumpTimer = 0;
         this.events.push({ t: 'jump', id: c.id });
-      } else if (c.jumps < 2 && (c.jumps === 0 || c.jumpTimer < 1.5)) {
+      } else if (c.jumps < 2 && (c.jumps === 0 || c.jumpTimer < 1.5 - HALF)) {
         const dz = Math.abs(inp.pitch) > 0.35 ? Math.sign(inp.pitch) : 0;
         const dx = Math.abs(inp.steer) > 0.35 ? Math.sign(inp.steer) : 0;
         if (dz || dx) {
@@ -318,6 +313,8 @@ export class Game {
       }
     }
 
+    cartFluid(surf, v, grounded);
+    if (surf.sub > 0) w = scale(w, 1 / (1 + 1.2 * surf.sub * DT));
     const sp = len(v);
     if (sp > 46) v = scale(v, 46 / sp);
     body.setLinvel(v, true);
@@ -326,7 +323,7 @@ export class Game {
     // Flip the cart back onto its wheels if it is stuck on its roof or side.
     const gh = course.heightAt(p.x, p.z);
     if (!grounded && up.y < 0.4 && p.y - gh < 2.2 && sp < 5 && course.maskAt(p.x, p.z)) c.upsideT += DT; else c.upsideT = 0;
-    if (c.upsideT > 0.8) {
+    if (c.upsideT > 0.8 - HALF) {
       const yaw = Math.atan2(fwd.x, fwd.z);
       body.setTranslation({ x: p.x, y: Math.max(p.y, gh + CART.rideHeight + 0.5), z: p.z }, true);
       body.setRotation(qYaw(yaw), true);
@@ -343,8 +340,11 @@ export class Game {
     c.prevHorn = !!inp.horn;
     const resetPressed = inp.reset && !c.prevReset;
     c.prevReset = !!inp.reset;
-    const drowned = course.waterY !== null && p.y < course.waterY - 0.2 && course.inWater(p.x, p.z);
-    if (p.y < course.killY || drowned || (resetPressed && c.resetCd <= 0 && !frozen)) {
+    // Water is not out of bounds: the cart sinks and drives along the bed. Announce the splash going in.
+    const wet = surf.sub > 0.3;
+    if (wet && !c.wet && sp > 3) this.events.push({ t: 'splash', id: c.id, k: 'cart', v: r3(sp), p: [r3(p.x), r3(waterLevel(course, p.x, p.z) ?? course.waterY), r3(p.z)] });
+    if (wet || surf.sub === 0) c.wet = wet;
+    if (p.y < course.killY || (resetPressed && c.resetCd <= 0 && !frozen)) {
       c.resetCd = 2;
       this.respawnCart(c);
     }
@@ -365,12 +365,14 @@ export class Game {
         if (this.turnBased && pb.id !== c.id) continue;
         const bp = b.body.translation();
         const dW = sub(bp, cp);
-        if (dot(dW, dW) > 36) continue;
+        if (dot(dW, dW) > 36) { c.armed = true; continue; }
         const d = qRotate(qConj(cq), dW);
         const cl = { x: clamp(d.x, -H.x, H.x), y: clamp(d.y, -H.y, H.y + 0.7), z: clamp(d.z, -H.z, H.z) };
         const diff = sub(d, cl);
         const dist = len(diff);
-        if (dist > R + 0.12) continue;
+        if (dist > R + 0.12) { if (dist > R + 0.6) c.armed = true; continue; }
+        // A cart that was already inside its ball when the turn began has to back out before a ram counts.
+        if (this.turnBased && !c.armed) continue;
         const nl = dist > 1e-4 ? scale(diff, 1 / dist) : norm(d);
         const nrm = qRotate(cq, nl);
         const point = add(cp, qRotate(cq, cl));
@@ -388,8 +390,10 @@ export class Game {
     const hv = { x: vc.x, y: 0, z: vc.z };
     const hs = len(hv);
     let dir = hs > 1 ? norm(add(scale(nrm, 0.55), scale(hv, 0.45 / hs))) : nrm;
-    const dv = Math.min(BALL.maxSpeed, approach * (this.turnBased ? 1.95 : 0.85));
-    const loft = 0.1 + 0.34 * clamp((dv - 8) / 30, 0, 1);
+    const wet = b.sub > 0.3;
+    const dv = Math.max(Math.min(BALL.maxSpeed, approach * (this.turnBased ? 1.95 : 0.85)), wet ? WATER.popSpeed : 0);
+    // A floating ball pops up and out of the water when it is rammed, so a lake costs strokes but is never a trap.
+    const loft = Math.max(0.1 + 0.34 * clamp((dv - 8) / 30, 0, 1), wet ? WATER.popLoft : 0);
     dir = norm({ x: dir.x, y: Math.max(dir.y, -0.2) + loft, z: dir.z });
     if (this.turnBased) {
       this.lockBall(b, false);
@@ -407,7 +411,7 @@ export class Game {
     c.hitCd = 0.4;
     const r = this.rules;
     r.strokes[c.id] = (r.strokes[c.id] || 0) + 1;
-    if (this.turnBased) { r.turnPhase = 'flight'; this.flightT = 0; }
+    if (this.turnBased) { r.turnPhase = 'flight'; this.flightT = 0; this.dawdleT = 0; }
     this.events.push({ t: 'hit', id: c.id, ball: b.id, v: r3(dv), p: [r3(point.x), r3(point.y), r3(point.z)], n: r.strokes[c.id] });
   }
 
@@ -417,13 +421,22 @@ export class Game {
     const c = this.course;
     const onLand = c.maskAt(p.x, p.z);
     b.grounded = onLand && p.y - BALL.radius - c.heightAt(p.x, p.z) < 0.35;
+    const drag = b.grounded ? (SURF_INFO[c.surfaceAt(p.x, p.z)] || SURF_INFO[SURF.ROUGH]).ballDrag : 0;
+    const v = { ...body.linvel() };
+    let { sub, spin } = ballFluid(this.wx, c, p, v, b.grounded, drag, this.wind);
+    b.sub = sub;
+    if (!b.grounded && !sub && !this.wind.s && !this.wx.ball.air) return;
     if (b.grounded) {
-      const drag = (SURF_INFO[c.surfaceAt(p.x, p.z)] || SURF_INFO[SURF.ROUGH]).ballDrag;
-      const k = 1 / (1 + drag * DT);
-      const v = body.linvel(), w = body.angvel();
-      body.setLinvel({ x: v.x * k, y: v.y, z: v.z * k }, false);
-      body.setAngvel({ x: w.x * k, y: w.y * k, z: w.z * k }, false);
+      // Rolling resistance for the last few metres: see BALL.settleSpeed. Ice keeps most of its slide.
+      const sp = Math.hypot(v.x, v.z);
+      if (sp < BALL.settleSpeed) {
+        const cut = BALL.settleDecel * clamp(drag / 0.4, 0.25, 1) * (1 - sp / BALL.settleSpeed) * DT;
+        const k = sp > cut ? (sp - cut) / sp : 0;
+        v.x *= k; v.z *= k; spin *= k;
+      }
     }
+    body.setLinvel(v, false);
+    if (spin !== 1) { const w = body.angvel(); body.setAngvel({ x: w.x * spin, y: w.y * spin, z: w.z * spin }, false); }
   }
 
   postBall(b) {
@@ -432,8 +445,9 @@ export class Game {
     const v = body.linvel();
     const s = len(v);
     if (s > BALL.maxSpeed) body.setLinvel(scale(v, BALL.maxSpeed / s), true);
-    if (b.grounded && s < 0.8) b.restT += DT; else b.restT = 0;
-    if (b.restT > 0.5) { body.setLinvel({ x: 0, y: 0, z: 0 }, false); body.setAngvel({ x: 0, y: 0, z: 0 }, false); }
+    // A ball bobbing in a lake counts as stopped once it is still, the same as one on the ground.
+    if ((b.grounded || b.sub > 0.3) && s < BALL.restSpeed) b.restT += DT; else b.restT = 0;
+    if (b.restT > BALL.restTime - HALF) { body.setLinvel({ x: 0, y: 0, z: 0 }, false); body.setAngvel({ x: 0, y: 0, z: 0 }, false); }
     if (this.authoritative && b.grounded && this.tick % 15 === 0) {
       const p = body.translation();
       if (!this.course.inWater(p.x, p.z) && this.course.maskAt(p.x, p.z)) b.safe = { x: p.x, y: p.y, z: p.z };
@@ -471,10 +485,13 @@ export class Game {
         if (r.turn === pl.id) this.endTurn();
         continue;
       }
+      // Into the water? No penalty: it sinks, slows down and is played from where it stops.
+      const wet = (b.sub || 0) > 0.3;
+      if (wet && !b.wet) this.events.push({ t: 'splash', id: pl.id, k: 'ball', v: r3(sp), p: [r3(p.x), r3(waterLevel(c, p.x, p.z) ?? c.waterY), r3(p.z)] });
+      if (wet || !b.sub) b.wet = wet;
       // Out of bounds?
-      const wet = c.waterY !== null && p.y - BALL.radius < c.waterY - 0.7 && c.inWater(p.x, p.z);
-      if (p.y < c.killY || wet) {
-        this.events.push({ t: 'oob', id: pl.id, water: wet ? 1 : 0, p: [r3(p.x), r3(p.y), r3(p.z)] });
+      if (p.y < c.killY) {
+        this.events.push({ t: 'oob', id: pl.id, water: 0, p: [r3(p.x), r3(p.y), r3(p.z)] });
         if (this.turnBased) {
           r.strokes[pl.id] = (r.strokes[pl.id] || 0) + 1;
           b.body.setTranslation(b.lastRest, true);
@@ -510,7 +527,10 @@ export class Game {
       const pl = this.players.get(r.turn);
       if (!pl) { this.endTurn(); return; }
       const b = pl.ball;
-      if (!b.holed && !b.locked && (b.restT > 0.7 || this.flightT > RULES.flightTimeout)) {
+      // Rolling back and forth in a hollow, or trickling down a long slope, also counts as stopped after a moment.
+      const slow = (b.grounded || b.sub > 0.3) && len(b.body.linvel()) < BALL.dawdleSpeed;
+      this.dawdleT = slow ? this.dawdleT + DT : 0;
+      if (!b.holed && !b.locked && (b.restT > BALL.restTime + 0.1 - HALF || this.dawdleT > BALL.dawdleTime || this.flightT > RULES.flightTimeout)) {
         const p = b.body.translation();
         b.lastRest = { x: p.x, y: p.y, z: p.z };
         this.lockBall(b, true);
@@ -530,7 +550,7 @@ export class Game {
       this.events.push({ t: 'pickup', id });
     }
     r.turnPhase = 'wait';
-    this.waitT = RULES.betweenTurns;
+    this.waitT = this.mode === 'solo' ? RULES.soloBetweenShots : RULES.betweenTurns;
   }
 
   nextTurn(first) {
@@ -550,7 +570,8 @@ export class Game {
     r.turn = next.id;
     r.turnPhase = 'aim';
     r.turnClock = RULES.shotClock;
-    this.placeBehindBall(next.cart, next.ball);
+    // The cart stays wherever its driver left it. It only has to be clear of the ball before it can ram it.
+    next.cart.armed = false;
     this.events.push({ t: 'turn', id: next.id });
   }
 
@@ -569,7 +590,7 @@ export class Game {
     for (const p of this.sorted()) {
       const k = p.cart, t = k.body.translation(), q = k.body.rotation(), v = k.body.linvel(), w = k.body.angvel();
       const i = k.input;
-      const flags = (k.grounded ? 1 : 0) | (k.prevJump ? 2 : 0) | (k.boosting ? 4 : 0) | (i.jump ? 8 : 0) | (i.boost ? 16 : 0) | (i.brake ? 32 : 0);
+      const flags = (k.grounded ? 1 : 0) | (k.prevJump ? 2 : 0) | (k.boosting ? 4 : 0) | (i.jump ? 8 : 0) | (i.boost ? 16 : 0) | (i.brake ? 32 : 0) | (k.armed ? 64 : 0);
       c.push([p.id, r3(t.x), r3(t.y), r3(t.z), r4(q.x), r4(q.y), r4(q.z), r4(q.w), r3(v.x), r3(v.y), r3(v.z), r3(w.x), r3(w.y), r3(w.z),
         r3(k.boost), flags, k.jumps, r3(k.jumpTimer), r3(k.flipT), r3(k.flipX), r3(k.flipZ), r3(k.hitCd), r3(k.airTime), r3(k.upsideT),
         r3(i.throttle), r3(i.steer), r3(i.pitch), r3(i.roll)]);
@@ -593,7 +614,7 @@ export class Game {
       k.body.setAngvel({ x: a[11], y: a[12], z: a[13] }, true);
       k.boost = a[14];
       const f = a[15];
-      k.grounded = !!(f & 1); k.prevJump = !!(f & 2); k.boosting = !!(f & 4);
+      k.grounded = !!(f & 1); k.prevJump = !!(f & 2); k.boosting = !!(f & 4); k.armed = !!(f & 64);
       k.jumps = a[16]; k.jumpTimer = a[17]; k.flipT = a[18]; k.flipX = a[19]; k.flipZ = a[20]; k.hitCd = a[21]; k.airTime = a[22]; k.upsideT = a[23];
       k.netInput = { throttle: a[24], steer: a[25], pitch: a[26], roll: a[27], jump: !!(f & 8), boost: !!(f & 16), brake: !!(f & 32), reset: false };
     }

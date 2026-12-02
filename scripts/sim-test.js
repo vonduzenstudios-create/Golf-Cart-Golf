@@ -12,13 +12,14 @@ for (const course of COURSES) {
   const t0 = performance.now();
   const g = new Game(course, { mode: 'solo' });
   const p = g.addPlayer('a', 1);
-  let hit = null, rested = null, maxSpeed = 0, steps = 0;
+  let hit = null, rested = null, maxSpeed = 0, steps = 0, slowFor = 0;
   for (let i = 0; i < 60 * 40 && !rested; i++) {
     g.setInput('a', input({ throttle: hit ? 0 : 1, pitch: hit ? 0 : 1 }));
     g.step(); steps++;
     const v = p.cart.body.linvel();
     maxSpeed = Math.max(maxSpeed, Math.hypot(v.x, v.y, v.z));
     for (const e of g.events) { if (e.t === 'hit') hit = e; if (e.t === 'rest' || e.t === 'oob' || e.t === 'holed') rested = e; }
+    if (hit && !rested) { const bv = p.ball.body.linvel(); if (p.ball.grounded && Math.hypot(bv.x, bv.y, bv.z) < 4) slowFor += 1 / 60; }
     g.events.length = 0;
   }
   const ms = (performance.now() - t0) / steps;
@@ -26,6 +27,7 @@ for (const course of COURSES) {
   check(!!hit, `cart rammed the ball (ball speed ${hit && hit.v})`);
   check(!!rested, `ball came to rest: ${rested && rested.t}, travelled ${Math.hypot(bp.x - course.tee.x, bp.z - course.tee.z).toFixed(1)} m, ${rested && rested.d} m from hole`);
   check(g.rules.strokes.a === 1, `stroke counted (${g.rules.strokes.a})`);
+  if (rested && rested.t === 'rest') check(slowFor < 2.6, `ball settled promptly once it slowed down (${slowFor.toFixed(2)} s under 4 m/s)`);
   check(maxSpeed > 8 && maxSpeed < 47, `cart top speed sane (${maxSpeed.toFixed(1)} m/s)`);
   check(ms < 2, `step cost ${ms.toFixed(3)} ms`);
   // snapshot round trip
@@ -50,6 +52,61 @@ for (const course of COURSES) {
   b.body.setLinvel({ x: 0, y: 0, z: 0 }, true);
   for (let i = 0; i < 10; i++) g.step();
   check(g.rules.phase === 'done' && g.rules.winner === 'a', 'first ball in the hole wins');
+}
+// Classic: nobody is teleported to their ball, everyone can drive at any time, only the active player's ram counts.
+{
+  console.log('Classic mode: driving to the ball');
+  const g = new Game(COURSES[0], { mode: 'classic' });
+  const A = g.addPlayer('a', 1), B = g.addPlayer('b', 2);
+  const pos = (p) => { const t = p.cart.body.translation(); return { x: t.x, y: t.y, z: t.z }; };
+  let last = { a: pos(A), b: pos(B) }, maxJump = 0, turns = [], rests = 0, bMoved = 0;
+  const bStart = pos(B);
+  let aHit = false, bStrokesDuringA = 0, secondTurnAt = null, cartAtRest = null, cartAtTurn = null;
+  for (let i = 0; i < 60 * 60 && turns.length < 2; i++) {
+    const turn = g.rules.turn;
+    // The active player drives straight at their ball; the other one always drives straight through theirs.
+    g.setInput('a', input({ throttle: turn === 'a' && g.rules.turnPhase === 'aim' && !aHit ? 1 : 0 }));
+    g.setInput('b', input({ throttle: turns.length < 2 ? 1 : 0 }));
+    g.step();
+    for (const p of [A, B]) {
+      const n = pos(p), o = last[p.id];
+      maxJump = Math.max(maxJump, Math.hypot(n.x - o.x, n.y - o.y, n.z - o.z));
+      last[p.id] = n;
+    }
+    for (const e of g.events) {
+      if (e.t === 'hit' && e.id === 'a') aHit = true;
+      if (e.t === 'rest') { rests++; cartAtRest = pos(A); }
+      if (e.t === 'turn') { turns.push(e.id); if (turns.length === 2) { secondTurnAt = i; cartAtTurn = pos(A); bStrokesDuringA = g.rules.strokes.b || 0; } }
+    }
+    g.events.length = 0;
+    const b = pos(B); bMoved = Math.max(bMoved, Math.hypot(b.x - bStart.x, b.z - bStart.z));
+  }
+  check(turns[0] === 'a' && aHit && rests >= 1, `first player hit and the ball came to rest (turns ${turns.join(',')})`);
+  check(bMoved > 20, `waiting player drove freely during the other turn (${bMoved.toFixed(1)} m)`);
+  check(bStrokesDuringA === 0, `waiting player driving through their ball cost no stroke (${bStrokesDuringA})`);
+  check(turns.length >= 2 && turns[1] === 'b', `farthest from the hole plays next (${turns[1]})`);
+  check(maxJump < 1.5, `no cart was teleported (largest single-step move ${maxJump.toFixed(2)} m)`);
+  check(cartAtRest && cartAtTurn && secondTurnAt !== null, 'turn hand-over observed');
+  // b's cart is past its ball now; it must turn round and come back for the ram to count.
+  const bb = B.ball.body.translation();
+  let bHit = false, slow = 0, backUp = 0;
+  for (let i = 0; i < 60 * 40 && !bHit; i++) {
+    const t = B.cart.body.translation(), q = B.cart.body.rotation();
+    const fx = 2 * (q.x * q.z + q.w * q.y), fz = 1 - 2 * (q.x * q.x + q.y * q.y);
+    const dx = bb.x - t.x, dz = bb.z - t.z;
+    const cross = fx * dz - fz * dx, dotp = fx * dx + fz * dz;
+    // Like a player would, back away when wedged against a rock, log or tree.
+    const v = B.cart.body.linvel();
+    slow = Math.hypot(v.x, v.z) < 0.6 ? slow + 1 : 0;
+    if (slow > 40) { backUp = 80; slow = 0; }
+    if (backUp > 0) { backUp--; g.setInput('b', input({ throttle: -1, steer: -0.6 })); }
+    else g.setInput('b', input({ throttle: 1, steer: dotp < 0 ? 1 : Math.max(-1, Math.min(1, cross * 0.3)) }));
+    g.step();
+    if (g.events.some((e) => e.t === 'hit' && e.id === 'b')) bHit = true;
+    g.events.length = 0;
+  }
+  check(bHit && g.rules.strokes.b === 1, `second player drove back to their ball and hit it (strokes ${JSON.stringify(g.rules.strokes)})`);
+  g.free();
 }
 console.log(failed ? `${failed} check(s) failed` : 'All checks passed');
 process.exit(failed ? 1 : 0);

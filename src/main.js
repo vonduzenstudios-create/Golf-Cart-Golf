@@ -3,8 +3,9 @@ import './style.css';
 import { initPhysics } from '../shared/sim.js';
 import { GameView } from './game/game.js';
 import { loadBallAsset } from './game/entities.js';
+import { loadNatureAsset } from './game/props.js';
 import { Input } from './game/input.js';
-import { LocalSession, NetSession } from './game/session.js';
+import { LocalSession, NetSession, watchRooms } from './game/session.js';
 import { UI } from './ui/ui.js';
 import { cartMod, customizerMod, sound, loadCart, saveCart } from './optional.js';
 
@@ -16,7 +17,7 @@ loading.innerHTML = '<div class="logo">GOLF <span>CART</span><br>GOLF</div><div 
 uiRoot.appendChild(loading);
 
 await initPhysics();
-await loadBallAsset();
+await Promise.all([loadBallAsset(), loadNatureAsset()]);
 if (cartMod?.loadCartAssets) { try { await cartMod.loadCartAssets(); } catch (e) { console.warn('cart assets', e); } }
 loading.remove();
 
@@ -27,19 +28,24 @@ let playing = false;
 let finalShown = false;
 let garageOpen = false;
 let soloHoles = null;
+let soloWeather = 'auto';
 
 const input = new Input(canvas);
 const actions = {
-  solo(holes) {
-    soloHoles = holes;
+  solo(holes, weather = soloWeather) {
+    soloHoles = holes; soloWeather = weather;
     endSession();
-    session = new LocalSession({ holes, name: ui.getName(), cart });
+    session = new LocalSession({ holes, name: ui.getName(), cart, weather });
     wire(session);
     session.start();
   },
-  create() { goOnline({ t: 'create', name: ui.getName(), cart }); },
+  create(isPrivate) { goOnline({ t: 'create', name: ui.getName(), cart, private: !!isPrivate }); },
+  watchRooms,
+  setPrivate(on) { session?.send?.({ t: 'private', on: !!on }); },
   join(code) { goOnline({ t: 'join', code, name: ui.getName(), cart }); },
   setMode(mode) { session?.send?.({ t: 'mode', mode }); },
+  setWeather(weather) { session?.send?.({ t: 'weather', weather }); },
+  setCourse(course) { session?.send?.({ t: 'course', course }); },
   start() { session?.send?.({ t: 'start' }); },
   resume() { paused = false; input.enabled = true; ui.clearScreen(); },
   leave() { toMenu(); },

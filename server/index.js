@@ -7,6 +7,8 @@ import { WebSocketServer } from 'ws';
 import { initPhysics } from '../shared/sim.js';
 import { Match, decodeInput } from '../shared/match.js';
 import { TICK_RATE, SNAPSHOT_EVERY, RULES } from '../shared/constants.js';
+import { WEATHER_CHOICES } from '../shared/weather.js';
+import { COURSE_SETS, courseSetById } from '../shared/courses/index.js';
 
 const PORT = Number(process.env.PORT) || 3000;
 const DIST = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'dist');
@@ -61,11 +63,40 @@ const send = (ws, msg) => { if (ws.readyState === 1) ws.send(typeof msg === 'str
 
 let nextId = 1;
 
+// Lobby browser: sockets on the Join screen subscribe with {t:'rooms'} and get the list of open rooms,
+// pushed again whenever it changes. Only rooms that can be joined right now are listed: public, still
+// waiting to start, and not full.
+const browsers = new Set();
+let listTimer = null;
+function openRooms() {
+  const list = [];
+  for (const r of rooms.values()) {
+    if (r.private || r.state !== 'lobby' || r.clients.size >= RULES.maxPlayers) continue;
+    let hostName = 'Golfer';
+    for (const p of r.clients.values()) if (p.id === r.host) hostName = p.name;
+    list.push({ code: r.code, host: hostName, mode: r.mode, course: r.course, n: r.clients.size, max: RULES.maxPlayers, state: 'waiting' });
+    if (list.length >= 50) break;
+  }
+  return JSON.stringify({ t: 'rooms', rooms: list });
+}
+function roomsChanged() {
+  if (listTimer || !browsers.size) return;
+  listTimer = setTimeout(() => {
+    listTimer = null;
+    if (!browsers.size) return;
+    const s = openRooms();
+    for (const ws of browsers) send(ws, s);
+  }, 100);
+}
+
 class Room {
   constructor(code) {
     this.code = code;
     this.clients = new Map(); // ws -> player
     this.mode = 'classic';
+    this.course = COURSE_SETS[0].id; // which set of holes the room plays
+    this.weather = 'auto'; // host's pick: the hole's own weather, random, or one kind for the round
+    this.private = false;
     this.state = 'lobby';
     this.match = null;
     this.host = null;
@@ -74,12 +105,13 @@ class Room {
   }
 
   broadcast(msg) {
+    if (msg.t === 'room') roomsChanged();
     const s = JSON.stringify(msg);
     for (const ws of this.clients.keys()) send(ws, s);
   }
 
   info() {
-    return { t: 'room', code: this.code, host: this.host, mode: this.mode, state: this.state, players: [...this.clients.values()].map((p) => ({ id: p.id, name: p.name, slot: p.slot, cart: p.cart })) };
+    return { t: 'room', code: this.code, host: this.host, mode: this.mode, course: this.course, weather: this.weather, private: this.private, state: this.state, players: [...this.clients.values()].map((p) => ({ id: p.id, name: p.name, slot: p.slot, cart: p.cart })) };
   }
 
   join(ws, name, cart) {
@@ -90,6 +122,7 @@ class Room {
     while (used.has(slot)) slot++;
     const player = { id: 'p' + nextId++, name: cleanName(name), cart: sanitizeCart(cart), slot, queue: [], input: null, ack: 0 };
     this.clients.set(ws, player);
+    browsers.delete(ws);
     ws.room = this;
     if (!this.host) this.host = player.id;
     send(ws, { t: 'you', id: player.id });
@@ -102,7 +135,7 @@ class Room {
     this.clients.delete(ws);
     ws.room = null;
     if (this.match) this.match.removePlayer(p.id);
-    if (!this.clients.size) { this.stop(); rooms.delete(this.code); return; }
+    if (!this.clients.size) { this.stop(); rooms.delete(this.code); roomsChanged(); return; }
     if (this.host === p.id) this.host = this.clients.values().next().value.id;
     this.broadcast(this.info());
   }
@@ -114,6 +147,8 @@ class Room {
     this.match = new Match({
       mode: this.clients.size === 1 && this.mode === 'classic' ? 'solo' : this.mode,
       players: [...this.clients.values()].map((p) => ({ id: p.id, slot: p.slot })),
+      weather: this.weather,
+      holes: courseSetById(this.course).holes,
       emit: (msg) => { if (msg.t === 'hole') this.holeMsg = msg; this.broadcast(msg); },
     });
     this.broadcast(this.info());
@@ -174,6 +209,9 @@ wss.on('connection', (ws) => {
         if (room) room.leave(ws);
         const r = new Room(newCode());
         if (m.mode === 'chaos') r.mode = 'chaos';
+        if (WEATHER_CHOICES.includes(m.weather)) r.weather = m.weather;
+        if (COURSE_SETS.some((s) => s.id === m.course)) r.course = m.course;
+        if (m.private === true) r.private = true;
         rooms.set(r.code, r);
         r.join(ws, m.name, m.cart);
         break;
@@ -187,6 +225,18 @@ wss.on('connection', (ws) => {
       }
       case 'mode':
         if (me && room.host === me.id && room.state === 'lobby' && (m.mode === 'classic' || m.mode === 'chaos')) { room.mode = m.mode; room.broadcast(room.info()); }
+        break;
+      case 'course':
+        if (me && room.host === me.id && room.state === 'lobby' && COURSE_SETS.some((s) => s.id === m.course)) { room.course = m.course; room.broadcast(room.info()); }
+        break;
+      case 'weather':
+        if (me && room.host === me.id && room.state === 'lobby' && WEATHER_CHOICES.includes(m.weather)) { room.weather = m.weather; room.broadcast(room.info()); }
+        break;
+      case 'private':
+        if (me && room.host === me.id) { room.private = m.on === true; room.broadcast(room.info()); }
+        break;
+      case 'rooms':
+        if (!room) { browsers.add(ws); send(ws, openRooms()); }
         break;
       case 'cart':
         if (me && room.state === 'lobby') { me.cart = sanitizeCart(m.cart); if (m.name) me.name = cleanName(m.name); room.broadcast(room.info()); }
@@ -205,7 +255,7 @@ wss.on('connection', (ws) => {
         break;
     }
   });
-  ws.on('close', () => { if (ws.room) ws.room.leave(ws); });
+  ws.on('close', () => { browsers.delete(ws); if (ws.room) ws.room.leave(ws); });
   ws.on('error', () => {});
 });
 setInterval(() => {
