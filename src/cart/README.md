@@ -1,6 +1,6 @@
 # Carts and the garage
 
-Two self-contained modules that only depend on `three`:
+Two self-contained modules that only depend on `three` (plus `src/gfx/cel.js`, the player's cel-shading settings, which every toon ramp and ink outline follows):
 
 - `src/cart/` builds a cel-shaded golf cart from a small config object.
 - `src/customizer/` is the garage screen where a player edits and saves that config.

@@ -3,6 +3,7 @@
 // and an inverted-hull material for the ink outline.
 
 import * as THREE from 'three';
+import { celRamp, inkMaterial } from '../gfx/cel.js';
 
 export const INK = '#1b1726';
 
@@ -18,12 +19,8 @@ export function toonRamp(name = 'standard') {
     metallic: [45, 45, 70, 70, 140, 210, 255, 255],
     soft: [150, 150, 150, 150, 205, 255, 255, 255],
   };
-  const data = new Uint8Array(ramps[name] || ramps.standard);
-  const tex = new THREE.DataTexture(data, data.length, 1, THREE.RedFormat);
-  tex.minFilter = THREE.NearestFilter;
-  tex.magFilter = THREE.NearestFilter;
-  tex.generateMipmaps = false;
-  tex.needsUpdate = true;
+  // the cel-shading settings re-band it live; 'Classic' is exactly this ramp
+  const tex = celRamp(ramps[name] || ramps.standard);
   rampCache.set(name, tex);
   return tex;
 }
@@ -223,15 +220,8 @@ let outlineMaterial = null;
 
 /** A new ink-hull material. `thickness` is in the mesh's own units. */
 export function createOutlineMaterial(thickness = 0.016) {
-  const uniforms = { uOutline: { value: thickness } };
-  const mat = new THREE.MeshBasicMaterial({ color: INK, side: THREE.BackSide });
-  mat.onBeforeCompile = (shader) => {
-    shader.uniforms.uOutline = uniforms.uOutline;
-    shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nuniform float uOutline;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed += normalize( normal ) * uOutline;');
-  };
-  mat.userData.uniforms = uniforms;
+  // colour, on/off and a width multiplier come from the cel-shading settings
+  const mat = inkMaterial(thickness);
   mat.userData.shared = true;
   return mat;
 }

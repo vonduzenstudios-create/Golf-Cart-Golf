@@ -3,6 +3,7 @@ import { COURSES, COURSE_SETS, courseSetById } from '../../shared/courses/index.
 import { PLAYER_COLORS, RULES } from '../../shared/constants.js';
 import { sound } from '../optional.js';
 import { WEATHER_CHOICES, choiceName, cleanChoice } from '../../shared/weather.js';
+import { BAND_CHOICES, getCel, setCel, resetCel, celRange } from '../gfx/cel.js';
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const el = (html) => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild; };
@@ -58,13 +59,14 @@ export class UI {
           <button class="btn alt" data-a="online">Play online</button>
           <button class="btn plain" data-a="garage">Garage</button>
           <button class="btn plain" data-a="how">How to play</button>
+          <button class="btn plain" data-a="gfx">Graphics</button>
         </div>
         ${sound.available ? `<div class="row" style="color:#fff;font-weight:800;text-shadow:0 2px 0 #1a1a22">Music <input type="range" id="vm" min="0" max="1" step="0.05" value="${sound.getVolume('music')}"> Sound <input type="range" id="vs" min="0" max="1" step="0.05" value="${sound.getVolume('sfx')}"></div>` : ''}
       </div>`));
     n.querySelector('#name').addEventListener('input', (e) => { this.name = e.target.value; localStorage.setItem('gcg.name', this.name); });
     n.querySelector('#vm')?.addEventListener('input', (e) => sound.setVolume('music', Number(e.target.value)));
     n.querySelector('#vs')?.addEventListener('input', (e) => sound.setVolume('sfx', Number(e.target.value)));
-    this.click(n, '[data-a]', (e, b) => ({ solo: () => this.solo(), online: () => this.online(), garage: () => this.actions.garage(() => this.menu()), how: () => this.how(() => this.menu()) })[b.dataset.a]());
+    this.click(n, '[data-a]', (e, b) => ({ solo: () => this.solo(), online: () => this.online(), garage: () => this.actions.garage(() => this.menu()), how: () => this.how(() => this.menu()), gfx: () => this.graphics(() => this.menu()) })[b.dataset.a]());
   }
 
   how(back) {
@@ -183,9 +185,60 @@ export class UI {
         <h2>Paused</h2>
         ${online ? '<p class="muted">The game keeps going for the other players.</p>' : ''}
         ${CONTROLS}
-        <div class="row" style="margin-top:12px"><button class="btn" data-a="resume" autofocus>Resume</button><button class="btn warn" data-a="quit">Quit to menu</button></div>
+        <div class="row" style="margin-top:12px"><button class="btn" data-a="resume" autofocus>Resume</button><button class="btn plain" data-a="gfx">Graphics</button><button class="btn warn" data-a="quit">Quit to menu</button></div>
       </div></div>`));
-    this.click(n, '[data-a]', (e, b) => (b.dataset.a === 'resume' ? this.actions.resume() : this.actions.leave()));
+    this.click(n, '[data-a]', (e, b) => ({ resume: () => this.actions.resume(), gfx: () => this.graphics(() => this.pause(online)), quit: () => this.actions.leave() })[b.dataset.a]());
+  }
+
+  /** Cel-shading settings. The panel sits to one side so the scene behind it previews every change live. */
+  graphics(back) {
+    const c = getCel();
+    const pct = (v) => `${Math.round(v * 100)}%`;
+    const SLIDERS = {
+      contrast: ['Shading depth', 0.05, pct],
+      outlineWidth: ['Outline thickness', 0.05, (v) => `${v.toFixed(2)}×`],
+      shadowSoftness: ['Shadow softness', 0.05, pct],
+      shadowStrength: ['Shadow strength', 0.05, pct],
+      saturation: ['Colour saturation', 0.05, pct],
+      brightness: ['Brightness', 0.05, pct],
+    };
+    const slider = (k) => { const [label, step, fmt] = SLIDERS[k]; const [lo, hi] = celRange(k);
+      return `<label class="gfx-row" for="cel-${k}"><span>${label}</span><output id="out-${k}">${fmt(c[k])}</output></label>
+        <input type="range" id="cel-${k}" data-k="${k}" min="${lo}" max="${hi}" step="${step}" value="${c[k]}">`; };
+    const n = this.show(el(`
+      <div class="screen clear gfx-screen"><div class="panel gfx">
+        <h2>Graphics</h2>
+        <p class="muted">Cel shading. Changes show live behind this panel and are saved on this device.</p>
+        <h3>Shading bands</h3>
+        <div class="gfx-bands" role="radiogroup" aria-label="Shading bands">${BAND_CHOICES.map((b) => `<button class="btn small ${b.id === c.bands ? 'on' : 'plain'}" role="radio" aria-checked="${b.id === c.bands}" data-band="${b.id}">${esc(b.name)}</button>`).join('')}</div>
+        ${slider('contrast')}
+        <h3>Ink outlines</h3>
+        <label class="check"><input type="checkbox" id="cel-outline" ${c.outline ? 'checked' : ''}> Show outlines</label>
+        ${slider('outlineWidth')}
+        <label class="gfx-row" for="cel-outlineColor"><span>Outline colour</span><input type="color" id="cel-outlineColor" value="${esc(c.outlineColor)}"></label>
+        <h3>Shadows</h3>
+        ${slider('shadowSoftness')}
+        ${slider('shadowStrength')}
+        <h3>Colour</h3>
+        ${slider('saturation')}
+        ${slider('brightness')}
+        <div class="row gfx-actions"><button class="btn small" data-a="back" autofocus>Done</button><button class="btn small plain" data-a="reset">Reset to default</button></div>
+      </div></div>`));
+    const sync = () => {
+      const s = getCel();
+      for (const b of n.querySelectorAll('[data-band]')) { const on = b.dataset.band === s.bands; b.classList.toggle('on', on); b.classList.toggle('plain', !on); b.setAttribute('aria-checked', String(on)); }
+      for (const k of Object.keys(SLIDERS)) { n.querySelector(`#cel-${k}`).value = s[k]; n.querySelector(`#out-${k}`).textContent = SLIDERS[k][2](s[k]); }
+      n.querySelector('#cel-outline').checked = s.outline;
+      n.querySelector('#cel-outlineColor').value = s.outlineColor;
+      n.querySelector('#cel-outlineWidth').disabled = !s.outline;
+      n.querySelector('#cel-outlineColor').disabled = !s.outline;
+    };
+    for (const r of n.querySelectorAll('input[type=range][data-k]')) r.addEventListener('input', () => { setCel({ [r.dataset.k]: Number(r.value) }); sync(); });
+    n.querySelector('#cel-outline').addEventListener('change', (e) => { setCel({ outline: e.target.checked }); sync(); });
+    n.querySelector('#cel-outlineColor').addEventListener('input', (e) => setCel({ outlineColor: e.target.value }));
+    this.click(n, '[data-band]', (e, b) => { setCel({ bands: b.dataset.band }); sync(); });
+    this.click(n, '[data-a]', (e, b) => { if (b.dataset.a === 'reset') { resetCel(); sync(); } else back(); });
+    sync();
   }
 
   /** Fallback garage used only when the customizer module is not in the build. */
