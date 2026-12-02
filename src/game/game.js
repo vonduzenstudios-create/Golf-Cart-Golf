@@ -6,11 +6,13 @@ import { aimPoint } from '../../shared/math.js';
 import { CourseView } from './world.js';
 import { CartView, BallView, nameTag } from './entities.js';
 import { Particles } from './fx.js';
+import { WeatherView } from './weather.js';
 import { sound } from '../optional.js';
 
 const V = () => new THREE.Vector3();
 const tmpV = V(), tmpV2 = V(), tmpQ = new THREE.Quaternion();
 const UP = new THREE.Vector3(0, 1, 0);
+const CALM = Object.freeze({ x: 0, z: 0, s: 0 });
 
 export function scoreName(strokes, par) {
   if (strokes === 1) return 'Hole in one!';
@@ -76,14 +78,18 @@ export class GameView {
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
     if (this.fx) this.fx.setViewport(h);
+    if (this.weather) this.weather.setViewport(h);
   }
 
-  loadCourse(course) {
+  loadCourse(course, wx = null) {
     this.clearEnts();
+    if (this.weather) this.weather.dispose();
     if (this.world) this.world.dispose();
     this.world = new CourseView(course, this.renderer);
     this.fx = new Particles(this.world.scene);
     this.fx.setViewport(window.innerHeight);
+    this.weather = new WeatherView(this.world, wx, this.fx);
+    this.weather.setViewport(window.innerHeight);
     const arrow = new THREE.Shape();
     arrow.moveTo(-0.9, 0); arrow.lineTo(0, 1.1); arrow.lineTo(0.9, 0); arrow.lineTo(0.9, 0.7); arrow.lineTo(0, 1.8); arrow.lineTo(-0.9, 0.7); arrow.closePath();
     const ag = new THREE.ShapeGeometry(arrow); ag.rotateX(Math.PI / 2);
@@ -114,9 +120,11 @@ export class GameView {
   onHole(m) {
     this.backdrop = false;
     const course = courseById(m.course);
-    this.loadCourse(course);
+    this.loadCourse(course, m.wx);
     this.lastCount = 0;
-    this.hud.setHole({ index: m.i, total: m.n, course, mode: m.mode });
+    const wx = this.weather.wx;
+    this.hud.setHole({ index: m.i, total: m.n, course, mode: m.mode, wx });
+    if (wx.id !== 'clear') this.hud.toast(`${wx.name}: ${wx.blurb}`, 'small long');
     sound.music(course.music);
   }
 
@@ -179,6 +187,13 @@ export class GameView {
         else this.hud.toast(mine ? 'You win the hole!' : `${this.nameOf(e.id)} wins the hole!`, 'big');
         break;
       }
+      case 'splash': {
+        const p = { x: e.p[0], y: e.p[1], z: e.p[2] };
+        this.weather.splash(p, e.v);
+        sound.play('splash', { intensity: Math.min(1, 0.35 + e.v / 40) });
+        if (mine && e.k === 'ball') this.hud.toast(turnBased ? 'In the water! No penalty: ram it back out' : 'In the water!', 'warn');
+        break;
+      }
       case 'oob': {
         const p = { x: e.p[0], y: e.water ? g.course.waterY : e.p[1], z: e.p[2] };
         if (e.water) { this.fx.splash(p); sound.play('splash'); } else sound.play('oob');
@@ -213,6 +228,8 @@ export class GameView {
     else this.frameGame(dt);
     this.fx.update(dt);
     this.world.update(dt, this.camLook, this.camera);
+    const live = !this.backdrop && this.session && this.session.game;
+    this.weather.update(dt, this.camera, this.camLook, live ? live.wind : CALM);
     this.renderer.render(this.world.scene, this.camera);
   }
 
@@ -250,6 +267,8 @@ export class GameView {
       const inp = e.id === s.myId ? p.cart.input : p.cart.netInput || p.cart.input;
       cv.steerVis = (cv.steerVis || 0) + ((inp.steer || 0) - (cv.steerVis || 0)) * Math.min(1, dt * 12);
       cv.update(dt, speed, cv.steerVis, p.cart.boosting);
+      const depth = this.weather.cartDepth(cv.root.position);
+      if (depth > 0.3) this.weather.bubbles(cv.root.position, dt, 0.3 + Math.abs(speed) / 9 + (p.cart.boosting ? 1.6 : 0));
       if (p.cart.boosting && !cv.trail) {
         const back = tmpV2.copy(cv.root.position).addScaledVector(fwd, -1.3);
         for (let i = 0; i < 2; i++) this.fx.emit(back.x + (Math.random() - 0.5) * 0.5, back.y - 0.1 + Math.random() * 0.3, back.z + (Math.random() - 0.5) * 0.5,
@@ -309,6 +328,11 @@ export class GameView {
     }
 
     // HUD.
+    if (g.wind.s > 0) {
+      // The wind arrow is drawn relative to where the camera is looking: up the screen is straight ahead.
+      const cd = tmpV.copy(this.camLook).sub(this.camera.position);
+      this.hud.setWind(Math.atan2(cd.x, cd.z) - Math.atan2(g.wind.x, g.wind.z), g.wind.s);
+    }
     if (mine) {
       const v = mine.cart.body.linvel();
       const bp = mine.ball.body.translation();
@@ -353,8 +377,10 @@ export class GameView {
       while (dy < -Math.PI) dy += Math.PI * 2;
       this.camYaw += dy * Math.min(1, dt * (mine.cart.grounded ? 5.5 : 2));
       const d = tmpV2.set(Math.sin(this.camYaw), 0, Math.cos(this.camYaw));
-      target.copy(cp).addScaledVector(d, -8.2); target.y += 3.5;
-      look.copy(cp).addScaledVector(d, 5); look.y += 1.5;
+      // Driving along a lake bed, the camera comes down under the surface with the cart.
+      const dive = this.weather.cartDepth(cp);
+      target.copy(cp).addScaledVector(d, -8.2 + 2 * dive); target.y += 3.5 - 2.4 * dive;
+      look.copy(cp).addScaledVector(d, 5); look.y += 1.5 - 0.4 * dive;
       k = 9;
     }
     if (!flight) this.flightDir = null;

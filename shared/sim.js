@@ -6,6 +6,7 @@ import { DT, GRAVITY, CART, BALL, RULES, SURF_INFO, SURF } from './constants.js'
 import { clamp, add, sub, scale, dot, cross, len, norm, addScaled, qRotate, qConj, qYaw, qMul, qFromAxisAngle } from './math.js';
 import { buildTerrain } from './terrain.js';
 import { propSolids } from './courses/index.js';
+import { WATER, makeWeather, windAt, cartEnv, cartFluid, ballFluid, windSpeedScale, windSideKick } from './weather.js';
 
 let ready = null;
 export function initPhysics() {
@@ -28,9 +29,14 @@ export function terrainFor(course) {
 }
 
 export class Game {
-  /** mode: 'classic' | 'chaos' | 'solo' (solo = classic rules, one player, no shot clock) */
-  constructor(course, { mode = 'solo', authoritative = true } = {}) {
+  /**
+   * mode: 'classic' | 'chaos' | 'solo' (solo = classic rules, one player, no shot clock)
+   * weather: { id, a, s } from resolveWeather(); leave it out for a clear, calm day.
+   */
+  constructor(course, { mode = 'solo', authoritative = true, weather = null } = {}) {
     this.course = course;
+    this.wx = makeWeather(weather);
+    this.wind = windAt(this.wx, 0);
     this.mode = mode;
     this.turnBased = mode !== 'chaos';
     this.authoritative = authoritative;
@@ -98,7 +104,7 @@ export class Game {
     const bbody = world.createRigidBody(
       RAPIER.RigidBodyDesc.dynamic().setTranslation(spot.x, by, spot.z).setLinearDamping(0.1).setAngularDamping(0.45).setCcdEnabled(true));
     world.createCollider(
-      RAPIER.ColliderDesc.ball(BALL.radius).setMass(BALL.mass).setFriction(0.7).setRestitution(0.55)
+      RAPIER.ColliderDesc.ball(BALL.radius).setMass(BALL.mass).setFriction(this.wx.ball.friction).setRestitution(this.wx.ball.bounce)
         .setCollisionGroups(groups(G_BALL, G_TERRAIN | G_BALL | G_CART)), bbody);
     const ball = { id, body: bbody, locked: false, holed: false, restT: 0, grounded: true, lastRest: { x: spot.x, y: by, z: spot.z }, safe: { x: spot.x, y: by, z: spot.z } };
     const player = { id, slot, cart, ball };
@@ -163,6 +169,7 @@ export class Game {
 
   step() {
     this.tick++;
+    windAt(this.wx, this.tick, this.wind);
     const frozen = this.rules.phase === 'countdown';
     for (const p of this.players.values()) this.stepCart(p.cart, frozen);
     if (this.rules.phase === 'play') this.detectHits();
@@ -210,7 +217,9 @@ export class Game {
 
     let v = { ...body.linvel() };
     let w = { ...body.angvel() };
-    const surf = SURF_INFO[course.surfaceAt(p.x, p.z)] || SURF_INFO[SURF.ROUGH];
+    // Surface, weather and water rolled into one set of multipliers.
+    const surf = cartEnv(this.wx, course, p, SURF_INFO[course.surfaceAt(p.x, p.z)] || SURF_INFO[SURF.ROUGH], this.wind);
+    const accel = CART.accel * surf.accel, brake = CART.brake * surf.brake;
     const wantBoost = inp.boost && c.boost > 0 && !frozen;
     c.boosting = wantBoost;
     if (wantBoost) c.boost = Math.max(0, c.boost - CART.boostDrain * DT);
@@ -222,24 +231,25 @@ export class Game {
       const r = cross(f, n);
       let vf = dot(v, f), vr = dot(v, r);
       const vn = dot(v, n);
-      const maxF = CART.maxSpeed * surf.speed, maxR = CART.maxReverse * surf.speed;
+      const windK = windSpeedScale(this.wind, f);
+      const maxF = CART.maxSpeed * surf.speed * windK, maxR = CART.maxReverse * surf.speed;
       const th = inp.throttle;
       if (frozen) { vf *= 0.8; }
       else if (th > 0.05) {
-        if (vf < -0.5) vf = Math.min(0, vf + CART.brake * DT);
-        else if (vf < maxF) vf = Math.min(maxF, vf + th * CART.accel * (1 - 0.6 * (vf / maxF) ** 2) * DT);
+        if (vf < -0.5) vf = Math.min(0, vf + brake * DT);
+        else if (vf < maxF) vf = Math.min(maxF, vf + th * accel * (1 - 0.6 * (vf / maxF) ** 2) * DT);
       } else if (th < -0.05) {
-        if (vf > 0.5) vf = Math.max(0, vf - CART.brake * DT);
-        else if (vf > -maxR) vf = Math.max(-maxR, vf + th * CART.accel * 0.8 * DT);
+        if (vf > 0.5) vf = Math.max(0, vf - brake * DT);
+        else if (vf > -maxR) vf = Math.max(-maxR, vf + th * accel * 0.8 * DT);
       } else {
         const dec = CART.coast * DT;
         vf = Math.abs(vf) <= dec ? 0 : vf - Math.sign(vf) * dec;
         if (Math.abs(vf) < 1.5) vf *= 0.9;
       }
-      if (wantBoost) vf = Math.min(Math.max(vf, 0) + CART.boostAccel * DT, Math.max(vf, CART.boostSpeed * surf.speed));
+      if (wantBoost) vf = Math.min(Math.max(vf, 0) + CART.boostAccel * surf.accel * DT, Math.max(vf, CART.boostSpeed * surf.speed * windK));
       else if (vf > maxF) vf = Math.max(maxF, vf - 9 * DT);
       const grip = (inp.brake ? CART.driftGrip : CART.grip) * surf.grip;
-      vr *= 1 - Math.min(1, grip);
+      vr = (vr + windSideKick(this.wind, r)) * (1 - Math.min(1, grip));
       if (frozen) vr *= 0.8;
       v = add(add(scale(f, vf), scale(r, vr)), scale(n, vn));
 
@@ -298,6 +308,8 @@ export class Game {
       }
     }
 
+    cartFluid(surf, v, grounded);
+    if (surf.sub > 0) w = scale(w, 1 / (1 + 1.2 * surf.sub * DT));
     const sp = len(v);
     if (sp > 46) v = scale(v, 46 / sp);
     body.setLinvel(v, true);
@@ -323,8 +335,11 @@ export class Game {
     c.prevHorn = !!inp.horn;
     const resetPressed = inp.reset && !c.prevReset;
     c.prevReset = !!inp.reset;
-    const drowned = course.waterY !== null && p.y < course.waterY - 0.2 && course.inWater(p.x, p.z);
-    if (p.y < course.killY || drowned || (resetPressed && c.resetCd <= 0 && !frozen)) {
+    // Water is not out of bounds: the cart sinks and drives along the bed. Announce the splash going in.
+    const wet = surf.sub > 0.3;
+    if (wet && !c.wet && sp > 3) this.events.push({ t: 'splash', id: c.id, k: 'cart', v: r3(sp), p: [r3(p.x), r3(course.waterY), r3(p.z)] });
+    if (wet || surf.sub === 0) c.wet = wet;
+    if (p.y < course.killY || (resetPressed && c.resetCd <= 0 && !frozen)) {
       c.resetCd = 2;
       this.respawnCart(c);
     }
@@ -370,8 +385,10 @@ export class Game {
     const hv = { x: vc.x, y: 0, z: vc.z };
     const hs = len(hv);
     let dir = hs > 1 ? norm(add(scale(nrm, 0.55), scale(hv, 0.45 / hs))) : nrm;
-    const dv = Math.min(BALL.maxSpeed, approach * (this.turnBased ? 1.95 : 0.85));
-    const loft = 0.1 + 0.34 * clamp((dv - 8) / 30, 0, 1);
+    const wet = b.sub > 0.3;
+    const dv = Math.max(Math.min(BALL.maxSpeed, approach * (this.turnBased ? 1.95 : 0.85)), wet ? WATER.popSpeed : 0);
+    // A floating ball pops up and out of the water when it is rammed, so a lake costs strokes but is never a trap.
+    const loft = Math.max(0.1 + 0.34 * clamp((dv - 8) / 30, 0, 1), wet ? WATER.popLoft : 0);
     dir = norm({ x: dir.x, y: Math.max(dir.y, -0.2) + loft, z: dir.z });
     if (this.turnBased) {
       this.lockBall(b, false);
@@ -399,13 +416,13 @@ export class Game {
     const c = this.course;
     const onLand = c.maskAt(p.x, p.z);
     b.grounded = onLand && p.y - BALL.radius - c.heightAt(p.x, p.z) < 0.35;
-    if (b.grounded) {
-      const drag = (SURF_INFO[c.surfaceAt(p.x, p.z)] || SURF_INFO[SURF.ROUGH]).ballDrag;
-      const k = 1 / (1 + drag * DT);
-      const v = body.linvel(), w = body.angvel();
-      body.setLinvel({ x: v.x * k, y: v.y, z: v.z * k }, false);
-      body.setAngvel({ x: w.x * k, y: w.y * k, z: w.z * k }, false);
-    }
+    const drag = b.grounded ? (SURF_INFO[c.surfaceAt(p.x, p.z)] || SURF_INFO[SURF.ROUGH]).ballDrag : 0;
+    const v = { ...body.linvel() };
+    const { sub, spin } = ballFluid(this.wx, c, p, v, b.grounded, drag, this.wind);
+    b.sub = sub;
+    if (!b.grounded && !sub && !this.wind.s && !this.wx.ball.air) return;
+    body.setLinvel(v, false);
+    if (spin !== 1) { const w = body.angvel(); body.setAngvel({ x: w.x * spin, y: w.y * spin, z: w.z * spin }, false); }
   }
 
   postBall(b) {
@@ -414,7 +431,8 @@ export class Game {
     const v = body.linvel();
     const s = len(v);
     if (s > BALL.maxSpeed) body.setLinvel(scale(v, BALL.maxSpeed / s), true);
-    if (b.grounded && s < 0.8) b.restT += DT; else b.restT = 0;
+    // A ball bobbing in a lake counts as stopped once it is still, the same as one on the ground.
+    if ((b.grounded || b.sub > 0.3) && s < 0.8) b.restT += DT; else b.restT = 0;
     if (b.restT > 0.5) { body.setLinvel({ x: 0, y: 0, z: 0 }, false); body.setAngvel({ x: 0, y: 0, z: 0 }, false); }
     if (this.authoritative && b.grounded && this.tick % 15 === 0) {
       const p = body.translation();
@@ -453,10 +471,13 @@ export class Game {
         if (r.turn === pl.id) this.endTurn();
         continue;
       }
+      // Into the water? No penalty: it sinks, slows down and is played from where it stops.
+      const wet = (b.sub || 0) > 0.3;
+      if (wet && !b.wet) this.events.push({ t: 'splash', id: pl.id, k: 'ball', v: r3(sp), p: [r3(p.x), r3(c.waterY), r3(p.z)] });
+      if (wet || !b.sub) b.wet = wet;
       // Out of bounds?
-      const wet = c.waterY !== null && p.y - BALL.radius < c.waterY - 0.7 && c.inWater(p.x, p.z);
-      if (p.y < c.killY || wet) {
-        this.events.push({ t: 'oob', id: pl.id, water: wet ? 1 : 0, p: [r3(p.x), r3(p.y), r3(p.z)] });
+      if (p.y < c.killY) {
+        this.events.push({ t: 'oob', id: pl.id, water: 0, p: [r3(p.x), r3(p.y), r3(p.z)] });
         if (this.turnBased) {
           r.strokes[pl.id] = (r.strokes[pl.id] || 0) + 1;
           b.body.setTranslation(b.lastRest, true);

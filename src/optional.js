@@ -16,6 +16,7 @@ export const sound = {
   stopEngine: (id) => audio && audio.stopEngine && safe(() => audio.stopEngine(id)),
   boost: (on, id) => audio && audio.setBoost && safe(() => audio.setBoost(on, id)),
   ballRoll: (speed, opts) => audio && audio.setBallRoll && safe(() => audio.setBallRoll(speed, opts)),
+  weather: (id, opts) => audio && audio.setWeather && safe(() => audio.setWeather(id, opts)),
   stopLoops: () => audio && audio.stopAllLoops && safe(() => audio.stopAllLoops()),
   music: (id) => audio && safe(() => (id ? audio.playMusic(id) : audio.stopMusic())),
   setVolume: (bus, v) => audio && audio.setVolume && safe(() => audio.setVolume(bus, v)),

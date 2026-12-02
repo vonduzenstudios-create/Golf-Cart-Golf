@@ -240,6 +240,18 @@ export const SFX = {
     blip(core.ctx, lp, { type: 'square', f0: 185, t: t + 0.13, dur: 0.16, peak: 0.25, hold: 0.08 });
     return 0.3;
   },
+
+  /** Distant thunder: a crack, then a long rolling rumble. intensity = how close. */
+  thunder(core, t, i, opts) {
+    const ctx = core.ctx;
+    const dur = lerp(2.4, 3.6, i);
+    const out = voice(core, { ...opts, volume: (opts.volume ?? 1) * lerp(0.35, 0.9, i), reverb: 0.5 }, dur);
+    burst(core, out, { t, dur: 0.18, peak: lerp(0.1, 0.5, i), type: 'bandpass', f0: 1400, f1: 300, Q: 0.6 });
+    burst(core, out, { t: t + 0.03, dur, peak: 0.7, attack: 0.08, type: 'lowpass', f0: 420, f1: 55, Q: 0.8 });
+    for (let k = 0; k < 4; k++) burst(core, out, { t: t + 0.35 + k * 0.42 + rand(-0.1, 0.1), dur: 0.7, peak: 0.3 / (k + 1), attack: 0.05, type: 'lowpass', f0: 240, f1: 70 });
+    blip(ctx, out, { f0: 52, f1: 30, t, dur: dur * 0.7, peak: 0.35, attack: 0.05 });
+    return dur;
+  },
 };
 
 /** Shortest gap, in seconds, between two plays of the same sound. Stops
@@ -254,5 +266,6 @@ export const MIN_GAP = {
   cheer: 0.5,
   hole: 0.5,
   splash: 0.2,
+  thunder: 3,
   hover: 0.03,
 };

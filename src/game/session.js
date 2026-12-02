@@ -50,12 +50,12 @@ class Base {
 }
 
 export class LocalSession extends Base {
-  constructor({ holes, name, cart }) {
+  constructor({ holes, name, cart, weather }) {
     super();
     this.myId = 'me';
     this.online = false;
     this.players = [{ id: 'me', name, slot: 1, cart }];
-    this.match = new Match({ mode: 'solo', players: [{ id: 'me', slot: 1 }], holes, emit: (m) => this.onMsg(m) });
+    this.match = new Match({ mode: 'solo', players: [{ id: 'me', slot: 1 }], holes, weather, emit: (m) => this.onMsg(m) });
   }
   start() { this.match.start(); }
   onMsg(m) {
@@ -117,7 +117,7 @@ export class NetSession extends Base {
         break;
       case 'hole': {
         if (this.game) this.game.free();
-        this.game = new Game(courseById(m.course), { mode: m.mode, authoritative: false });
+        this.game = new Game(courseById(m.course), { mode: m.mode, authoritative: false, weather: m.wx });
         for (const p of this.players) this.game.addPlayer(p.id, p.slot);
         this.pending.length = 0; this.snap = null; this.lastTick = -1;
         this.card = m.card;

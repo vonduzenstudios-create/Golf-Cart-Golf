@@ -27,13 +27,14 @@ let playing = false;
 let finalShown = false;
 let garageOpen = false;
 let soloHoles = null;
+let soloWeather = 'auto';
 
 const input = new Input(canvas);
 const actions = {
-  solo(holes) {
-    soloHoles = holes;
+  solo(holes, weather = soloWeather) {
+    soloHoles = holes; soloWeather = weather;
     endSession();
-    session = new LocalSession({ holes, name: ui.getName(), cart });
+    session = new LocalSession({ holes, name: ui.getName(), cart, weather });
     wire(session);
     session.start();
   },
@@ -42,6 +43,7 @@ const actions = {
   setPrivate(on) { session?.send?.({ t: 'private', on: !!on }); },
   join(code) { goOnline({ t: 'join', code, name: ui.getName(), cart }); },
   setMode(mode) { session?.send?.({ t: 'mode', mode }); },
+  setWeather(weather) { session?.send?.({ t: 'weather', weather }); },
   start() { session?.send?.({ t: 'start' }); },
   resume() { paused = false; input.enabled = true; ui.clearScreen(); },
   leave() { toMenu(); },

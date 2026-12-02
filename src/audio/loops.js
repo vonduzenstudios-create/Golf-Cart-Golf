@@ -6,7 +6,7 @@ import { clamp } from './util.js';
 
 const GLIDE = 0.07;
 
-class LoopVoice {
+export class LoopVoice {
   constructor(core) {
     this.core = core;
     const ctx = core.ctx;

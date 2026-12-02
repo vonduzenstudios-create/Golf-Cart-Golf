@@ -8,6 +8,7 @@
 //   audio.setEngine(speed01, { throttle, boosting, airborne });  // every frame
 //   audio.setBallRoll(speed01);                // every frame
 //   audio.playHorn('aooga');
+//   audio.setWeather('rain', { wind: 0.4, underwater: 0 });      // every frame
 //   audio.setVolume('music', 0.5);
 //
 // Browsers only allow sound after a user gesture. init() listens for the
@@ -21,6 +22,7 @@ import { Music } from './music.js';
 import { SFX, MIN_GAP } from './sfx.js';
 import { HORNS } from './horns.js';
 import { EngineVoice, BoostVoice, RollVoice } from './loops.js';
+import { WeatherAmbience, WEATHER_SOUNDS } from './weather.js';
 import { THEMES, THEME_IDS } from './themes.js';
 import { voice } from './synth.js';
 import { clamp } from './util.js';
@@ -49,6 +51,9 @@ class AudioManager {
     this._engines = new Map();
     this._boosts = new Map();
     this._rolls = new Map();
+    this._weather = null;
+    /** Weather ambiences accepted by setWeather(). */
+    this.weathers = [...WEATHER_SOUNDS];
     this._onGesture = () => {
       this.unlock();
     };
@@ -226,8 +231,22 @@ class AudioManager {
     roll.set(speed, opts);
   }
 
-  /** Stop every engine, boost and ball rumble (e.g. when leaving a hole). */
+  /**
+   * Weather ambience bed. Call every frame; it crossfades when the id changes.
+   * @param {'clear'|'rain'|'snow'|'wind'|'fog'} id
+   * @param {{ wind?: number, underwater?: number }} [opts]
+   *   wind 0..1 is how hard it is blowing right now (gusts included);
+   *   underwater 0..1 muffles the whole mix and adds the lake rumble and bubbles.
+   */
+  setWeather(id, opts = {}) {
+    if (!this.unlocked) return;
+    if (!this._weather) this._weather = new WeatherAmbience(this.core);
+    this._weather.set(WEATHER_SOUNDS.includes(id) ? id : 'clear', opts);
+  }
+
+  /** Stop every engine, boost, ball rumble and the weather (e.g. when leaving a hole). */
   stopAllLoops() {
+    this._weather?.stop();
     for (const map of [this._engines, this._boosts, this._rolls]) {
       for (const v of map.values()) v.stop();
       map.clear();

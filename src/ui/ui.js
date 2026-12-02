@@ -2,10 +2,14 @@
 import { COURSES } from '../../shared/courses/index.js';
 import { PLAYER_COLORS, RULES } from '../../shared/constants.js';
 import { sound } from '../optional.js';
+import { WEATHER_CHOICES, choiceName, cleanChoice } from '../../shared/weather.js';
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const el = (html) => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild; };
 const SWATCH = { green: 'linear-gradient(#bfe6ff 45%, #6ec24f 45%)', sky: 'linear-gradient(#9fd6ff 55%, #fff 55% 62%, #78cc55 62%)', christmas: 'linear-gradient(#2b3f7a 45%, #f2f7ff 45%)' };
+
+const WX_ICON = { clear: '☀️', rain: '🌧️', snow: '❄️', wind: '💨', fog: '🌫️' };
+const weatherSelect = (value, disabled = false) => `<label class="field wxpick">Weather<select class="text" id="wx" ${disabled ? 'disabled' : ''}>${WEATHER_CHOICES.map((c) => `<option value="${c}" ${c === value ? 'selected' : ''}>${WX_ICON[c] ? WX_ICON[c] + ' ' : ''}${esc(choiceName(c))}</option>`).join('')}</select></label>`;
 
 const CONTROLS = `
 <table class="keys">
@@ -67,6 +71,7 @@ export class UI {
         <h2>How to play</h2>
         <p><b>Classic:</b> take turns. Drive into your ball to hit it; every ram is a stroke. Whoever is farthest from the hole goes next, once the ball has stopped. Fewest strokes wins.</p>
         <p><b>Chaos:</b> everyone drives at once. Carts and balls all collide. First ball in the hole wins the hole.</p>
+        <p><b>Weather:</b> rain makes carts slide and balls skid on. Snow slows everything down. Wind carries balls in the air, so check the arrow. Fog hides the hole. Lakes are not out of bounds: your ball floats and you drive in after it.</p>
         <p>Hit the ball faster to send it farther. Boost into it for a monster drive, tap it gently to putt.</p>
         ${CONTROLS}
         <div class="row" style="margin-top:12px"><button class="btn" data-a="back" autofocus>Back</button></div>
@@ -80,12 +85,15 @@ export class UI {
         <h2>Solo play</h2>
         <p>Play for your best score. Pick a hole, or play all three.</p>
         <div class="cards">${COURSES.map((c, i) => `<button class="card" data-h="${i}"><div class="swatch" style="background:${SWATCH[c.theme]}"></div><b>${esc(c.name)}</b>Par ${c.par}<small>${esc(c.describe || '')}</small></button>`).join('')}</div>
+        <div class="row" style="margin-top:14px">${weatherSelect(cleanChoice(localStorage.getItem('gcg.weather')))}</div>
         <div class="row" style="margin-top:16px"><button class="btn" data-h="all" autofocus>Play all 3 holes</button><button class="btn plain" data-h="back">Back</button></div>
       </div></div>`));
+    const pick = n.querySelector('#wx');
+    pick.addEventListener('change', () => localStorage.setItem('gcg.weather', pick.value));
     this.click(n, '[data-h]', (e, b) => {
       const h = b.dataset.h;
       if (h === 'back') this.menu();
-      else this.actions.solo(h === 'all' ? COURSES.map((_, i) => i) : [Number(h)]);
+      else this.actions.solo(h === 'all' ? COURSES.map((_, i) => i) : [Number(h)], pick.value);
     });
   }
 
@@ -147,11 +155,13 @@ export class UI {
         <ul class="plist">${room.players.map((p) => `<li><span class="dot" style="background:${PLAYER_COLORS[p.slot % 4]}"></span>${esc(p.name)}${p.id === room.host ? ' <span class="muted">host</span>' : ''}${p.id === myId ? ' <span class="muted">(you)</span>' : ''}</li>`).join('')}</ul>
         <div class="row"><button class="btn small ${room.mode === 'classic' ? 'on' : 'plain'}" data-a="classic" ${host ? '' : 'disabled'}>Classic</button><button class="btn small ${room.mode === 'chaos' ? 'on' : 'plain'}" data-a="chaos" ${host ? '' : 'disabled'}>Chaos</button></div>
         <p class="muted" style="text-align:center">${room.mode === 'classic' ? 'Classic: take turns, fewest strokes wins.' : 'Chaos: everyone at once, first ball in the hole wins.'}</p>
+        <div class="row">${weatherSelect(cleanChoice(room.weather), !host)}</div>
         <div class="row" style="margin-top:10px">
           ${host ? '<button class="btn" data-a="start" autofocus>Start game</button>' : '<p><b>Waiting for the host to start…</b></p>'}
         </div>
         <div class="row" style="margin-top:10px">${host ? `<button class="btn plain small" data-a="private" aria-pressed="${room.private ? 'true' : 'false'}">${room.private ? 'Private: code only' : 'Public: listed'}</button>` : ''}<button class="btn plain small" data-a="garage">Garage</button><button class="btn warn small" data-a="leave">Leave</button></div>
       </div></div>`));
+    n.querySelector('#wx').addEventListener('change', (e) => this.actions.setWeather(e.target.value));
     this.click(n, '[data-a]', (e, b) => ({
       classic: () => this.actions.setMode('classic'), chaos: () => this.actions.setMode('chaos'), start: () => this.actions.start(), private: () => this.actions.setPrivate(!room.private),
       garage: () => this.actions.garage(() => this.actions.backToLobby()), leave: () => this.actions.leave(),
@@ -187,7 +197,7 @@ export class UI {
     if (this.hudEl) return;
     this.hudEl = el(`
       <div class="hud">
-        <div class="tl"><b id="h-name"></b><span id="h-sub"></span></div>
+        <div class="tl"><b id="h-name"></b><span id="h-sub"></span><span class="wx" id="h-wx"></span></div>
         <div class="tc" id="h-turn" hidden></div>
         <div class="tr" id="h-players"></div>
         <div class="bl"><b id="h-strokes"></b><span id="h-dist"></span></div>
@@ -202,13 +212,31 @@ export class UI {
   }
   hideHud() { if (this.hudEl) { this.hudEl.remove(); this.hudEl = null; } this.lastHudKey = ''; }
 
-  setHole({ index, total, course, mode }) {
+  setHole({ index, total, course, mode, wx }) {
     this.showHud();
+    // Weather chip. The arrow and speed are filled in every frame by setWind().
+    const chip = this.q('h-wx');
+    chip.hidden = !wx || (wx.id === 'clear' && !wx.s);
+    chip.innerHTML = wx ? `${WX_ICON[wx.id] || ''} ${esc(wx.name)}${wx.s > 0 ? ' · <i class="windarrow" id="h-windarrow">↑</i> <span id="h-windspeed"></span>' : ''}` : '';
+    this.lastWind = '';
     this.q('h-name').textContent = course.name;
     this.q('h-sub').textContent = `Hole ${index + 1} of ${total} · Par ${course.par} · ${mode === 'chaos' ? 'Chaos' : mode === 'solo' ? 'Solo' : 'Classic'}`;
     this.q('h-overlay').innerHTML = '';
     this.q('h-overlay').style.pointerEvents = 'none';
     this.holeInfo = { index, total, course, mode };
+  }
+
+  /** rel: wind heading relative to the camera's, in radians (0 = blowing away from you). speed in m/s. */
+  setWind(rel, speed) {
+    if (!this.hudEl) return;
+    const deg = Math.round((rel * 180) / Math.PI / 3) * 3, kmh = Math.round(speed * 3.6);
+    const key = deg + '|' + kmh;
+    if (key === this.lastWind) return;
+    this.lastWind = key;
+    const arrow = this.q('h-windarrow');
+    if (!arrow) return;
+    arrow.style.transform = `rotate(${deg}deg)`;
+    this.q('h-windspeed').textContent = `${kmh} km/h`;
   }
 
   toast(text, kind = '') {
@@ -217,7 +245,7 @@ export class UI {
     const t = el(`<div class="toast ${kind}">${esc(text)}</div>`);
     box.appendChild(t);
     while (box.children.length > 3) box.firstChild.remove();
-    setTimeout(() => t.remove(), 2700);
+    setTimeout(() => t.remove(), kind.includes('long') ? 6000 : 2700);
   }
   countdown(text) {
     if (!this.hudEl) return;
