@@ -19,6 +19,25 @@ const THEMES = {
     surf: { [SURF.ROUGH]: '#57a94a', [SURF.FAIRWAY]: '#78cc55', [SURF.GREEN]: '#9ee36b', [SURF.TEE]: '#8cd860', [SURF.ROCK]: '#a39077', [SURF.BRIDGE]: '#b98a55' },
     flag: '#ff9f1c',
   },
+  // Hickory Hollow (parkland course): morning, an autumn hole and a sunset finish.
+  parkland: {
+    sky: ['#3a8ae0', '#c4e8ff', '#eef8dc'], fog: ['#d3ecf3', 190, 700], sun: '#fff4d6', sunDir: [0.45, 0.82, 0.36], hemi: ['#e2f4ff', '#6c9a52', 1.05], sunI: 2.1,
+    cliff: '#9c8461', clouds: { n: 18, y: [80, 130], color: '#ffffff' },
+    surf: { [SURF.ROUGH]: '#4b9a40', [SURF.FAIRWAY]: '#70c651', [SURF.GREEN]: '#98e166', [SURF.SAND]: '#f2e0a4', [SURF.TEE]: '#86d45b', [SURF.ROCK]: '#5f7f74', [SURF.PATH]: '#b9b2a2' },
+    flag: '#ff4b3e',
+  },
+  autumn: {
+    sky: ['#4a86d4', '#d8e6f0', '#f6e6c8'], fog: ['#e6dccb', 170, 640], sun: '#ffe8c2', sunDir: [0.55, 0.7, 0.3], hemi: ['#fff1dc', '#8a7a48', 1.05], sunI: 2.0,
+    cliff: '#9a7a55', clouds: { n: 14, y: [80, 130], color: '#fffaf0' },
+    surf: { [SURF.ROUGH]: '#6f9a3e', [SURF.FAIRWAY]: '#86c052', [SURF.GREEN]: '#a2dc69', [SURF.SAND]: '#f0dca0', [SURF.TEE]: '#92cf5c', [SURF.ROCK]: '#6a7a6c', [SURF.PATH]: '#bfb39c' },
+    flag: '#ffb020',
+  },
+  dusk: {
+    sky: ['#3b4f9a', '#f2a66b', '#ffd59a'], fog: ['#e9b58a', 170, 640], sun: '#ffc78a', sunDir: [-0.6, 0.38, 0.7], hemi: ['#ffd8b4', '#5a6e4a', 1.0], sunI: 2.2,
+    cliff: '#9a7058', clouds: { n: 20, y: [70, 120], color: '#ffd3b0' },
+    surf: { [SURF.ROUGH]: '#4f9440', [SURF.FAIRWAY]: '#78bf52', [SURF.GREEN]: '#9fdb68', [SURF.SAND]: '#f4d79c', [SURF.TEE]: '#8ccd5b', [SURF.ROCK]: '#5b7268', [SURF.PATH]: '#c4ad96' },
+    flag: '#ff4b3e',
+  },
   christmas: {
     sky: ['#0b1433', '#2b3f7a', '#6d6aa8'], fog: ['#3b4a85', 110, 520], sun: '#cfdcff', sunDir: [-0.35, 0.8, -0.45], hemi: ['#b9c8ff', '#5a6a9a', 1.25], sunI: 1.5,
     cliff: '#8fa2c4', clouds: { n: 0 }, night: true, snow: true,
@@ -235,6 +254,27 @@ function buildTee(course) {
   return new THREE.Mesh(merge(parts), vcolMat());
 }
 
+/** A flat sheet of water following a lake or creek outline. It runs a little under the banks so the
+ *  shoreline is wherever the terrain meets it. */
+function buildWaterSurface(course, body) {
+  const B = body.box, s = 2;
+  const verts = [];
+  for (let x = B.minX; x < B.maxX; x += s) for (let z = B.minZ; z < B.maxZ; z += s) {
+    const c = [[x, z], [x + s, z], [x, z + s], [x + s, z + s]];
+    if (!c.some(([cx, cz]) => body.dist(cx, cz) < 2.5)) continue;
+    if (!c.every(([cx, cz]) => course.maskAt(cx, cz))) continue;
+    verts.push(x, 0, z, x, 0, z + s, x + s, 0, z, x + s, 0, z, x, 0, z + s, x + s, 0, z + s);
+  }
+  if (!verts.length) return null;
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3));
+  g.computeVertexNormals();
+  const w = new THREE.Mesh(g, new THREE.MeshToonMaterial({ color: 0x3aaee4, transparent: true, opacity: 0.8 }));
+  w.position.y = body.level;
+  w.userData.level = body.level;
+  return w;
+}
+
 export class CourseView {
   constructor(course, renderer) {
     this.course = course;
@@ -251,7 +291,8 @@ export class CourseView {
     scene.add(buildProps(course));
     this.clouds = buildClouds(theme, course, rng);
     scene.add(this.clouds);
-    if (course.islands) { scene.add(buildIslandUndersides(course, theme)); scene.add(buildDecks(course)); } else scene.add(buildMountains(theme, course));
+    if (course.islands) scene.add(buildIslandUndersides(course, theme)); else scene.add(buildMountains(theme, course));
+    if (course.decks.length) scene.add(buildDecks(course));
     this.hole = buildHole(course, theme);
     scene.add(this.hole);
     scene.add(buildTee(course));
@@ -260,7 +301,12 @@ export class CourseView {
     for (const p of course.ponds) {
       const w = new THREE.Mesh(new THREE.CircleGeometry(p.r + 8, 26), new THREE.MeshToonMaterial({ color: 0x3fb3e8, transparent: true, opacity: 0.82 }));
       w.rotation.x = -Math.PI / 2; w.position.set(p.x, course.waterY, p.z);
+      w.userData.level = course.waterY;
       scene.add(w); this.waters.push(w);
+    }
+    for (const body of course.waters || []) {
+      const w = buildWaterSurface(course, body);
+      if (w) { scene.add(w); this.waters.push(w); }
     }
     for (const p of course.lakes) {
       const w = new THREE.Mesh(new THREE.RingGeometry(p.r - 0.6, p.r + 0.9, 30), new THREE.MeshBasicMaterial({ color: 0xffffff, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
@@ -308,7 +354,7 @@ export class CourseView {
     this.hole.userData.flag.rotation.y = Math.sin(this.time * 2.2) * 0.25;
     this.hole.userData.beam.material.opacity = 0.13 + Math.sin(this.time * 2) * 0.04;
     this.clouds.position.x = Math.sin(this.time * 0.01) * 60;
-    for (const w of this.waters) w.position.y = this.course.waterY + Math.sin(this.time * 1.3) * 0.06;
+    for (const w of this.waters) w.position.y = w.userData.level + Math.sin(this.time * 1.3) * 0.06;
     if (this.snow) {
       const p = this.snow.geometry.attributes.position;
       for (let i = 0; i < p.count; i++) {

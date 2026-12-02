@@ -6,7 +6,7 @@ import { DT, GRAVITY, CART, BALL, RULES, SURF_INFO, SURF } from './constants.js'
 import { clamp, add, sub, scale, dot, cross, len, norm, addScaled, qRotate, qConj, qYaw, qMul, qFromAxisAngle } from './math.js';
 import { buildTerrain } from './terrain.js';
 import { propSolids } from './courses/index.js';
-import { WATER, makeWeather, windAt, cartEnv, cartFluid, ballFluid, windSpeedScale, windSideKick } from './weather.js';
+import { WATER, makeWeather, windAt, cartEnv, cartFluid, ballFluid, windSpeedScale, windSideKick, waterLevel } from './weather.js';
 
 let ready = null;
 export function initPhysics() {
@@ -337,7 +337,7 @@ export class Game {
     c.prevReset = !!inp.reset;
     // Water is not out of bounds: the cart sinks and drives along the bed. Announce the splash going in.
     const wet = surf.sub > 0.3;
-    if (wet && !c.wet && sp > 3) this.events.push({ t: 'splash', id: c.id, k: 'cart', v: r3(sp), p: [r3(p.x), r3(course.waterY), r3(p.z)] });
+    if (wet && !c.wet && sp > 3) this.events.push({ t: 'splash', id: c.id, k: 'cart', v: r3(sp), p: [r3(p.x), r3(waterLevel(course, p.x, p.z) ?? course.waterY), r3(p.z)] });
     if (wet || surf.sub === 0) c.wet = wet;
     if (p.y < course.killY || (resetPressed && c.resetCd <= 0 && !frozen)) {
       c.resetCd = 2;
@@ -473,7 +473,7 @@ export class Game {
       }
       // Into the water? No penalty: it sinks, slows down and is played from where it stops.
       const wet = (b.sub || 0) > 0.3;
-      if (wet && !b.wet) this.events.push({ t: 'splash', id: pl.id, k: 'ball', v: r3(sp), p: [r3(p.x), r3(c.waterY), r3(p.z)] });
+      if (wet && !b.wet) this.events.push({ t: 'splash', id: pl.id, k: 'ball', v: r3(sp), p: [r3(p.x), r3(waterLevel(c, p.x, p.z) ?? c.waterY), r3(p.z)] });
       if (wet || !b.sub) b.wet = wet;
       // Out of bounds?
       if (p.y < c.killY) {
