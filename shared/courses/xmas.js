@@ -22,7 +22,10 @@ export default makeBowlCourse({
   hillAmp: 3.4, fairwayW: 16,
   props: [...gifts, ...canes, ...snowmen, ...lamps, { kind: 'bigtree', x: -44, z: 262, s: 1, rot: 0, v: 0 }],
   scatter: [
-    { kind: 'snowpine', count: 110, min: 22, max: 64, pad: 7, s0: 0.85, s1: 1.6 },
+    { kind: ['snowpine', 'snowpine', 'snowpine', 'snowtree'], count: 100, min: 22, max: 64, pad: 7, s0: 0.85, s1: 1.5 },
+    { kind: 'deadtree', count: 12, min: 24, max: 60, pad: 8, s0: 0.9, s1: 1.3 },
     { kind: 'snowrock', count: 14, min: 20, max: 50, pad: 8, s0: 0.7, s1: 1.5 },
+    { kind: ['snowstump', 'snowlog'], count: 8, min: 23, max: 46, pad: 9, s0: 0.9, s1: 1.2 },
+    { kind: 'snowbush', count: 45, min: 19, max: 52, pad: 3, s0: 0.7, s1: 1.3 },
   ],
 });

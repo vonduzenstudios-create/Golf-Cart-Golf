@@ -66,13 +66,19 @@ export function makeBowlCourse(def) {
     }
   }
   for (const p of props) if (p.y === undefined) p.y = heightAt(p.x, p.z);
+  // Lily pads float on the ponds.
+  const waterY = ponds.length ? heightAt(ponds[0].x + ponds[0].r + 14, ponds[0].z) - waterDrop : null;
+  for (const pond of ponds) for (let i = 0; i < (def.lilies || 0); i++) {
+    const a = rng() * Math.PI * 2, r = Math.sqrt(rng()) * pond.r * 0.62;
+    props.push({ kind: 'lilypad', x: pond.x + Math.cos(a) * r, z: pond.z + Math.sin(a) * r, y: waterY + 0.1, s: 0.7 + rng() * 0.6, rot: rng() * Math.PI * 2, v: 0 });
+  }
 
   return {
     id: def.id, name: def.name, par: def.par, theme: def.theme, music: def.music,
     bounds: B, cell: def.cell || 2.5,
     tee, hole: { ...hole, y: heightAt(hole.x, hole.z) },
     killY: -30,
-    waterY: ponds.length ? heightAt(ponds[0].x + ponds[0].r + 14, ponds[0].z) - waterDrop : null,
+    waterY,
     ponds, lakes, path,
     heightAt, surfaceAt, maskAt, terrainMaskAt: maskAt, inWater,
     props, decks: [],
