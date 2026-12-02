@@ -348,7 +348,7 @@ function applyPose(state) {
     pivot.rotation.y = pivot.userData.front ? state.steer : 0;
     state.spinners[i].rotation.x = state.spin / pivot.userData.radius;
   }
-  if (state.steering) state.steering.quaternion.setFromAxisAngle(_axis, -state.steer * 2.5);
+  if (state.steering) state.steering.quaternion.setFromAxisAngle(_axis, state.steer * 2.5);
   if (state.driver?.head) {
     // the driver looks into the turn
     state.driver.head.quaternion.copy(state.driver.headRest).multiply(_yaw.setFromAxisAngle(_up, state.steer * 1.1));

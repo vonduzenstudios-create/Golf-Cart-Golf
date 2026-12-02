@@ -50,7 +50,7 @@ export class CartView {
     this.tilt = 0;
   }
   update(dt, speed, steer, boosting) {
-    if (cartMod) cartMod.updateCart(this.model, { dt, speed, steer: steer * 0.5, boosting });
+    if (cartMod) cartMod.updateCart(this.model, { dt, speed, steer: -steer * 0.5, boosting }); // input steer is + = right, the cart module wants + = left
     else for (const w of this.model.userData.fallback.wheels) { w.w.rotation.x += (speed / 0.26) * dt; if (w.front) w.pivot.rotation.y = -steer * 0.5; }
     if (this.trail) this.trail.update(dt, this.model, { active: boosting, velocity: this.velocity });
   }
