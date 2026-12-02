@@ -4,7 +4,7 @@ import { initPhysics } from '../shared/sim.js';
 import { GameView } from './game/game.js';
 import { loadBallAsset } from './game/entities.js';
 import { Input } from './game/input.js';
-import { LocalSession, NetSession } from './game/session.js';
+import { LocalSession, NetSession, watchRooms } from './game/session.js';
 import { UI } from './ui/ui.js';
 import { cartMod, customizerMod, sound, loadCart, saveCart } from './optional.js';
 
@@ -37,7 +37,9 @@ const actions = {
     wire(session);
     session.start();
   },
-  create() { goOnline({ t: 'create', name: ui.getName(), cart }); },
+  create(isPrivate) { goOnline({ t: 'create', name: ui.getName(), cart, private: !!isPrivate }); },
+  watchRooms,
+  setPrivate(on) { session?.send?.({ t: 'private', on: !!on }); },
   join(code) { goOnline({ t: 'join', code, name: ui.getName(), cart }); },
   setMode(mode) { session?.send?.({ t: 'mode', mode }); },
   start() { session?.send?.({ t: 'start' }); },
