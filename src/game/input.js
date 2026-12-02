@@ -32,6 +32,15 @@ export class Input {
     for (const p of pads) if (p && p.connected && p.buttons.length >= 10) return p;
     return null;
   }
+  // Camera controls, read every render frame rather than every sim tick.
+  // orbit: right stick left/right (-1..1). back: R3 pushed in, or X held (keyboard and mouse equivalent).
+  camInput() {
+    if (!this.enabled) return { orbit: 0, back: false };
+    const p = this.pad();
+    const orbit = p ? dz(p.axes[2] || 0) : 0;
+    const back = this.keys.has('KeyX') || !!(p && p.buttons[11] && p.buttons[11].pressed);
+    return { orbit, back };
+  }
   sample() {
     const k = this.keys, m = this.mouse;
     const down = (...codes) => codes.some((c) => k.has(c));

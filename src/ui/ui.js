@@ -21,12 +21,13 @@ const CONTROLS = `
 <tr><td><kbd>Space</kbd> or right click</td><td>Jump. Press again in the air for a double jump, or with a direction for a flip</td></tr>
 <tr><td><kbd>C</kbd></td><td>Drift on the ground. In the air: hold with <kbd>A</kbd> <kbd>D</kbd> to roll (or <kbd>Q</kbd> <kbd>E</kbd>)</td></tr>
 <tr><td><kbd>V</kbd></td><td>Camera on or off the ball, even mid-flight</td></tr>
+<tr><td><kbd>X</kbd></td><td>Hold to look behind you</td></tr>
 <tr><td><kbd>R</kbd></td><td>Reset your cart</td></tr>
 <tr><td><kbd>H</kbd></td><td>Horn</td></tr>
 <tr><td><kbd>Tab</kbd></td><td>Scorecard</td></tr>
 <tr><td><kbd>Esc</kbd></td><td>Pause menu</td></tr>
 </table>
-<p class="muted">Gamepad: left stick steers, right trigger drives, left trigger reverses, A jumps, B or RB boosts, X or LB drifts and air rolls, Y toggles ball cam, Start pauses.</p>`;
+<p class="muted">Gamepad: left stick steers, right trigger drives, left trigger reverses, right stick swings the camera, press right stick in to look behind you, A jumps, B or RB boosts, X or LB drifts and air rolls, Y toggles ball cam, Start pauses.</p>`;
 
 export class UI {
   constructor(root, actions) {
