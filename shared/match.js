@@ -3,6 +3,7 @@ import { Game } from './sim.js';
 import { COURSES } from './courses/index.js';
 import { RULES, DT, IN } from './constants.js';
 import { resolveWeather, cleanChoice } from './weather.js';
+import { isNight } from './lighting.js';
 
 export const decodeInput = (a) => ({
   throttle: clampN(a[0]), steer: clampN(a[1]), pitch: clampN(a[2]), roll: clampN(a[3]),
@@ -16,9 +17,10 @@ function clampN(v) { v = Number(v); return Number.isFinite(v) ? Math.max(-1, Mat
 
 export class Match {
   /** players: [{ id, slot }], holes: course indices, weather: a WEATHER_CHOICES entry, emit(msg): receives protocol messages. */
-  constructor({ mode, players, holes, weather, emit }) {
+  constructor({ mode, players, holes, weather, lighting, emit }) {
     this.mode = mode;
     this.weather = cleanChoice(weather);
+    this.night = isNight(lighting);
     this.players = players.map((p) => ({ ...p }));
     this.holes = holes && holes.length ? holes.filter((i) => COURSES[i]) : COURSES.map((_, i) => i);
     this.emit = emit;
@@ -40,7 +42,7 @@ export class Match {
     this.game = new Game(course, { mode: this.mode, authoritative: true, weather: wx });
     for (const p of this.players) this.game.addPlayer(p.id, p.slot);
     this.intermission = 0;
-    this.emit({ t: 'hole', i, n: this.holes.length, course: course.id, mode: this.mode, wx, card: this.card });
+    this.emit({ t: 'hole', i, n: this.holes.length, course: course.id, mode: this.mode, wx, night: this.night, card: this.card });
   }
 
   removePlayer(id) {

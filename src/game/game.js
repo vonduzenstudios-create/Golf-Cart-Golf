@@ -85,11 +85,12 @@ export class GameView {
     if (this.weather) this.weather.setViewport(h);
   }
 
-  loadCourse(course, wx = null) {
+  loadCourse(course, wx = null, night = false) {
     this.clearEnts();
+    this.night = night;
     if (this.weather) this.weather.dispose();
     if (this.world) this.world.dispose();
-    this.world = new CourseView(course, this.renderer);
+    this.world = new CourseView(course, this.renderer, night);
     this.fx = new Particles(this.world.scene);
     this.fx.setViewport(window.innerHeight);
     this.weather = new WeatherView(this.world, wx, this.fx);
@@ -124,7 +125,7 @@ export class GameView {
   onHole(m) {
     this.backdrop = false;
     const course = courseById(m.course);
-    this.loadCourse(course, m.wx);
+    this.loadCourse(course, m.wx, !!m.night);
     this.lastCount = 0;
     const wx = this.weather.wx;
     this.hud.setHole({ index: m.i, total: m.n, course, mode: m.mode, wx });
@@ -144,7 +145,7 @@ export class GameView {
       if (this.ents.has(p.id)) continue;
       const info = s.players.find((x) => x.id === p.id) || { name: '?', cart: {}, slot: p.slot };
       const color = PLAYER_COLORS[p.slot % 4];
-      const e = { id: p.id, info, color, cart: new Track(), ball: new Track(), cartView: new CartView(info.cart), ballView: new BallView(color), tag: nameTag(info.name, color), sink: 0, holedShown: false };
+      const e = { id: p.id, info, color, cart: new Track(), ball: new Track(), cartView: new CartView(info.cart, this.night), ballView: new BallView(color, this.night), tag: nameTag(info.name, color), sink: 0, holedShown: false };
       scene.add(e.cartView.root, e.ballView.root, e.ballView.marker, e.ballView.status, e.tag);
       if (e.cartView.trail) scene.add(e.cartView.trail.object3D);
       e.cart.read(p.cart.body, false); e.ball.read(p.ball.body, false);

@@ -38,12 +38,19 @@ function fallbackCart(config) {
 }
 
 export class CartView {
-  constructor(config) {
+  constructor(config, night = false) {
     this.config = config || {};
     this.root = new THREE.Group(); // follows the physics body centre
     this.model = cartMod ? cartMod.buildCart(this.config) : fallbackCart(this.config);
     this.model.position.y = -CART.rideHeight;
     this.root.add(this.model);
+    if (night) {
+      const beam = new THREE.Mesh(headlightGeo, new THREE.MeshBasicMaterial({ color: '#fff1c2', transparent: true, opacity: 0.1, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false }));
+      beam.position.set(0, 0.45 - CART.rideHeight, 6);
+      beam.renderOrder = 2;
+      this.model.add(beam);
+      this.beam = beam;
+    }
     this.root.traverse((o) => { if (o.isMesh && !o.userData.outline) o.castShadow = true; });
     this.trail = cartMod?.createBoostTrail ? cartMod.createBoostTrail(this.config) : null;
     this.velocity = new THREE.Vector3();
@@ -93,6 +100,10 @@ const bandGeo = new THREE.SphereGeometry(BALL.radius * 1.014, 32, 3, 0, Math.PI 
 const Y_AXIS = new THREE.Vector3(0, 1, 0);
 const ringGeo = new THREE.RingGeometry(BALL.radius * 1.25, BALL.radius * 1.6, 48).rotateX(-Math.PI / 2);
 const haloGeo = new THREE.SphereGeometry(BALL.radius * 1.13, 24, 16);
+// At night a faint glow round each ball, so it stays easy to find on a dark fairway.
+const nightGlowGeo = new THREE.SphereGeometry(BALL.radius * 1.3, 20, 14);
+// Headlight beam: a soft cone that fans out in front of the cart (cart local +z is forward).
+const headlightGeo = new THREE.CylinderGeometry(2.2, 0.35, 10, 14, 1, true).rotateX(Math.PI / 2);
 const BEAM_H = 46;
 const beamGeo = new THREE.CylinderGeometry(0.2, 0.75, BEAM_H, 6, 1, true).translate(0, BEAM_H / 2 + BALL.radius, 0);
 export const BALL_LOOK = {
@@ -103,11 +114,12 @@ export const BALL_LOOK = {
 };
 
 export class BallView {
-  constructor(color) {
+  constructor(color, night = false) {
     const a = ballAsset || { geo: new THREE.IcosahedronGeometry(BALL.radius, 2), mat: toonMat('#ffffff'), hull: null };
     this.root = new THREE.Mesh(a.geo, a.mat);
     this.root.castShadow = true;
     if (a.hull) { const h = new THREE.Mesh(a.hull, a.hullMat); h.userData.outline = true; this.root.add(h); }
+    if (night) this.root.add(new THREE.Mesh(nightGlowGeo, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.2, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })));
     // A band in the player's colour tells the balls apart and shows the roll.
     this.band = new THREE.Mesh(bandGeo, toonMat(color));
     this.root.add(this.band);

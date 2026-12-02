@@ -3,6 +3,7 @@ import { COURSES, COURSE_SETS, courseSetById } from '../../shared/courses/index.
 import { PLAYER_COLORS, RULES } from '../../shared/constants.js';
 import { sound } from '../optional.js';
 import { WEATHER_CHOICES, choiceName, cleanChoice } from '../../shared/weather.js';
+import { LIGHTING_CHOICES, LIGHTING_NAMES, cleanLighting } from '../../shared/lighting.js';
 import { BAND_CHOICES, getCel, setCel, resetCel, celRange } from '../gfx/cel.js';
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -12,6 +13,9 @@ const SWATCH = { green: 'linear-gradient(#bfe6ff 45%, #6ec24f 45%)', sky: 'linea
 
 const WX_ICON = { clear: '☀️', rain: '🌧️', snow: '❄️', wind: '💨', fog: '🌫️' };
 const weatherSelect = (value, disabled = false) => `<label class="field wxpick">Weather<select class="text" id="wx" ${disabled ? 'disabled' : ''}>${WEATHER_CHOICES.map((c) => `<option value="${c}" ${c === value ? 'selected' : ''}>${WX_ICON[c] ? WX_ICON[c] + ' ' : ''}${esc(choiceName(c))}</option>`).join('')}</select></label>`;
+
+const LIGHT_ICON = { day: '☀️', night: '🌙' };
+const lightingSelect = (value, disabled = false) => `<label class="field wxpick">Lighting<select class="text" id="lt" ${disabled ? 'disabled' : ''}>${LIGHTING_CHOICES.map((c) => `<option value="${c}" ${c === value ? 'selected' : ''}>${LIGHT_ICON[c]} ${esc(LIGHTING_NAMES[c])}</option>`).join('')}</select></label>`;
 
 const CONTROLS = `
 <table class="keys">
@@ -93,16 +97,18 @@ export class UI {
         <div class="row tabs">${COURSE_SETS.map((c) => `<button class="btn small ${c.id === set.id ? 'on' : 'plain'}" data-c="${c.id}">${esc(c.name)}</button>`).join('')}</div>
         <p>${esc(set.describe)} Pick a hole, or play the round.</p>
         <div class="cards">${set.holes.map((i, k) => { const c = COURSES[i]; return `<button class="card" data-h="${i}"><div class="swatch" style="background:${SWATCH[c.theme]}"></div><b>${set.holes.length > 3 ? `${k + 1}. ` : ''}${esc(c.name)}</b>Par ${c.par}${c.length ? ` · ${c.length} m` : ''}<small>${esc(c.describe || '')}</small></button>`; }).join('')}</div>
-        <div class="row" style="margin-top:14px">${weatherSelect(cleanChoice(localStorage.getItem('gcg.weather')))}</div>
+        <div class="row" style="margin-top:14px">${weatherSelect(cleanChoice(localStorage.getItem('gcg.weather')))}${lightingSelect(cleanLighting(localStorage.getItem('gcg.lighting')))}</div>
         <div class="row" style="margin-top:16px"><button class="btn" data-h="all" autofocus>Play all ${set.holes.length} holes (par ${pars})</button><button class="btn plain" data-h="back">Back</button></div>
       </div></div>`));
     const pick = n.querySelector('#wx');
     pick.addEventListener('change', () => localStorage.setItem('gcg.weather', pick.value));
+    const lt = n.querySelector('#lt');
+    lt.addEventListener('change', () => localStorage.setItem('gcg.lighting', lt.value));
     this.click(n, '[data-c]', (e, b) => { localStorage.setItem('gcg.course', b.dataset.c); this.solo(b.dataset.c); });
     this.click(n, '[data-h]', (e, b) => {
       const h = b.dataset.h;
       if (h === 'back') this.menu();
-      else this.actions.solo(h === 'all' ? set.holes : [Number(h)], pick.value);
+      else this.actions.solo(h === 'all' ? set.holes : [Number(h)], pick.value, lt.value);
     });
   }
 
@@ -166,13 +172,14 @@ export class UI {
         <p class="muted" style="text-align:center">${room.mode === 'classic' ? 'Classic: take turns, fewest strokes wins.' : 'Chaos: everyone at once, first ball in the hole wins.'}</p>
         <div class="row">${COURSE_SETS.map((c) => `<button class="btn small ${c.id === courseSetById(room.course).id ? 'on' : 'plain'}" data-course="${c.id}" ${host ? '' : 'disabled'}>${esc(c.name)}</button>`).join('')}</div>
         <p class="muted" style="text-align:center">${esc(courseSetById(room.course).describe)}</p>
-        <div class="row">${weatherSelect(cleanChoice(room.weather), !host)}</div>
+        <div class="row">${weatherSelect(cleanChoice(room.weather), !host)}${lightingSelect(cleanLighting(room.lighting), !host)}</div>
         <div class="row" style="margin-top:10px">
           ${host ? '<button class="btn" data-a="start" autofocus>Start game</button>' : '<p><b>Waiting for the host to start…</b></p>'}
         </div>
         <div class="row" style="margin-top:10px">${host ? `<button class="btn plain small" data-a="private" aria-pressed="${room.private ? 'true' : 'false'}">${room.private ? 'Private: code only' : 'Public: listed'}</button>` : ''}<button class="btn plain small" data-a="garage">Garage</button><button class="btn warn small" data-a="leave">Leave</button></div>
       </div></div>`));
     n.querySelector('#wx').addEventListener('change', (e) => this.actions.setWeather(e.target.value));
+    n.querySelector('#lt').addEventListener('change', (e) => this.actions.setLighting?.(e.target.value));
     this.click(n, '[data-course]', (e, b) => this.actions.setCourse?.(b.dataset.course));
     this.click(n, '[data-a]', (e, b) => ({
       classic: () => this.actions.setMode('classic'), chaos: () => this.actions.setMode('chaos'), start: () => this.actions.start(), private: () => this.actions.setPrivate(!room.private),

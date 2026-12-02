@@ -6,6 +6,7 @@ import { pathDist } from '../../shared/math.js';
 import { toonMat, vcolMat, paint, merge, mat4 } from './toon.js';
 import { trackSun } from '../gfx/cel.js';
 import { buildProps } from './props.js';
+import { lampSpots } from '../../shared/lighting.js';
 
 const THEMES = {
   green: {
@@ -46,6 +47,30 @@ const THEMES = {
     flag: '#e53935',
   },
 };
+
+// Night over any hole: a moonlit sky with stars, a dimmer sun and darker turf. Christmas Land is already a night
+// hole, so it keeps its own look.
+const NIGHT_MOON = { sky: ['#050a1c', '#14224d', '#263a6e'], fog: ['#1b2650', 150, 560], sun: '#b7c8ff', sunI: 0.5, hemi: ['#5d70b8', '#1c2440', 0.85], clouds: '#38447a', ink: '#1a2448' };
+function nightOf(base) {
+  if (base.night) return base;
+  const dark = (c, k = 0.7) => '#' + new THREE.Color(c).lerp(new THREE.Color(NIGHT_MOON.ink), 0.42).multiplyScalar(k).getHexString();
+  const surf = {};
+  for (const [k, c] of Object.entries(base.surf)) surf[k] = dark(c);
+  return {
+    ...base, night: true, sky: NIGHT_MOON.sky, fog: NIGHT_MOON.fog, sun: NIGHT_MOON.sun, sunI: base.sunI * NIGHT_MOON.sunI,
+    hemi: [NIGHT_MOON.hemi[0], NIGHT_MOON.hemi[1], base.hemi[2] * NIGHT_MOON.hemi[2]], cliff: dark(base.cliff, 0.8),
+    clouds: { ...base.clouds, color: NIGHT_MOON.clouds }, surf,
+  };
+}
+
+// A lamp post for the cart path: a dark pole with a warm lantern on top.
+function lampPost() {
+  return merge([
+    paint(new THREE.CylinderGeometry(0.14, 0.2, 5.6, 6), '#2b2f3a', mat4(0, 2.8, 0)),
+    paint(new THREE.BoxGeometry(0.8, 0.9, 0.8), '#fff3b0', mat4(0, 6.0, 0)),
+    paint(new THREE.ConeGeometry(0.75, 0.5, 4), '#2b2f3a', mat4(0, 6.7, 0, 0, Math.PI / 4, 0)),
+  ]);
+}
 
 function hash(x, z) {
   const s = Math.sin(x * 127.1 + z * 311.7) * 43758.5453;
@@ -99,8 +124,10 @@ function buildSky(theme) {
         c = mix(c, sunCol, smoothstep(0.9965, 0.9972, s));
         c += sunCol * 0.18 * smoothstep(0.93, 1.0, s);
         if (night > 0.5) {
-          vec2 g = floor(d.xz / max(0.15, d.y + 0.4) * 60.0);
-          float st = step(0.988, h21(g)) * smoothstep(0.02, 0.3, t);
+          vec2 cell = d.xz / max(0.15, d.y + 0.4) * 60.0;
+          // One small round star per grid cell, a few cells in ten, fading in above the horizon.
+          float star = step(0.9, h21(floor(cell))) * (1.0 - smoothstep(0.08, 0.2, length(fract(cell) - 0.5)));
+          float st = star * smoothstep(0.02, 0.3, t);
           c += vec3(st);
           float au = sin(d.x * 6.0 + sin(d.z * 4.0) * 2.0) * 0.5 + 0.5;
           c += vec3(0.1, 0.55, 0.4) * au * smoothstep(0.12, 0.3, t) * smoothstep(0.62, 0.34, t) * 0.5;
@@ -277,9 +304,11 @@ function buildWaterSurface(course, body) {
 }
 
 export class CourseView {
-  constructor(course, renderer) {
+  constructor(course, renderer, night = false) {
     this.course = course;
-    const theme = (this.theme = THEMES[course.theme]);
+    const base = THEMES[course.theme];
+    const theme = (this.theme = night ? nightOf(base) : base);
+    this.night = theme.night;
     const scene = (this.scene = new THREE.Scene());
     let seed = 1234;
     const rng = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
@@ -335,6 +364,19 @@ export class CourseView {
         scene.add(l);
       }
     }
+    if (night && !base.night) {
+      // Night on a daytime hole: lamp posts along the cart path. Only the first few get a real light, to keep shading cheap.
+      const spots = lampSpots(course);
+      if (spots.length) {
+        const parts = spots.map((s) => lampPost().applyMatrix4(new THREE.Matrix4().makeTranslation(s.x, s.y, s.z)));
+        scene.add(new THREE.Mesh(merge(parts), vcolMat()));
+        spots.slice(0, 4).forEach((s) => {
+          const l = new THREE.PointLight(0xffd27a, 45, 36, 1.6);
+          l.position.set(s.x, s.y + 6.2, s.z);
+          scene.add(l);
+        });
+      }
+    }
     if (theme.snow) {
       const N = 1400, pos = new Float32Array(N * 3);
       for (let i = 0; i < N; i++) { pos[i * 3] = (rng() - 0.5) * 120; pos[i * 3 + 1] = rng() * 60; pos[i * 3 + 2] = (rng() - 0.5) * 120; }
@@ -354,7 +396,8 @@ export class CourseView {
     this.sun.target.position.copy(focus);
     this.sun.position.copy(focus).addScaledVector(this.sunDir, 160);
     this.hole.userData.flag.rotation.y = Math.sin(this.time * 2.2) * 0.25;
-    this.hole.userData.beam.material.opacity = 0.13 + Math.sin(this.time * 2) * 0.04;
+    // The beam over the flag is the hole's beacon: stronger at night.
+    this.hole.userData.beam.material.opacity = (this.night ? 0.3 : 0.13) + Math.sin(this.time * 2) * 0.04;
     this.clouds.position.x = Math.sin(this.time * 0.01) * 60;
     for (const w of this.waters) w.position.y = w.userData.level + Math.sin(this.time * 1.3) * 0.06;
     if (this.snow) {
