@@ -61,6 +61,8 @@ export class GameView {
     this.camLook = V();
     this.camYaw = 0;
     this.ballCam = false;
+    this.watchBall = true; // during my ball's flight: follow the ball (true) or stay with the cart
+    this.shotState = 'none';
     this.session = null;
     this.world = null;
     this.ents = new Map();
@@ -141,7 +143,7 @@ export class GameView {
       const info = s.players.find((x) => x.id === p.id) || { name: '?', cart: {}, slot: p.slot };
       const color = PLAYER_COLORS[p.slot % 4];
       const e = { id: p.id, info, color, cart: new Track(), ball: new Track(), cartView: new CartView(info.cart), ballView: new BallView(color), tag: nameTag(info.name, color), sink: 0, holedShown: false };
-      scene.add(e.cartView.root, e.ballView.root, e.ballView.marker, e.tag);
+      scene.add(e.cartView.root, e.ballView.root, e.ballView.marker, e.ballView.status, e.tag);
       if (e.cartView.trail) scene.add(e.cartView.trail.object3D);
       e.cart.read(p.cart.body, false); e.ball.read(p.ball.body, false);
       this.ents.set(p.id, e);
@@ -201,7 +203,7 @@ export class GameView {
         break;
       }
       case 'turn':
-        if (mine) { if (g.mode !== 'solo') { this.hud.toast('Your turn! Drive to your ball', 'big'); sound.play('turn'); } }
+        if (mine) { if (g.mode !== 'solo') this.hud.toast('Your turn! Drive to your ball', 'big'); }
         else this.hud.toast(`${this.nameOf(e.id)}'s turn`, 'small');
         break;
       case 'rest': if (mine) this.hud.toast(`${Math.round(e.d)} m to the hole`, 'small'); break;
@@ -252,7 +254,17 @@ export class GameView {
     const mine = g.players.get(s.myId);
     const alpha = s.alpha;
     const rules = g.rules;
-    if (input.take('cam')) { this.ballCam = !this.ballCam; this.hud.toast(this.ballCam ? 'Ball cam on' : 'Ball cam off', 'small'); }
+    const myTurn = g.turnBased && rules.turn === s.myId;
+    const playing = rules.phase === 'play';
+    // My ball is in the air or rolling after my hit. The camera follows it by default; the cam button flips
+    // between the ball and the cart at any time, in flight or not.
+    const flight = !!(myTurn && playing && rules.turnPhase === 'flight' && mine && !mine.ball.holed);
+    if (flight && !this.inFlight) this.watchBall = true;
+    this.inFlight = flight;
+    if (input.take('cam')) {
+      if (flight) { this.watchBall = !this.watchBall; this.hud.toast(this.watchBall ? 'Following the ball' : 'Back to the cart', 'small'); }
+      else { this.ballCam = !this.ballCam; this.hud.toast(this.ballCam ? 'Ball cam on' : 'Ball cam off', 'small'); }
+    }
 
     for (const e of this.ents.values()) {
       const p = g.players.get(e.id);
@@ -295,13 +307,26 @@ export class GameView {
         const active = g.turnBased ? rules.turn === e.id : true;
         bv.marker.scale.setScalar(e.id === s.myId ? 1.3 : active ? 0.9 : 0.6);
       }
+      // Shot status ring, halo and beam. Chaos has no turns, so every ball is always live and gets none.
+      let state = 'none';
+      if (g.turnBased && playing && !p.ball.holed) {
+        if (rules.turn !== e.id || rules.turnPhase === 'wait') state = 'locked';
+        else if (rules.turnPhase === 'flight') state = 'moving';
+        else state = p.cart.armed ? 'ready' : 'blocked';
+      }
+      if (state !== 'none' && state !== 'moving') {
+        const c = g.course, bp = bv.root.position;
+        tmpV2.set(c.heightAt(bp.x - 1, bp.z) - c.heightAt(bp.x + 1, bp.z), 2, c.heightAt(bp.x, bp.z - 1) - c.heightAt(bp.x, bp.z + 1)).normalize();
+        if (!c.maskAt(bp.x, bp.z) || tmpV2.y < 0.6) tmpV2.set(0, 1, 0);
+      }
+      bv.setState(state, e.id === s.myId, dt, this.time, bv.root.position, tmpV2);
+      if (e.id === s.myId) this.setShotState(state, g, rules, flight);
       e.tag.visible = e.id !== s.myId;
       e.tag.position.copy(cv.root.position); e.tag.position.y += 2.6;
     }
 
     // Aim chevrons: on my turn, point from my ball to the hole.
-    const myTurn = g.turnBased && rules.turn === s.myId;
-    this.aim.visible = !!(myTurn && rules.turnPhase === 'aim' && rules.phase === 'play' && me && mine && !mine.ball.holed);
+    this.aim.visible = !!(myTurn && rules.turnPhase === 'aim' && playing && me && mine && !mine.ball.holed);
     if (this.aim.visible) {
       const bp = me.ballView.root.position;
       this.aim.position.set(bp.x, bp.y - BALL.radius + 0.25, bp.z);
@@ -310,7 +335,7 @@ export class GameView {
       this.aim.children.forEach((m, i) => { m.position.y = Math.sin(this.time * 5 - i * 0.8) * 0.12; });
     }
 
-    if (me && mine) this.updateCamera(dt, me, mine, g, myTurn);
+    if (me && mine) this.updateCamera(dt, me, mine, g, flight && this.watchBall);
 
     // Countdown beeps.
     if (rules.phase === 'countdown') {
@@ -345,7 +370,27 @@ export class GameView {
     }
   }
 
-  updateCamera(dt, me, mine, g, myTurn) {
+  /** The HUD prompt and sound cue for my own ball: can I hit it yet? */
+  setShotState(state, g, rules, flight) {
+    const pad = this.input.usingPad;
+    const camKey = pad ? 'Y' : 'V';
+    let text = '';
+    if (state === 'ready') text = 'Your shot! Ram your ball';
+    else if (state === 'blocked') text = 'Back away from your ball to line up';
+    else if (state === 'moving') text = flight && !this.watchBall ? `Ball in motion · ${camKey}: watch it` : `Ball in motion · ${camKey}: back to your cart`;
+    else if (state === 'locked') {
+      const other = rules.turn !== this.session.myId && rules.turnPhase !== 'wait';
+      text = other ? `Wait for ${this.nameOf(rules.turn)} to play` : 'Ball stopped. Get ready…';
+    }
+    this.hud.setShot(state, text);
+    if (state !== this.shotState) {
+      // The cue only sounds when the ball actually becomes playable, never for the other states.
+      if (state === 'ready') sound.play('ready');
+      this.shotState = state;
+    }
+  }
+
+  updateCamera(dt, me, mine, g, follow) {
     const cam = this.camera;
     const cp = me.cartView.root.position;
     const fwd = tmpV.set(0, 0, 1).applyQuaternion(me.cartView.root.quaternion);
@@ -354,8 +399,7 @@ export class GameView {
     const target = V(), look = V();
     let k = 7;
     const bp = me.ballView.root.position;
-    const flight = myTurn && g.rules.turnPhase === 'flight' && !mine.ball.holed;
-    if (flight) {
+    if (follow) {
       const bv = mine.ball.body.linvel();
       const bs = Math.hypot(bv.x, bv.z);
       if (bs > 2) this.flightDir = (this.flightDir || V()).set(bv.x / bs, 0, bv.z / bs);
@@ -383,16 +427,18 @@ export class GameView {
       look.copy(cp).addScaledVector(d, 5); look.y += 1.5 - 0.4 * dive;
       k = 9;
     }
-    if (!flight) this.flightDir = null;
+    if (!this.inFlight) this.flightDir = null;
     const c = g.course;
     if (c.maskAt(target.x, target.z)) target.y = Math.max(target.y, c.heightAt(target.x, target.z) + 1.6);
-    // The ball has stopped (or dropped, or gone out): glide from the ball back to the cart, wherever it has driven to.
-    if (this.wasFlight && !flight && !this.snapCam) {
+    // Switching between the ball and the cart is always a glide, never a cut: when the ball stops (or drops,
+    // or goes out) and when the player flips the camera mid-flight, in either direction.
+    if (!!this.wasFollow !== follow && !this.snapCam) {
       const dist = cam.position.distanceTo(target);
-      this.pan = { t: 0, dur: Math.min(2.6, Math.max(1.1, dist / 55)), lift: Math.min(22, dist * 0.1), fromP: cam.position.clone(), fromL: this.camLook.clone() };
+      const quick = this.inFlight; // a mid-flight flip should feel snappy
+      this.pan = { t: 0, dur: Math.min(quick ? 1.4 : 2.6, Math.max(quick ? 0.7 : 1.1, dist / (quick ? 90 : 55))), lift: Math.min(22, dist * 0.1), fromP: cam.position.clone(), fromL: this.camLook.clone() };
     }
-    if (flight || this.snapCam) this.pan = null;
-    this.wasFlight = flight;
+    if (this.snapCam) this.pan = null;
+    this.wasFollow = follow;
     if (this.pan) {
       const pan = this.pan;
       pan.t += dt;
@@ -405,7 +451,7 @@ export class GameView {
       if (u >= 1) this.pan = null;
     } else {
       // A respawn moves the cart a long way in one step; cut rather than swoop. Never cut while watching the ball.
-      if (this.snapCam || (!flight && cam.position.distanceToSquared(target) > 90 * 90)) { cam.position.copy(target); this.camLook.copy(look); this.snapCam = false; this.camYaw = Math.atan2(fwd.x, fwd.z); }
+      if (this.snapCam || (!follow && cam.position.distanceToSquared(target) > 90 * 90)) { cam.position.copy(target); this.camLook.copy(look); this.snapCam = false; this.camYaw = Math.atan2(fwd.x, fwd.z); }
       cam.position.lerp(target, 1 - Math.exp(-k * dt));
       this.camLook.lerp(look, 1 - Math.exp(-12 * dt));
     }

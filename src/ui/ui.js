@@ -19,7 +19,7 @@ const CONTROLS = `
 <tr><td><kbd>Shift</kbd> or left click</td><td>Boost</td></tr>
 <tr><td><kbd>Space</kbd> or right click</td><td>Jump. Press again in the air for a double jump, or with a direction for a flip</td></tr>
 <tr><td><kbd>C</kbd></td><td>Drift on the ground. In the air: hold with <kbd>A</kbd> <kbd>D</kbd> to roll (or <kbd>Q</kbd> <kbd>E</kbd>)</td></tr>
-<tr><td><kbd>V</kbd></td><td>Ball cam on and off</td></tr>
+<tr><td><kbd>V</kbd></td><td>Camera on or off the ball, even mid-flight</td></tr>
 <tr><td><kbd>R</kbd></td><td>Reset your cart</td></tr>
 <tr><td><kbd>H</kbd></td><td>Horn</td></tr>
 <tr><td><kbd>Tab</kbd></td><td>Scorecard</td></tr>
@@ -211,6 +211,7 @@ export class UI {
         <div class="tr" id="h-players"></div>
         <div class="bl"><b id="h-strokes"></b><span id="h-dist"></span></div>
         <div class="br"><span id="h-speed"></span><div class="boostbar"><i id="h-boost"></i></div></div>
+        <div class="shot" id="h-shot" hidden></div>
         <div class="hint" id="h-hint"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> drive · <kbd>Shift</kbd> boost · <kbd>Space</kbd> jump · <kbd>V</kbd> ball cam · <kbd>Esc</kbd> more</div>
         <div class="toasts" id="h-toasts"></div>
         <div class="overlay" id="h-overlay"></div>
@@ -219,7 +220,19 @@ export class UI {
     this.q = (id) => this.hudEl.querySelector('#' + id);
     setTimeout(() => { if (this.hudEl) this.q('h-hint').style.opacity = 0; }, 14000);
   }
-  hideHud() { if (this.hudEl) { this.hudEl.remove(); this.hudEl = null; } this.lastHudKey = ''; }
+  hideHud() { if (this.hudEl) { this.hudEl.remove(); this.hudEl = null; } this.lastHudKey = ''; this.lastShotKey = ''; }
+
+  /** The "can I hit my ball?" prompt. state: 'ready' | 'blocked' | 'moving' | 'locked' | 'none'. */
+  setShot(state, text) {
+    if (!this.hudEl) return;
+    const key = state + '|' + text;
+    if (key === this.lastShotKey) return;
+    this.lastShotKey = key;
+    const pill = this.q('h-shot');
+    pill.hidden = state === 'none' || !text;
+    pill.className = 'shot ' + state;
+    pill.textContent = text;
+  }
 
   setHole({ index, total, course, mode, wx }) {
     this.showHud();

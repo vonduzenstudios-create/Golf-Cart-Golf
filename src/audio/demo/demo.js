@@ -11,7 +11,7 @@ const UI_SOUNDS = ['click', 'hover', 'confirm', 'back', 'error'];
 const LABELS = {
   hit: 'Ball hit', bump: 'Cart bump', boost: 'Boost', jump: 'Jump', flip: 'Flip', land: 'Landing',
   hole: 'Ball in hole', cheer: 'Cheer', splash: 'Splash', oob: 'Out of bounds', stroke: 'Stroke',
-  turn: 'Your turn', countdown: 'Countdown', win: 'Win',
+  turn: 'Your turn', ready: 'Ball ready', countdown: 'Countdown', win: 'Win',
   click: 'Click', hover: 'Hover', confirm: 'Confirm', back: 'Back', error: 'Error',
 };
 

@@ -4,7 +4,7 @@ export type HornId =
   | 'beep' | 'aooga' | 'clown' | 'truck' | 'duck' | 'cucaracha' | 'sleigh' | 'laser';
 export type SoundName =
   | 'hit' | 'bump' | 'boost' | 'jump' | 'flip' | 'land'
-  | 'hole' | 'cheer' | 'splash' | 'thunder' | 'oob' | 'stroke' | 'turn' | 'countdown' | 'win'
+  | 'hole' | 'cheer' | 'splash' | 'thunder' | 'oob' | 'stroke' | 'turn' | 'ready' | 'countdown' | 'win'
   | 'click' | 'hover' | 'confirm' | 'back' | 'error'
   | 'horn';
 
