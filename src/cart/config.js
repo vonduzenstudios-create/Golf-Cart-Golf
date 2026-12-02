@@ -34,6 +34,15 @@ export const CART_OPTIONS = Object.freeze({
     opt('cruiser', 'Cruiser'),
     opt('sleigh', 'Sleigh'),
   ],
+  driver: [
+    opt('none', 'Nobody'),
+    opt('cow', 'Cow'),
+    opt('pirate', 'Pirate'),
+    opt('viking', 'Viking'),
+    opt('wizard', 'Wizard'),
+    opt('elf', 'Elf'),
+    opt('ninja', 'Ninja'),
+  ],
   finish: [
     opt('gloss', 'Gloss'),
     opt('matte', 'Matte'),
@@ -125,6 +134,7 @@ export const COLOR_KEYS = Object.freeze([
 export const DEFAULT_CART_CONFIG = Object.freeze({
   v: CART_CONFIG_VERSION,
   body: 'stock',
+  driver: 'cow',
   paint: '#f4f1e8',
   accent: '#96d7c3',
   finish: 'gloss',

@@ -17,3 +17,4 @@ export { loadCartAssets, getCartAssets } from './model.js';
 export { createBoostTrail } from './trails.js';
 export { playHorn, HORN_IDS } from './horns.js';
 export { setOutlineThickness } from './materials.js';
+export { loadDriverAssets, DRIVER_IDS } from './driver.js';

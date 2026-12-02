@@ -13,6 +13,14 @@ Try it alone with `npx vite` and open `/customizer.html`.
 
 Carts are built from `public/models/golf-cart.glb` (CC0, from the Cozy Cars Kit on grab3d.com). At load time the body mesh is split into its connected parts, which are sorted into paint, seats, roof, struts, golf bag, lights and trim, so each can be recoloured or swapped. Everything else (body kits, roofs, rims, tires, accessories, decals, trails, horns) is generated in code.
 
+## Drivers
+
+The driver characters are rigged models in `public/models/drivers/*.glb`, converted from the uploaded glTF files with only the `SitDown`, `Idle`, `Victory` and `Defeat` clips kept to save space. A driver is seated in the last frame of `SitDown`, the steering wheel is moved within reach, and the arms are bent onto it. The head turns into corners in `updateCart`.
+
+Each driver loads on first use and is added to the cart when it arrives, so a cart never waits for its driver. Call `loadDriverAssets()` in a loading screen to have them all ready.
+
+Tall hats poke through solid roofs. That is a known limit of fitting these characters under the stock canopy.
+
 ## Conventions
 
 - Y is up, the cart faces +Z, 1 unit is 1 metre.
@@ -49,11 +57,12 @@ trail.dispose();
 
 ## The config
 
-A flat JSON object of about 330 bytes. Send it over the network as is.
+A flat JSON object of about 350 bytes. Send it over the network as is.
 
 | Key | Values |
 | --- | --- |
 | `body` | `stock`, `sport`, `offroad`, `hotrod`, `cruiser`, `sleigh` |
+| `driver` | `none`, `cow`, `pirate`, `viking`, `wizard`, `elf`, `ninja` |
 | `paint`, `accent` | `#rrggbb` (`paint` is the player's primary colour) |
 | `finish` | `gloss`, `matte`, `metallic`, `pearl`, `chrome`, `neon` |
 | `decal`, `decalColor`, `number` | `none`, `stripe`, `flames`, `checker`, `stars`, `bolt`, `argyle`, `number`; number is 0 to 99 |
@@ -74,6 +83,7 @@ Always pass configs from other players through `sanitizeCartConfig(untrusted)`. 
 | Export | What it does |
 | --- | --- |
 | `loadCartAssets({ url? })` | Loads and prepares the model once. Returns a promise. |
+| `loadDriverAssets(ids?)` | Preloads driver models (all by default). Returns a promise. |
 | `buildCart(config)` | Returns a `THREE.Group`. `userData.cart` has `config`, `ready`, `loaded`, `wheels` (fl, fr, rl, rr), `exhausts` and `body`. |
 | `setCartConfig(cart, config)` | Restyles an existing cart in place. |
 | `updateCart(cart, { dt, speed, steer, lean, pitch, wheelSpin })` | Rolls and steers the wheels, turns the steering wheel, leans the body. Visual only. |
