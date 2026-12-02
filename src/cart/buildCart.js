@@ -8,8 +8,7 @@ import { loadCartAssets, getCartAssets, MODEL } from './model.js';
 import { Parts, outlineGeometry } from './geo.js';
 import { buildWheelParts } from './wheels.js';
 import { addRoof, addKit, addAccessory } from './addons.js';
-import { loadDriver, createDriver, driverWheelHub, driverRoofLift } from './driver.js';
-import { strut } from './geo.js';
+import { loadDriver, createDriver, driverRoofLift } from './driver.js';
 
 const _axis = new THREE.Vector3(...MODEL.steerAxis).normalize();
 const _yaw = new THREE.Quaternion();
@@ -184,15 +183,7 @@ function fill(state, assets) {
   steering.name = 'cart_steering';
   steering.position.set(...MODEL.steerHub);
   meshesFrom(steerEntry.data, materials, steering);
-  if (config.driver !== 'none') {
-    // pull the wheel toward the driver on a longer column
-    const hub = driverWheelHub();
-    const back = new THREE.Vector3(...MODEL.steerHub).sub(hub);
-    const columnEntry = acquire('steering-column', () => bundle(new Map([['dark', strut([0, 0, 0], back.toArray(), 0.022, 6)]])));
-    state.entries.push(columnEntry);
-    meshesFrom(columnEntry.data, materials, steering);
-    steering.position.copy(hub);
-  }
+  // the wheel stays on the stock column whether or not a driver is aboard; the driver reaches it
   body.add(steering);
   state.steering = steering;
 
