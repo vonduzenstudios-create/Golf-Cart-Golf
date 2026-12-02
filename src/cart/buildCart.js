@@ -8,8 +8,12 @@ import { loadCartAssets, getCartAssets, MODEL } from './model.js';
 import { Parts, outlineGeometry } from './geo.js';
 import { buildWheelParts } from './wheels.js';
 import { addRoof, addKit, addAccessory } from './addons.js';
+import { loadDriver, createDriver, driverWheelHub } from './driver.js';
+import { strut } from './geo.js';
 
 const _axis = new THREE.Vector3(...MODEL.steerAxis).normalize();
+const _yaw = new THREE.Quaternion();
+const _up = new THREE.Vector3(0, 1, 0);
 
 // Geometry depends only on the shape options, never on colours, so carts
 // that share a shape share GPU buffers. Entries are reference counted.
@@ -118,6 +122,8 @@ function clear(state) {
   state.exhausts = [];
   state.steering = null;
   state.body = null;
+  if (state.driver) state.driver.dispose();
+  state.driver = null;
 }
 
 function fill(state, assets) {
@@ -153,6 +159,15 @@ function fill(state, assets) {
   steering.name = 'cart_steering';
   steering.position.set(...MODEL.steerHub);
   meshesFrom(steerEntry.data, materials, steering);
+  if (config.driver !== 'none') {
+    // pull the wheel toward the driver on a longer column
+    const hub = driverWheelHub();
+    const back = new THREE.Vector3(...MODEL.steerHub).sub(hub);
+    const columnEntry = acquire('steering-column', () => bundle(new Map([['dark', strut([0, 0, 0], back.toArray(), 0.022, 6)]])));
+    state.entries.push(columnEntry);
+    meshesFrom(columnEntry.data, materials, steering);
+    steering.position.copy(hub);
+  }
   body.add(steering);
   state.steering = steering;
 
@@ -230,7 +245,7 @@ function fill(state, assets) {
  * loading the group is empty until it arrives (`group.userData.cart.ready`
  * resolves then). Call loadCartAssets() up front to avoid that.
  *
- * group.userData.cart = { config, ready, loaded, wheels[4], exhausts[], body }
+ * group.userData.cart = { config, ready, loaded, wheels[4], exhausts[], body, driver }
  *
  * @param {object} [config] anything; it is passed through sanitizeCartConfig
  * @returns {THREE.Group}
@@ -251,6 +266,7 @@ export function buildCart(config) {
     exhausts: [],
     steering: null,
     body: null,
+    driver: null,
     glow: null,
     spin: 0,
     steer: 0,
@@ -270,7 +286,20 @@ function rebuild(state) {
     fill(state, assets);
     state.loaded = true;
     applyPose(state);
-    return state.group;
+    if (state.config.driver === 'none') return state.group;
+    // the driver model arrives separately so the cart never waits for it
+    return loadDriver(state.config.driver)
+      .then((asset) => {
+        if (state.disposed || version !== state.version || !state.body) return state.group;
+        state.driver = createDriver(asset);
+        state.body.add(state.driver.object);
+        applyPose(state);
+        return state.group;
+      })
+      .catch((err) => {
+        console.warn('Cart driver failed to load', err);
+        return state.group;
+      });
   };
   const assets = getCartAssets();
   if (assets) return Promise.resolve(apply(assets));
@@ -295,6 +324,10 @@ function applyPose(state) {
     state.spinners[i].rotation.x = state.spin / pivot.userData.radius;
   }
   if (state.steering) state.steering.quaternion.setFromAxisAngle(_axis, -state.steer * 2.5);
+  if (state.driver?.head) {
+    // the driver looks into the turn
+    state.driver.head.quaternion.copy(state.driver.headRest).multiply(_yaw.setFromAxisAngle(_up, state.steer * 1.1));
+  }
 }
 
 /**

@@ -221,19 +221,24 @@ function paintBase(color, finish) {
 
 let outlineMaterial = null;
 
-/** Back-face hull pushed out along the normals: the classic toon ink line. Shared. */
-export function getOutlineMaterial() {
-  if (outlineMaterial) return outlineMaterial;
-  const uniforms = { uOutline: { value: 0.016 } };
-  outlineMaterial = new THREE.MeshBasicMaterial({ color: INK, side: THREE.BackSide });
-  outlineMaterial.onBeforeCompile = (shader) => {
+/** A new ink-hull material. `thickness` is in the mesh's own units. */
+export function createOutlineMaterial(thickness = 0.016) {
+  const uniforms = { uOutline: { value: thickness } };
+  const mat = new THREE.MeshBasicMaterial({ color: INK, side: THREE.BackSide });
+  mat.onBeforeCompile = (shader) => {
     shader.uniforms.uOutline = uniforms.uOutline;
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nuniform float uOutline;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed += normalize( normal ) * uOutline;');
   };
-  outlineMaterial.userData.uniforms = uniforms;
-  outlineMaterial.userData.shared = true;
+  mat.userData.uniforms = uniforms;
+  mat.userData.shared = true;
+  return mat;
+}
+
+/** Back-face hull pushed out along the normals: the classic toon ink line. Shared. */
+export function getOutlineMaterial() {
+  if (!outlineMaterial) outlineMaterial = createOutlineMaterial(0.016);
   return outlineMaterial;
 }
 

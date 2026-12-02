@@ -23,6 +23,7 @@ import { injectStyles } from './styles.js';
 // a colour picker, { number: key } a stepper.
 const TABS = [
   { id: 'body', label: 'Body', sections: [{ label: 'Body kit', options: 'body' }] },
+  { id: 'driver', label: 'Driver', sections: [{ label: 'Driver', options: 'driver' }] },
   {
     id: 'paint',
     label: 'Paint',
@@ -580,7 +581,7 @@ export function createCustomizer(options = {}) {
     /** The current (always valid) config. */
     getConfig: () => ({ ...config }),
     setConfig,
-    /** Jump to a tab: body, paint, decal, wheels, roof, extras, boost, horn. */
+    /** Jump to a tab: body, driver, paint, decal, wheels, roof, extras, boost, horn. */
     showTab,
     dispose,
   };
