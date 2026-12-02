@@ -414,7 +414,7 @@ export class GameView {
 
     // Right stick orbits the chase camera; release eases it back behind the cart. Look-back blends in 180 degrees.
     const ci = this.input.camInput();
-    if (ci.orbit) this.orbit += ci.orbit * 2.6 * dt;
+    if (ci.orbit) this.orbit -= ci.orbit * 2.6 * dt; // stick right swings the camera to the cart's left, so the view turns right
     else this.orbit *= Math.exp(-3 * dt);
     this.orbit = Math.atan2(Math.sin(this.orbit), Math.cos(this.orbit));
     this.backT += ((ci.back ? 1 : 0) - this.backT) * (1 - Math.exp(-10 * dt));
