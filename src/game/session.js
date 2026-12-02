@@ -50,12 +50,12 @@ class Base {
 }
 
 export class LocalSession extends Base {
-  constructor({ holes, name, cart, weather }) {
+  constructor({ holes, name, cart, weather, lighting }) {
     super();
     this.myId = 'me';
     this.online = false;
     this.players = [{ id: 'me', name, slot: 1, cart }];
-    this.match = new Match({ mode: 'solo', players: [{ id: 'me', slot: 1 }], holes, weather, emit: (m) => this.onMsg(m) });
+    this.match = new Match({ mode: 'solo', players: [{ id: 'me', slot: 1 }], holes, weather, lighting, emit: (m) => this.onMsg(m) });
   }
   start() { this.match.start(); }
   onMsg(m) {
