@@ -186,7 +186,7 @@ export class GameView {
         break;
       }
       case 'turn':
-        if (mine) { if (g.mode !== 'solo') { this.hud.toast('Your turn!', 'big'); sound.play('turn'); } }
+        if (mine) { if (g.mode !== 'solo') { this.hud.toast('Your turn! Drive to your ball', 'big'); sound.play('turn'); } }
         else this.hud.toast(`${this.nameOf(e.id)}'s turn`, 'small');
         break;
       case 'rest': if (mine) this.hud.toast(`${Math.round(e.d)} m to the hole`, 'small'); break;
@@ -339,7 +339,7 @@ export class GameView {
       target.copy(bp).addScaledVector(d, -15).add(tmpV2.set(0, 7.5, 0));
       look.copy(bp);
       k = 3.5;
-    } else if (this.ballCam && !mine.ball.holed) {
+    } else if (this.ballCam && !mine.ball.holed && !this.pan) {
       const d = tmpV2.copy(bp).sub(cp); d.y = 0;
       const dist = d.length() || 1; d.multiplyScalar(1 / dist);
       target.copy(cp).addScaledVector(d, -8.5); target.y += 3.6;
@@ -360,9 +360,29 @@ export class GameView {
     if (!flight) this.flightDir = null;
     const c = g.course;
     if (c.maskAt(target.x, target.z)) target.y = Math.max(target.y, c.heightAt(target.x, target.z) + 1.6);
-    if (this.snapCam || cam.position.distanceToSquared(target) > 90 * 90) { cam.position.copy(target); this.camLook.copy(look); this.snapCam = false; this.camYaw = Math.atan2(fwd.x, fwd.z); }
-    cam.position.lerp(target, 1 - Math.exp(-k * dt));
-    this.camLook.lerp(look, 1 - Math.exp(-12 * dt));
+    // The ball has stopped (or dropped, or gone out): glide from the ball back to the cart, wherever it has driven to.
+    if (this.wasFlight && !flight && !this.snapCam) {
+      const dist = cam.position.distanceTo(target);
+      this.pan = { t: 0, dur: Math.min(2.6, Math.max(1.1, dist / 55)), lift: Math.min(22, dist * 0.1), fromP: cam.position.clone(), fromL: this.camLook.clone() };
+    }
+    if (flight || this.snapCam) this.pan = null;
+    this.wasFlight = flight;
+    if (this.pan) {
+      const pan = this.pan;
+      pan.t += dt;
+      const u = Math.min(1, pan.t / pan.dur);
+      const e = u * u * u * (u * (u * 6 - 15) + 10);
+      cam.position.lerpVectors(pan.fromP, target, e);
+      cam.position.y += Math.sin(Math.PI * e) * pan.lift;
+      if (c.maskAt(cam.position.x, cam.position.z)) cam.position.y = Math.max(cam.position.y, c.heightAt(cam.position.x, cam.position.z) + 1.6);
+      this.camLook.lerpVectors(pan.fromL, look, e);
+      if (u >= 1) this.pan = null;
+    } else {
+      // A respawn moves the cart a long way in one step; cut rather than swoop. Never cut while watching the ball.
+      if (this.snapCam || (!flight && cam.position.distanceToSquared(target) > 90 * 90)) { cam.position.copy(target); this.camLook.copy(look); this.snapCam = false; this.camYaw = Math.atan2(fwd.x, fwd.z); }
+      cam.position.lerp(target, 1 - Math.exp(-k * dt));
+      this.camLook.lerp(look, 1 - Math.exp(-12 * dt));
+    }
     cam.lookAt(this.camLook);
     if (this.shake > 0.01) {
       cam.position.x += (Math.random() - 0.5) * this.shake; cam.position.y += (Math.random() - 0.5) * this.shake;
