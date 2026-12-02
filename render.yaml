@@ -1,0 +1,12 @@
+# Render Blueprint: one free web service that serves the built client and the WebSocket game server.
+services:
+  - type: web
+    name: golf-cart-golf
+    runtime: node
+    plan: free
+    buildCommand: npm install && npm run build
+    startCommand: npm start
+    healthCheckPath: /healthz
+    envVars:
+      - key: NODE_VERSION
+        value: 22

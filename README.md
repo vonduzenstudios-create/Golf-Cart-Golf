@@ -1,3 +1,77 @@
 # Golf Cart Golf
 
-Rocket League-style golf in the browser: drive a golf cart into a giant golf ball and get it in the hole.
+Rocket League-style golf in the browser. Drive a golf cart into a giant golf ball and get it in the hole. A tech demo with three holes (Classic Green, Sky Islands, Christmas Land), solo play, and online multiplayer for 2 to 4 players.
+
+- **Classic:** take turns. Every ram is a stroke, the farthest ball plays next once the last one has stopped, and the fewest strokes wins.
+- **Chaos:** everyone drives at once, carts and balls all collide, and the first ball in the hole wins the hole.
+
+Built with Three.js, Vite, Rapier physics and a Node WebSocket server. Courses, props, effects and UI are generated in code. The golf ball model (`public/models/golf-ball.glb`) is a CC0 asset by Innerscene.
+
+## Run it locally
+
+You need Node 18 or newer.
+
+```bash
+npm install
+npm run dev
+```
+
+Open http://localhost:5173. That starts the game server on port 3000 and the Vite dev server on 5173. To try multiplayer on one machine, open the page in two windows, create a room in one and join with its code in the other.
+
+To run the production build the way a host does:
+
+```bash
+npm run build
+npm start        # serves the game and the WebSocket on http://localhost:3000
+```
+
+`npm test` runs a headless check of the physics and rules. `node scripts/net-test.js` plays two simulated clients against a running server.
+
+## Controls
+
+| Action | Keyboard and mouse | Gamepad |
+| --- | --- | --- |
+| Drive, reverse | W, S (or arrows) | Right trigger, left trigger |
+| Steer | A, D | Left stick |
+| Boost | Shift or left click | B or RB |
+| Jump, double jump, flip | Space or right click (again in the air, with a direction to flip) | A |
+| Drift, air roll | C (hold with A/D in the air), or Q/E | X or LB |
+| Ball cam | V | Y |
+| Reset cart | R | D-pad down |
+| Horn | H | D-pad up |
+| Scorecard | Tab | Back |
+| Pause | Esc | Start |
+
+## Deploying
+
+### Option A: everything on Render (simplest)
+
+One free web service serves the game page and the multiplayer server from the same URL.
+
+1. On [dashboard.render.com](https://dashboard.render.com) choose **New**, then **Web Service**, and pick this repository.
+2. Branch `main`, runtime **Node**.
+3. Build command `npm install && npm run build`, start command `npm start`.
+4. Instance type **Free**, health check path `/healthz`.
+5. Create it. The game is at the `https://<name>.onrender.com` address Render shows.
+
+`render.yaml` describes the same service if you prefer **New > Blueprint**.
+
+Free services sleep after about 15 minutes without traffic, so the first visit can take up to a minute. Rooms live in memory, so a restart ends games in progress.
+
+### Option B: client on GitHub Pages, server on Render
+
+GitHub Pages can only host the static client, so online play still needs the Render service from option A.
+
+1. Deploy the server on Render as above.
+2. In the GitHub repository, open **Settings > Pages** and set **Source** to **GitHub Actions**.
+3. Open **Settings > Secrets and variables > Actions > Variables** and add a repository variable `VITE_SERVER_URL` with your Render address, for example `wss://golf-cart-golf.onrender.com/ws`.
+4. Push to `main` (or run the **Deploy to GitHub Pages** workflow by hand). The game appears at `https://<user>.github.io/Golf-Cart-Golf/`.
+
+Solo play works on Pages without a server. You can also point any build at a server for one visit with `?server=wss://host/ws`.
+
+## How it is put together
+
+- `shared/` runs on both sides: `sim.js` (cart and ball physics, rules for both modes, snapshots), `match.js` (hole sequence and scorecard), `courses/` (the three holes as code), `terrain.js` (the grid mesh used for physics and drawing).
+- `server/index.js` runs rooms with an authoritative simulation at 60 Hz and sends snapshots at 30 Hz.
+- `src/` is the client: `game/` (rendering, camera, effects, input, sessions), `ui/` (menus and HUD). Online clients predict their own cart and roll back to each server snapshot.
+- `src/cart/`, `src/customizer/` and `src/audio/` are optional modules. The game loads them when they are present and falls back to a simple cart and silence when they are not.
