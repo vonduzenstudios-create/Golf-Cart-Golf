@@ -56,6 +56,7 @@ const actions = {
         container: document.body,
         onDone: (cfg) => { c.close(); c.dispose?.(); done(cfg || cart); },
         onChange: () => {},
+        onSound: (name) => sound.play(name),
         playHorn: (id) => sound.horn(id),
       });
       c.open();
