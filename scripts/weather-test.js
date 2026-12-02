@@ -3,6 +3,7 @@
 import { initPhysics, Game } from '../shared/sim.js';
 import { COURSES } from '../shared/courses/index.js';
 import { Match } from '../shared/match.js';
+import { SNAPSHOT_EVERY } from '../shared/constants.js';
 import { WEATHER_IDS, resolveWeather, makeWeather, windAt, COURSE_WEATHER } from '../shared/weather.js';
 
 await initPhysics();
@@ -139,17 +140,33 @@ console.log('Sync and selection');
   const srv = new Game(green, { mode: 'solo', weather: spec });
   const cli = new Game(green, { mode: 'solo', authoritative: false, weather: JSON.parse(JSON.stringify(spec)) });
   const sp = srv.addPlayer('a', 1); cli.addPlayer('a', 1);
+  // Driving, jumping and tumbling with snapshots at the real rate: the client only ever predicts a tick or two.
   let worst = 0;
   for (let i = 0; i < 60 * 12; i++) {
     const inp = input({ throttle: 1, steer: Math.sin(i / 40) * 0.5, boost: i % 200 < 60, jump: i % 150 === 5 });
     srv.setInput('a', inp); cli.setInput('a', inp);
     srv.step();
-    if (i % 30 === 0) cli.applyState(JSON.parse(JSON.stringify(srv.serialize()))); else cli.step();
-    const a = sp.ball.body.translation(), b = cli.players.get('a').ball.body.translation();
+    if (i % SNAPSHOT_EVERY === 0) cli.applyState(JSON.parse(JSON.stringify(srv.serialize()))); else cli.step();
     const c1 = sp.cart.body.translation(), c2 = cli.players.get('a').cart.body.translation();
-    worst = Math.max(worst, Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z), Math.hypot(c1.x - c2.x, c1.y - c2.y, c1.z - c2.z));
+    worst = Math.max(worst, Math.hypot(c1.x - c2.x, c1.y - c2.y, c1.z - c2.z));
   }
-  check(worst < 0.5, `client prediction follows the server in gusty wind (largest gap ${worst.toFixed(3)} m)`);
+  check(worst < 0.1, `client prediction follows the server's cart in gusty wind (largest gap ${worst.toFixed(3)} m)`);
+  // A ball in the air touches nothing, so the only thing moving it is gravity and the wind. One snapshot at
+  // launch, then a second and a half with no help from the server: both copies must fly the same path.
+  srv.lockBall(sp.ball, false);
+  sp.ball.body.setTranslation({ x: 0, y: 30, z: 60 }, true);
+  sp.ball.body.setLinvel({ x: 4, y: 16, z: 22 }, true);
+  srv.step();
+  cli.applyState(JSON.parse(JSON.stringify(srv.serialize())));
+  let drift = 0;
+  const from = sp.ball.body.translation().x;
+  for (let i = 0; i < 90; i++) {
+    srv.step(); cli.step();
+    const a = sp.ball.body.translation(), b = cli.players.get('a').ball.body.translation();
+    drift = Math.max(drift, Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z));
+  }
+  const blown = sp.ball.body.translation().x - from - 4 * 1.5;
+  check(drift < 0.02 && blown > 1.5, `a ball in flight is blown the same way on client and server (${blown.toFixed(1)} m downwind, copies ${drift.toFixed(4)} m apart)`);
   const w1 = windAt(makeWeather(spec), 777), w2 = windAt(makeWeather(spec), 777);
   check(w1.x === w2.x && w1.z === w2.z && w1.s > 0, 'wind gusts are the same for everyone at a given tick');
   srv.free(); cli.free();

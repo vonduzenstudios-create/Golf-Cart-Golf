@@ -21,6 +21,10 @@ const UP = { x: 0, y: 1, z: 0 };
 const ZERO_INPUT = Object.freeze({ throttle: 0, steer: 0, pitch: 0, roll: 0, jump: false, boost: false, brake: false, reset: false, horn: false });
 const r3 = (n) => Math.round(n * 1000) / 1000;
 const r4 = (n) => Math.round(n * 10000) / 10000;
+// Timers count up in ticks and reach clients rounded to three decimals. A limit that falls exactly on a tick
+// (0.8 s is tick 48) can then land on either side for the server and for a predicting client, so every timer
+// limit below is moved half a tick off the tick: both sides always agree which tick crosses it.
+const HALF = DT / 2;
 
 const terrainCache = new Map();
 export function terrainFor(course) {
@@ -208,10 +212,10 @@ export class Game {
     const grounded = wheels >= 2;
     c.wheels = wheels;
     c.grounded = grounded;
-    if (grounded && !wasGrounded && c.airTime > 0.35) this.events.push({ t: 'land', id: c.id, v: r3(c.airTime) });
+    if (grounded && !wasGrounded && c.airTime > 0.35 - HALF) this.events.push({ t: 'land', id: c.id, v: r3(c.airTime) });
     c.airTime = grounded ? 0 : c.airTime + DT;
     if (c.jumps > 0) c.jumpTimer += DT;
-    if (grounded && (c.jumps === 0 || c.jumpTimer > 0.15) && c.flipT <= 0) { c.jumps = 0; c.jumpTimer = 0; }
+    if (grounded && (c.jumps === 0 || c.jumpTimer > 0.15 - HALF) && c.flipT <= HALF) { c.jumps = 0; c.jumpTimer = 0; }
     c.hitCd = Math.max(0, c.hitCd - DT);
     c.resetCd = Math.max(0, c.resetCd - DT);
 
@@ -263,11 +267,11 @@ export class Game {
       w = sub(w, scale(wt, 0.08));
     } else {
       let wl = qRotate(qConj(q), w);
-      if (c.flipT > 0) {
+      if (c.flipT > HALF) {
         const rate = (Math.PI * 2) / CART.flipTime;
         wl = { x: c.flipX * rate, y: wl.y * 0.9, z: c.flipZ * rate };
         c.flipT -= DT;
-        if (c.flipT <= 0) wl = scale(wl, 0.2);
+        if (c.flipT <= HALF) wl = scale(wl, 0.2);
         if (v.y < 0) v.y *= 0.92;
       } else {
         const a = CART.airAccel * DT;
@@ -288,7 +292,7 @@ export class Game {
         v = addScaled(v, up, CART.jumpV);
         c.jumps = 1; c.jumpTimer = 0;
         this.events.push({ t: 'jump', id: c.id });
-      } else if (c.jumps < 2 && (c.jumps === 0 || c.jumpTimer < 1.5)) {
+      } else if (c.jumps < 2 && (c.jumps === 0 || c.jumpTimer < 1.5 - HALF)) {
         const dz = Math.abs(inp.pitch) > 0.35 ? Math.sign(inp.pitch) : 0;
         const dx = Math.abs(inp.steer) > 0.35 ? Math.sign(inp.steer) : 0;
         if (dz || dx) {
@@ -318,7 +322,7 @@ export class Game {
     // Flip the cart back onto its wheels if it is stuck on its roof or side.
     const gh = course.heightAt(p.x, p.z);
     if (!grounded && up.y < 0.4 && p.y - gh < 2.2 && sp < 5 && course.maskAt(p.x, p.z)) c.upsideT += DT; else c.upsideT = 0;
-    if (c.upsideT > 0.8) {
+    if (c.upsideT > 0.8 - HALF) {
       const yaw = Math.atan2(fwd.x, fwd.z);
       body.setTranslation({ x: p.x, y: Math.max(p.y, gh + CART.rideHeight + 0.5), z: p.z }, true);
       body.setRotation(qYaw(yaw), true);
