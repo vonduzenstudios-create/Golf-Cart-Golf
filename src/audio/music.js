@@ -384,8 +384,20 @@ export class Music {
   _step(time) {
     if (!this.theme) return;
     if (this._stepIndex === 0) this._queue = this._composeBar();
-    for (const fn of this._queue[this._stepIndex]) fn(time);
+    const events = this._queue[this._stepIndex];
     this._stepIndex = (this._stepIndex + 1) % 16;
+    // After a long frame hitch the clock replays the steps it missed, all
+    // overdue. Skip those: late notes would pile up on the same instant.
+    if (time < this.core.ctx.currentTime - 0.01) return;
+    for (const fn of events) {
+      try {
+        fn(time);
+      } catch (err) {
+        // One bad note must never take the game down with it.
+        if (!this._warned) console.warn('[audio] music step skipped', err);
+        this._warned = true;
+      }
+    }
   }
 
   _composeBar() {
