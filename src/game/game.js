@@ -108,7 +108,7 @@ export class GameView {
     this.session = null;
     this.loadCourse(COURSES[index]);
     this.backdrop = true;
-    sound.stopEngine('local'); sound.boost(false, 'local'); sound.ballRoll(0, { id: 'local' });
+    sound.stopEngine('local'); sound.boost(false, 'local'); sound.ballRoll(0, { id: 'local' }); sound.stopLoops();
   }
 
   onHole(m) {
@@ -194,7 +194,7 @@ export class GameView {
       case 'pickup': this.hud.toast(mine ? 'Stroke limit reached. Picked up.' : `${this.nameOf(e.id)} picked up`, 'warn'); break;
       case 'go': sound.play('countdown', { intensity: 1, final: true }); this.hud.countdown('GO!'); break;
       case 'jump': if (mine) sound.play('jump'); break;
-      case 'flip': if (mine) sound.play('jump', { intensity: 1 }); break;
+      case 'flip': if (mine) sound.play('flip'); break;
       case 'land': {
         const ent = this.ents.get(e.id);
         if (ent) this.fx.dust({ x: ent.cart.currP.x, y: ent.cart.currP.y - 0.5, z: ent.cart.currP.z }, this.world.theme.snow ? '#ffffff' : '#d9d2b8');
