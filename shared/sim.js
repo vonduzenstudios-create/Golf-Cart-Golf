@@ -3,7 +3,7 @@
 // copy on online clients, which is why every bit of state can be serialized and restored.
 import RAPIER from '@dimforge/rapier3d-compat';
 import { DT, GRAVITY, CART, BALL, RULES, SURF_INFO, SURF } from './constants.js';
-import { clamp, add, sub, scale, dot, cross, len, norm, addScaled, qRotate, qConj, qYaw, qMul, qFromAxisAngle, yawFromDir, aimPoint } from './math.js';
+import { clamp, add, sub, scale, dot, cross, len, norm, addScaled, qRotate, qConj, qYaw, qMul, qFromAxisAngle } from './math.js';
 import { buildTerrain } from './terrain.js';
 import { propSolids } from './courses/index.js';
 
@@ -91,7 +91,7 @@ export class Game {
     const cart = {
       id, body, collider, input: { ...ZERO_INPUT }, prevJump: false, prevReset: false,
       boost: 100, boosting: false, grounded: false, wheels: 0, airTime: 0, jumps: 0, jumpTimer: 0,
-      flipT: 0, flipX: 0, flipZ: 0, hitCd: 0, upsideT: 0, resetCd: 0, steerVis: 0,
+      flipT: 0, flipX: 0, flipZ: 0, hitCd: 0, upsideT: 0, resetCd: 0, steerVis: 0, armed: true,
       safe: { x: spot.x, y: cy, z: spot.z - 11, yaw: 0 },
     };
     const by = course.heightAt(spot.x, spot.z) + BALL.radius;
@@ -148,29 +148,9 @@ export class Game {
     return !this.solids.some((s) => Math.hypot(s.x - x, s.z - z) < s.r);
   }
 
-  /** Puts a cart a short run-up behind its ball, facing the hole. */
-  placeBehindBall(cart, ball) {
-    const c = this.course;
-    const bp = ball.body.translation();
-    const ap = aimPoint(c, bp.x, bp.z);
-    const dir = norm({ x: ap.x - bp.x, y: 0, z: ap.z - bp.z });
-    const base = Math.atan2(dir.x, dir.z);
-    for (const dist of [13, 10, 7.5, 5.5]) for (const off of [0, 0.4, -0.4, 0.85, -0.85, 1.4, -1.4, 2.2, -2.2, Math.PI]) {
-      const a = base + off;
-      const x = bp.x - Math.sin(a) * dist, z = bp.z - Math.cos(a) * dist;
-      if (!this.spotFree(x, z)) continue;
-      const mx = (x + bp.x) / 2, mz = (z + bp.z) / 2;
-      if (!c.maskAt(mx, mz)) continue;
-      this.teleportCart(cart, x, c.heightAt(x, z) + CART.rideHeight + 0.15, z, yawFromDir(bp.x - x, bp.z - z));
-      return;
-    }
-    this.teleportCart(cart, bp.x, bp.y + BALL.radius + 1.5, bp.z, base);
-  }
-
   respawnCart(cart) {
-    const p = this.players.get(cart.id);
-    if (this.turnBased && p && !p.ball.holed && (this.rules.turn !== cart.id || this.rules.turnPhase === 'aim')) this.placeBehindBall(cart, p.ball);
-    else this.teleportCart(cart, cart.safe.x, cart.safe.y + 0.4, cart.safe.z, cart.safe.yaw);
+    // Back to the last safe ground the cart drove on. Carts are never moved to their ball: driving there is the game.
+    this.teleportCart(cart, cart.safe.x, cart.safe.y + 0.4, cart.safe.z, cart.safe.yaw);
     this.events.push({ t: 'respawn', id: cart.id });
   }
 
@@ -365,12 +345,14 @@ export class Game {
         if (this.turnBased && pb.id !== c.id) continue;
         const bp = b.body.translation();
         const dW = sub(bp, cp);
-        if (dot(dW, dW) > 36) continue;
+        if (dot(dW, dW) > 36) { c.armed = true; continue; }
         const d = qRotate(qConj(cq), dW);
         const cl = { x: clamp(d.x, -H.x, H.x), y: clamp(d.y, -H.y, H.y + 0.7), z: clamp(d.z, -H.z, H.z) };
         const diff = sub(d, cl);
         const dist = len(diff);
-        if (dist > R + 0.12) continue;
+        if (dist > R + 0.12) { if (dist > R + 0.6) c.armed = true; continue; }
+        // A cart that was already inside its ball when the turn began has to back out before a ram counts.
+        if (this.turnBased && !c.armed) continue;
         const nl = dist > 1e-4 ? scale(diff, 1 / dist) : norm(d);
         const nrm = qRotate(cq, nl);
         const point = add(cp, qRotate(cq, cl));
@@ -550,7 +532,8 @@ export class Game {
     r.turn = next.id;
     r.turnPhase = 'aim';
     r.turnClock = RULES.shotClock;
-    this.placeBehindBall(next.cart, next.ball);
+    // The cart stays wherever its driver left it. It only has to be clear of the ball before it can ram it.
+    next.cart.armed = false;
     this.events.push({ t: 'turn', id: next.id });
   }
 
@@ -569,7 +552,7 @@ export class Game {
     for (const p of this.sorted()) {
       const k = p.cart, t = k.body.translation(), q = k.body.rotation(), v = k.body.linvel(), w = k.body.angvel();
       const i = k.input;
-      const flags = (k.grounded ? 1 : 0) | (k.prevJump ? 2 : 0) | (k.boosting ? 4 : 0) | (i.jump ? 8 : 0) | (i.boost ? 16 : 0) | (i.brake ? 32 : 0);
+      const flags = (k.grounded ? 1 : 0) | (k.prevJump ? 2 : 0) | (k.boosting ? 4 : 0) | (i.jump ? 8 : 0) | (i.boost ? 16 : 0) | (i.brake ? 32 : 0) | (k.armed ? 64 : 0);
       c.push([p.id, r3(t.x), r3(t.y), r3(t.z), r4(q.x), r4(q.y), r4(q.z), r4(q.w), r3(v.x), r3(v.y), r3(v.z), r3(w.x), r3(w.y), r3(w.z),
         r3(k.boost), flags, k.jumps, r3(k.jumpTimer), r3(k.flipT), r3(k.flipX), r3(k.flipZ), r3(k.hitCd), r3(k.airTime), r3(k.upsideT),
         r3(i.throttle), r3(i.steer), r3(i.pitch), r3(i.roll)]);
@@ -593,7 +576,7 @@ export class Game {
       k.body.setAngvel({ x: a[11], y: a[12], z: a[13] }, true);
       k.boost = a[14];
       const f = a[15];
-      k.grounded = !!(f & 1); k.prevJump = !!(f & 2); k.boosting = !!(f & 4);
+      k.grounded = !!(f & 1); k.prevJump = !!(f & 2); k.boosting = !!(f & 4); k.armed = !!(f & 64);
       k.jumps = a[16]; k.jumpTimer = a[17]; k.flipT = a[18]; k.flipX = a[19]; k.flipZ = a[20]; k.hitCd = a[21]; k.airTime = a[22]; k.upsideT = a[23];
       k.netInput = { throttle: a[24], steer: a[25], pitch: a[26], roll: a[27], jump: !!(f & 8), boost: !!(f & 16), brake: !!(f & 32), reset: false };
     }

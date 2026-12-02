@@ -46,7 +46,7 @@ export const BALL = {
 
 export const RULES = {
   countdown: 3,
-  shotClock: 45,
+  shotClock: 75, // includes the drive to the ball
   flightTimeout: 14,
   maxStrokes: 10,
   betweenTurns: 1.4,
