@@ -83,10 +83,11 @@ export async function loadBallAsset() {
     ballAsset = { geo: paint(new THREE.IcosahedronGeometry(BALL.radius, 2), '#ffffff'), mat: vcolMat() };
   }
   const probe = new THREE.Mesh(ballAsset.geo, ballAsset.mat);
-  ballAsset.hull = addOutline(probe, 0.07).geometry;
+  const hull = addOutline(probe, 0.07);
+  ballAsset.hull = hull.geometry;
+  ballAsset.hullMat = hull.material;
   return ballAsset;
 }
-const hullMat = new THREE.MeshBasicMaterial({ color: 0x1a1a22, side: THREE.BackSide });
 const bandGeo = new THREE.SphereGeometry(BALL.radius * 1.014, 32, 3, 0, Math.PI * 2, Math.PI / 2 - 0.13, 0.26);
 
 const Y_AXIS = new THREE.Vector3(0, 1, 0);
@@ -106,7 +107,7 @@ export class BallView {
     const a = ballAsset || { geo: new THREE.IcosahedronGeometry(BALL.radius, 2), mat: toonMat('#ffffff'), hull: null };
     this.root = new THREE.Mesh(a.geo, a.mat);
     this.root.castShadow = true;
-    if (a.hull) { const h = new THREE.Mesh(a.hull, hullMat); h.userData.outline = true; this.root.add(h); }
+    if (a.hull) { const h = new THREE.Mesh(a.hull, a.hullMat); h.userData.outline = true; this.root.add(h); }
     // A band in the player's colour tells the balls apart and shows the roll.
     this.band = new THREE.Mesh(bandGeo, toonMat(color));
     this.root.add(this.band);

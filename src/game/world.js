@@ -4,6 +4,7 @@ import { SURF, BALL } from '../../shared/constants.js';
 import { terrainFor } from '../../shared/sim.js';
 import { pathDist } from '../../shared/math.js';
 import { toonMat, vcolMat, paint, merge, mat4 } from './toon.js';
+import { trackSun } from '../gfx/cel.js';
 import { buildProps } from './props.js';
 
 const THEMES = {
@@ -323,6 +324,7 @@ export class CourseView {
     const sc = sun.shadow.camera;
     sc.left = -70; sc.right = 70; sc.top = 70; sc.bottom = -70; sc.near = 1; sc.far = 400;
     sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.6;
+    this.untrackSun = trackSun(sun); // shadow softness and strength from the cel-shading settings
     scene.add(sun, sun.target);
 
     if (theme.night) {
@@ -369,6 +371,7 @@ export class CourseView {
   }
 
   dispose() {
+    this.untrackSun?.();
     this.scene.traverse((o) => {
       if (o.geometry) o.geometry.dispose();
       if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach((m) => m.dispose());
