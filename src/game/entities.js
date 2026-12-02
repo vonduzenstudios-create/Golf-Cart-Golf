@@ -2,7 +2,8 @@
 import * as THREE from 'three';
 import { BALL, CART } from '../../shared/constants.js';
 import { cartMod } from '../optional.js';
-import { toonMat, vcolMat, paint, merge, mat4, addOutline } from './toon.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { toonMat, vcolMat, paint, merge, mat4, addOutline, toonGradient } from './toon.js';
 
 function fallbackCart(config) {
   const paintCol = config.paint || '#f4f1e8', accent = config.accent || '#2e7d32';
@@ -60,20 +61,48 @@ export class CartView {
   }
 }
 
-let ballGeo = null;
+// The ball uses the uploaded golf-ball.glb (CC0, Innerscene), scaled up and re-lit with the toon ramp.
+// Its dimples come from the model's normal map. If the file fails to load we fall back to an icosphere.
+let ballAsset = null;
+export async function loadBallAsset() {
+  if (ballAsset) return ballAsset;
+  try {
+    const gltf = await new GLTFLoader().loadAsync(`${import.meta.env.BASE_URL}models/golf-ball.glb`);
+    let src = null;
+    gltf.scene.traverse((o) => { if (o.isMesh && !src) src = o; });
+    const geo = src.geometry.clone();
+    geo.computeBoundingSphere();
+    geo.translate(-geo.boundingSphere.center.x, -geo.boundingSphere.center.y, -geo.boundingSphere.center.z);
+    geo.scale(BALL.radius / geo.boundingSphere.radius, BALL.radius / geo.boundingSphere.radius, BALL.radius / geo.boundingSphere.radius);
+    const m = src.material;
+    const mat = new THREE.MeshToonMaterial({ color: 0xffffff, map: m.map || null, normalMap: m.normalMap || null, gradientMap: toonGradient() });
+    if (mat.normalMap) mat.normalScale.set(1.6, 1.6);
+    ballAsset = { geo, mat };
+  } catch (e) {
+    console.warn('golf ball model failed to load, using fallback', e);
+    ballAsset = { geo: paint(new THREE.IcosahedronGeometry(BALL.radius, 2), '#ffffff'), mat: vcolMat() };
+  }
+  const probe = new THREE.Mesh(ballAsset.geo, ballAsset.mat);
+  ballAsset.hull = addOutline(probe, 0.07).geometry;
+  return ballAsset;
+}
+const hullMat = new THREE.MeshBasicMaterial({ color: 0x1a1a22, side: THREE.BackSide });
+const bandGeo = new THREE.SphereGeometry(BALL.radius * 1.014, 32, 3, 0, Math.PI * 2, Math.PI / 2 - 0.13, 0.26);
+
 export class BallView {
   constructor(color) {
-    if (!ballGeo) ballGeo = new THREE.IcosahedronGeometry(BALL.radius, 2);
-    const band = new THREE.Color(color);
-    const geo = paint(ballGeo, (x, y) => (Math.abs(y) < BALL.radius * 0.16 ? '#' + band.getHexString() : '#ffffff'));
-    this.root = new THREE.Mesh(geo, vcolMat());
+    const a = ballAsset || { geo: new THREE.IcosahedronGeometry(BALL.radius, 2), mat: toonMat('#ffffff'), hull: null };
+    this.root = new THREE.Mesh(a.geo, a.mat);
     this.root.castShadow = true;
-    addOutline(this.root, 0.07);
+    if (a.hull) { const h = new THREE.Mesh(a.hull, hullMat); h.userData.outline = true; this.root.add(h); }
+    // A band in the player's colour tells the balls apart and shows the roll.
+    this.band = new THREE.Mesh(bandGeo, toonMat(color));
+    this.root.add(this.band);
     this.marker = new THREE.Mesh(new THREE.ConeGeometry(0.7, 1.4, 4), new THREE.MeshBasicMaterial({ color, fog: false }));
     this.marker.rotation.x = Math.PI;
     this.sink = 0;
   }
-  dispose() { this.root.removeFromParent(); this.marker.removeFromParent(); this.root.geometry.dispose(); }
+  dispose() { this.root.removeFromParent(); this.marker.removeFromParent(); this.band.material.dispose(); this.marker.geometry.dispose(); this.marker.material.dispose(); }
 }
 
 export function nameTag(text, color) {
