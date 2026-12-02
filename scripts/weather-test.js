@@ -174,7 +174,13 @@ console.log('Sync and selection');
   for (const c of COURSES) check(resolveWeather('auto', c.id).id === COURSE_WEATHER[c.id], `${c.name} defaults to ${COURSE_WEATHER[c.id]}`);
   check(resolveWeather('fog', 'green').id === 'fog' && resolveWeather('nonsense', 'green').id === 'rain', 'a host pick overrides the default; junk falls back to it');
   const seen = new Set(); for (let i = 0; i < 200; i++) seen.add(resolveWeather('random', 'green').id);
-  check(seen.size === WEATHER_IDS.length, `random can roll every kind (${[...seen].join(', ')})`);
+  check(seen.size === WEATHER_IDS.length - 1 && !seen.has('snow'), `random on a grass hole rolls every kind except snow (${[...seen].join(', ')})`);
+  const seenX = new Set(); for (let i = 0; i < 300; i++) seenX.add(resolveWeather('random', 'christmas').id);
+  check(seenX.size === WEATHER_IDS.length, `random on Christmas Land can roll every kind (${[...seenX].join(', ')})`);
+  check(resolveWeather('snow', 'christmas').id === 'snow', 'a host can still pick snow on Christmas Land');
+  check(COURSES.filter((c) => c.id !== 'christmas').every((c) => { for (let i = 0; i < 40; i++) for (const ch of ['snow', 'random', 'auto']) if (resolveWeather(ch, c.id).id === 'snow') return false; return true; }),
+    'no grass hole ever gets snow, whatever the host picks');
+  check(resolveWeather('snow', 'green').id === 'rain' && resolveWeather('snow', 'hh1').id === 'clear', 'picking snow on a grass hole gives that hole its own weather instead');
   const msgs = [];
   const m = new Match({ mode: 'solo', players: [{ id: 'a', slot: 1 }], holes: [2], weather: 'wind', emit: (x) => msgs.push(x) });
   m.start();

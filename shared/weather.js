@@ -44,7 +44,7 @@ export const WEATHER = {
 export const WEATHER_IDS = Object.keys(WEATHER);
 /** What a host can pick: the hole's own weather, a surprise on every hole, or one kind for the round. */
 export const WEATHER_CHOICES = ['auto', 'random', ...WEATHER_IDS];
-export const CHOICE_NAMES = { auto: 'Course default', random: 'Random each hole' };
+export const CHOICE_NAMES = { auto: 'Course default', random: 'Random each hole', snow: 'Snow (snowy holes only)' };
 export const choiceName = (c) => CHOICE_NAMES[c] || (WEATHER[c] && WEATHER[c].name) || 'Course default';
 export const cleanChoice = (c) => (WEATHER_CHOICES.includes(c) ? c : 'auto');
 
@@ -54,6 +54,10 @@ export const COURSE_WEATHER = {
   // Hickory Hollow: mostly fair, a breeze on the exposed holes.
   hh1: 'clear', hh2: 'clear', hh3: 'wind', hh4: 'clear', hh5: 'wind', hh6: 'clear', hh7: 'wind', hh8: 'clear', hh9: 'clear',
 };
+
+/** Snow only falls on holes that are already snowy. On grass it turned the whole course a flat white. */
+export const SNOW_COURSES = new Set(['christmas']);
+export const allowsWeather = (id, courseId) => id !== 'snow' || SNOW_COURSES.has(courseId);
 
 // Water. Lakes are no longer out of bounds: carts sink and drive along the bed, the giant hollow balls float.
 export const WATER = {
@@ -67,7 +71,13 @@ const WIND_BALL_AIR = 0.28, WIND_BALL_GROUND = 0.1, WIND_CART_AIR = 0.12, WIND_C
 export function resolveWeather(choice, courseId, rnd = Math.random) {
   let id = cleanChoice(choice);
   if (id === 'auto') id = COURSE_WEATHER[courseId] || 'clear';
-  else if (id === 'random') id = WEATHER_IDS[Math.floor(rnd() * WEATHER_IDS.length) % WEATHER_IDS.length];
+  else if (id === 'random') {
+    const pool = WEATHER_IDS.filter((w) => allowsWeather(w, courseId));
+    id = pool[Math.floor(rnd() * pool.length) % pool.length];
+  }
+  // A kind the hole cannot have (snow on grass) falls back to the hole's own weather, or a clear day.
+  if (!allowsWeather(id, courseId)) id = COURSE_WEATHER[courseId] || 'clear';
+  if (!allowsWeather(id, courseId)) id = 'clear';
   const [lo, hi] = WEATHER[id].wind;
   return { id, a: Math.round(rnd() * Math.PI * 2 * 100) / 100, s: Math.round((lo + rnd() * (hi - lo)) * 10) / 10 };
 }
