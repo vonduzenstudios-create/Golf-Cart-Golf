@@ -58,6 +58,8 @@ export class GameView {
     this.camera = new THREE.PerspectiveCamera(62, 1, 0.3, 2400);
     this.camLook = V();
     this.camYaw = 0;
+    this.orbit = 0; // right stick swing around the cart, radians; eases back to 0 when released
+    this.backT = 0; // 0..1 blend towards looking behind the cart
     this.ballCam = false;
     this.session = null;
     this.world = null;
@@ -330,6 +332,13 @@ export class GameView {
     const target = V(), look = V();
     let k = 7;
     const bp = me.ballView.root.position;
+
+    // Right stick orbits the chase camera; release eases it back behind the cart. Look-back blends in 180 degrees.
+    const ci = this.input.camInput();
+    if (ci.orbit) this.orbit += ci.orbit * 2.6 * dt;
+    else this.orbit *= Math.exp(-3 * dt);
+    this.orbit = Math.atan2(Math.sin(this.orbit), Math.cos(this.orbit));
+    this.backT += ((ci.back ? 1 : 0) - this.backT) * (1 - Math.exp(-10 * dt));
     const flight = myTurn && g.rules.turnPhase === 'flight' && !mine.ball.holed;
     if (flight) {
       const bv = mine.ball.body.linvel();
@@ -352,7 +361,8 @@ export class GameView {
       while (dy > Math.PI) dy -= Math.PI * 2;
       while (dy < -Math.PI) dy += Math.PI * 2;
       this.camYaw += dy * Math.min(1, dt * (mine.cart.grounded ? 5.5 : 2));
-      const d = tmpV2.set(Math.sin(this.camYaw), 0, Math.cos(this.camYaw));
+      const swing = this.camYaw + this.orbit + Math.PI * this.backT;
+      const d = tmpV2.set(Math.sin(swing), 0, Math.cos(swing));
       target.copy(cp).addScaledVector(d, -8.2); target.y += 3.5;
       look.copy(cp).addScaledVector(d, 5); look.y += 1.5;
       k = 9;
