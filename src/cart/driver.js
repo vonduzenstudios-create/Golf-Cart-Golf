@@ -1,12 +1,17 @@
 // Drivers: rigged characters from public/models/drivers/*.glb, seated in the
-// cart in their "SitDown" pose with their hands placed on the steering wheel.
+// cart with their hands placed on the steering wheel. The files are built by
+// scripts/build-drivers.mjs: meshopt-compressed, with the seated pose already
+// baked into the bones and no animations.
 
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { toonRamp, createOutlineMaterial } from './materials.js';
+import { CART_OPTIONS } from './config.js';
+import { DRIVER_SIT_TOP } from './driver-data.js';
 
-export const DRIVER_IDS = Object.freeze(['pirate', 'viking', 'wizard', 'cow', 'elf', 'ninja']);
+export const DRIVER_IDS = Object.freeze(CART_OPTIONS.driver.map((o) => o.id).filter((id) => id !== 'none'));
 
 /** Where and how big the driver sits, in cart space. */
 export const DRIVER_SEAT = Object.freeze({
@@ -22,9 +27,17 @@ export const DRIVER_SEAT = Object.freeze({
 
 /**
  * Top of each seated driver's head or hat in cart space (metres), measured
- * from the models. The roof is raised to clear anything taller than it.
+ * from the models when they are built. The roof is raised to clear anything
+ * taller than it.
  */
-export const DRIVER_TOP = Object.freeze({ cow: 1.72, pirate: 2.3, viking: 2.09, wizard: 2.32, elf: 2.32, ninja: 1.91 });
+export const DRIVER_TOP = Object.freeze(
+  Object.fromEntries(
+    Object.entries(DRIVER_SIT_TOP).map(([id, top]) => [
+      id,
+      Math.round((DRIVER_SEAT.seatY + (top - DRIVER_SEAT.sitHeight) * DRIVER_SEAT.scale) * 100) / 100,
+    ])
+  )
+);
 
 /** How far the roof must rise so this driver's hat fits under it. */
 export function driverRoofLift(driverId, roofUndersideY, clearance = 0.07) {
@@ -48,23 +61,26 @@ function baseUrl() {
 function hullGeometry(geometry) {
   const g = geometry.clone();
   const pos = g.attributes.position;
-  const nrm = g.attributes.normal.clone();
+  const src = g.attributes.normal;
+  const nrm = new Float32Array(pos.count * 3);
   const sums = new Map();
-  const keyOf = (i) => `${Math.round(pos.getX(i) * 500)},${Math.round(pos.getY(i) * 500)},${Math.round(pos.getZ(i) * 500)}`;
+  // quantised positions come back as fractions of the int16 range: key on the exact integer
+  const grid = pos.normalized ? 32767 : 500;
+  const keyOf = (i) => `${Math.round(pos.getX(i) * grid)},${Math.round(pos.getY(i) * grid)},${Math.round(pos.getZ(i) * grid)}`;
   for (let i = 0; i < pos.count; i++) {
     const k = keyOf(i);
     const s = sums.get(k) || [0, 0, 0];
-    s[0] += nrm.getX(i);
-    s[1] += nrm.getY(i);
-    s[2] += nrm.getZ(i);
+    s[0] += src.getX(i);
+    s[1] += src.getY(i);
+    s[2] += src.getZ(i);
     sums.set(k, s);
   }
   for (let i = 0; i < pos.count; i++) {
     const s = sums.get(keyOf(i));
     const len = Math.hypot(s[0], s[1], s[2]) || 1;
-    nrm.setXYZ(i, s[0] / len, s[1] / len, s[2] / len);
+    nrm.set([s[0] / len, s[1] / len, s[2] / len], i * 3);
   }
-  g.setAttribute('normal', nrm);
+  g.setAttribute('normal', new THREE.BufferAttribute(nrm, 3));
   return g;
 }
 
@@ -83,8 +99,9 @@ function toonFrom(material) {
   });
 }
 
+const OUTLINE = 0.05; // ink line thickness in the character's own units
+
 function prepare(gltf) {
-  const outline = createOutlineMaterial(0.05);
   const materials = new Map();
   const extras = [];
   gltf.scene.traverse((o) => {
@@ -96,6 +113,8 @@ function prepare(gltf) {
     extras.push(o);
   });
   for (const mesh of extras) {
+    // compressed meshes are stored scaled; the hull is pushed out in mesh space, so undo that
+    const outline = createOutlineMaterial(OUTLINE / (mesh.userData.meshScale || 1));
     const hull = new THREE.SkinnedMesh(hullGeometry(mesh.geometry), outline);
     hull.name = `${mesh.name}_outline`;
     hull.frustumCulled = false;
@@ -114,6 +133,7 @@ export function loadDriver(id) {
   if (!DRIVER_IDS.includes(id)) return Promise.reject(new Error(`Unknown driver "${id}"`));
   if (!cache.has(id)) {
     const promise = new GLTFLoader()
+      .setMeshoptDecoder(MeshoptDecoder)
       .loadAsync(`${baseUrl()}${id}.glb`)
       .then(prepare)
       .catch((err) => {
@@ -125,7 +145,10 @@ export function loadDriver(id) {
   return cache.get(id);
 }
 
-/** Preloads driver models, all of them by default. Use during a loading screen. */
+/**
+ * Preloads driver models. Pass the ids you need (for example the drivers of
+ * the players in the room); with no argument it fetches every one of them.
+ */
 export function loadDriverAssets(ids = DRIVER_IDS) {
   return Promise.all(ids.map(loadDriver));
 }
@@ -188,7 +211,8 @@ export function createDriver(asset) {
   object.scale.setScalar(S.scale);
   object.position.set(S.x, S.seatY - S.sitHeight * S.scale, S.hipZ - S.hipOffsetZ * S.scale);
 
-  // hold the last frame of SitDown (sampled by hand: the pose never changes)
+  // The built files are already seated. A file that still carries its clips
+  // (not run through the build script) is posed from the last frame of SitDown.
   const clip = asset.clips.get('SitDown');
   if (clip) {
     for (const track of clip.tracks) {

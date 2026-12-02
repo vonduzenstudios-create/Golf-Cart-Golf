@@ -23,7 +23,12 @@ import { injectStyles } from './styles.js';
 // a colour picker, { number: key } a stepper.
 const TABS = [
   { id: 'body', label: 'Body', sections: [{ label: 'Body kit', options: 'body' }] },
-  { id: 'driver', label: 'Driver', sections: [{ label: 'Driver', options: 'driver' }] },
+  // one section per driver group ("Everyday", "Legends", ...), in the order they appear in CART_OPTIONS
+  {
+    id: 'driver',
+    label: 'Driver',
+    sections: [...new Set(CART_OPTIONS.driver.map((o) => o.group))].map((group) => ({ label: group, options: 'driver', group })),
+  },
   {
     id: 'paint',
     label: 'Paint',
@@ -166,9 +171,10 @@ export function createCustomizer(options = {}) {
   };
 
   // ---------------------------------------------------------- panel ----
-  function optionGrid(key) {
+  function optionGrid(key, group) {
     const grid = el('div', 'gcg-cz-grid');
     for (const o of CART_OPTIONS[key]) {
+      if (group && o.group !== group) continue;
       const b = el('button', 'gcg-cz-opt', o.label);
       b.type = 'button';
       b.dataset.key = key;
@@ -250,7 +256,7 @@ export function createCustomizer(options = {}) {
       if (section.when && !section.when(config)) continue;
       const box = el('section', 'gcg-cz-section');
       box.appendChild(el('h2', 'gcg-cz-label', section.label));
-      if (section.options) box.appendChild(optionGrid(section.options));
+      if (section.options) box.appendChild(optionGrid(section.options, section.group));
       else if (section.color) box.appendChild(colorPicker(section.color));
       else if (section.number) box.appendChild(stepper(section.number));
       bodyEl.appendChild(box);
