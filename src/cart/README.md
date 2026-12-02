@@ -15,13 +15,13 @@ Carts are built from `public/models/golf-cart.glb` (CC0, from the Cozy Cars Kit 
 
 ## Drivers
 
-The driver characters are rigged models in `public/models/drivers/*.glb`, converted from the uploaded glTF files with only the `SitDown`, `Idle`, `Victory` and `Defeat` clips kept to save space. A driver is seated in the last frame of `SitDown`, the steering wheel is moved within reach, and the arms are bent onto it. The head turns into corners in `updateCart`.
+The driver characters are rigged models in `public/models/drivers/*.glb`. `node scripts/build-drivers.mjs <folder of character .gltf files>` converts the uploaded glTF files: every character shares one rig and is only ever shown seated, so the last frame of `SitDown` is baked into the bones and all animations are dropped, then the mesh is quantised and meshopt-compressed (about 2 MB each becomes 50 to 130 KB). In the cart the steering wheel is moved within reach, the arms are bent onto it, and the head turns into corners in `updateCart`.
 
-Tall hats need headroom, so any roof is raised (its posts stretch) by just enough to clear the driver. The heights are in `DRIVER_TOP` in `driver.js`; add one for each new driver.
+To add a driver: put its file name and id in `SOURCES` in the build script, add an `opt(id, label, group)` line to `CART_OPTIONS.driver` in `config.js` (the group is its heading in the garage), and run the script.
 
-Each driver loads on first use and is added to the cart when it arrives, so a cart never waits for its driver. Call `loadDriverAssets()` in a loading screen to have them all ready.
+Tall hats need headroom, so any roof is raised (its posts stretch) by just enough to clear the driver. The build script measures each seated driver and writes the heights to `driver-data.js`.
 
-Tall hats poke through solid roofs. That is a known limit of fitting these characters under the stock canopy.
+Each driver is fetched only when a cart first uses it and is added to the cart when it arrives, so a cart never waits for its driver and nobody downloads characters they never see. `loadDriverAssets(ids)` preloads specific ones.
 
 ## Conventions
 
@@ -64,7 +64,7 @@ A flat JSON object of about 350 bytes. Send it over the network as is.
 | Key | Values |
 | --- | --- |
 | `body` | `stock`, `sport`, `offroad`, `hotrod`, `cruiser`, `sleigh` |
-| `driver` | `none`, `cow`, `pirate`, `viking`, `wizard`, `elf`, `ninja` |
+| `driver` | `none` or any id in `CART_OPTIONS.driver` (52 characters, e.g. `cow`, `pirate`, `witch`, `pug`) |
 | `paint`, `accent` | `#rrggbb` (`paint` is the player's primary colour) |
 | `finish` | `gloss`, `matte`, `metallic`, `pearl`, `chrome`, `neon` |
 | `decal`, `decalColor`, `number` | `none`, `stripe`, `flames`, `checker`, `stars`, `bolt`, `argyle`, `number`; number is 0 to 99 |
@@ -85,7 +85,7 @@ Always pass configs from other players through `sanitizeCartConfig(untrusted)`. 
 | Export | What it does |
 | --- | --- |
 | `loadCartAssets({ url? })` | Loads and prepares the model once. Returns a promise. |
-| `loadDriverAssets(ids?)` | Preloads driver models (all by default). Returns a promise. |
+| `loadDriverAssets(ids?)` | Preloads the given driver models (every one if omitted). Returns a promise. |
 | `buildCart(config)` | Returns a `THREE.Group`. `userData.cart` has `config`, `ready`, `loaded`, `wheels` (fl, fr, rl, rr), `exhausts` and `body`. |
 | `setCartConfig(cart, config)` | Restyles an existing cart in place. |
 | `updateCart(cart, { dt, speed, steer, lean, pitch, wheelSpin })` | Rolls and steers the wheels, turns the steering wheel, leans the body. Visual only. |
