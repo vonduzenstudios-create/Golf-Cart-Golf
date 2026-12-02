@@ -1,6 +1,6 @@
 # Golf Cart Golf
 
-Rocket League-style golf in the browser. Drive a golf cart into a giant golf ball and get it in the hole. A tech demo with three holes (Classic Green, Sky Islands, Christmas Land), solo play, and online multiplayer for 2 to 4 players.
+Rocket League-style golf in the browser. Drive a golf cart into a giant golf ball and get it in the hole. Two courses: **Hickory Hollow**, a nine-hole par-36 parkland course laid out like a real front nine, and **Fun Park**, the original three holes (Classic Green, Sky Islands, Christmas Land). Solo play, and online multiplayer for 2 to 4 players; the host picks the course in the lobby.
 
 - **Classic:** take turns. Every ram is a stroke, the farthest ball plays next once the last one has stopped, and the fewest strokes wins.
 - **Chaos:** everyone drives at once, carts and balls all collide, and the first ball in the hole wins the hole.
@@ -85,7 +85,7 @@ Solo play works on Pages without a server. You can also point any build at a ser
 
 ## How it is put together
 
-- `shared/` runs on both sides: `sim.js` (cart and ball physics, rules for both modes, snapshots), `match.js` (hole sequence and scorecard), `courses/` (the three holes as code), `terrain.js` (the grid mesh used for physics and drawing).
+- `shared/` runs on both sides: `sim.js` (cart and ball physics, rules for both modes, snapshots), `match.js` (hole sequence and scorecard), `courses/` (every hole as code; `links.js` builds realistic parkland holes from a yardage-book style description and `hollow.js` lays out the nine Hickory Hollow holes), `terrain.js` (the grid mesh used for physics and drawing).
 - `server/index.js` runs rooms with an authoritative simulation at 60 Hz and sends snapshots at 30 Hz.
 - `src/` is the client: `game/` (rendering, camera, effects, input, sessions), `ui/` (menus and HUD). Online clients predict their own cart and roll back to each server snapshot.
 - `src/cart/`, `src/customizer/` and `src/audio/` are optional modules. The game loads them when they are present and falls back to a simple cart and silence when they are not.

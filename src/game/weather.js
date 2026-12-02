@@ -2,7 +2,7 @@
 // sky, lightning, and the view from under a lake. The physics live in shared/weather.js; this file only
 // dresses the scene a CourseView has already built, so it never touches the hole layouts.
 import * as THREE from 'three';
-import { makeWeather, cartSub } from '../../shared/weather.js';
+import { makeWeather, cartSub, waterLevel } from '../../shared/weather.js';
 import { sound } from '../optional.js';
 
 // What each kind does to the look of a hole. `sky` is [colour, how far to blend towards it].
@@ -172,7 +172,8 @@ export class WeatherView {
     const w01 = Math.min(1.4, wind.s / 12);
 
     // Under water?
-    const dip = course.waterY !== null && course.waterY !== undefined && course.inWater(cam.x, cam.z) ? course.waterY - cam.y : -1;
+    const camWater = waterLevel(course, cam.x, cam.z);
+    const dip = camWater !== null ? camWater - cam.y : -1;
     const under = dip > 0 ? Math.min(1, dip / 0.35) : 0;
     this.under += (under - this.under) * Math.min(1, dt * 10);
     const u = this.under;
@@ -191,7 +192,7 @@ export class WeatherView {
       if (show) for (let i = 0; i < 5; i++) {
         const x = focus.x + (Math.random() - 0.5) * 50, z = focus.z + (Math.random() - 0.5) * 50;
         if (!course.maskAt(x, z)) continue;
-        const wet = course.inWater(x, z), y = wet ? course.waterY : course.heightAt(x, z);
+        const lvl = waterLevel(course, x, z), wet = lvl !== null, y = wet ? lvl : course.heightAt(x, z);
         this.fx.emit(x, y + 0.1, z, 0, 1.6, 0, wet ? '#ffffff' : '#dcecf8', 0.26, 0.2, -6, 0);
       }
     }

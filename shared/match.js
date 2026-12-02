@@ -20,7 +20,7 @@ export class Match {
     this.mode = mode;
     this.weather = cleanChoice(weather);
     this.players = players.map((p) => ({ ...p }));
-    this.holes = holes && holes.length ? holes : COURSES.map((_, i) => i);
+    this.holes = holes && holes.length ? holes.filter((i) => COURSES[i]) : COURSES.map((_, i) => i);
     this.emit = emit;
     this.index = -1;
     this.card = {}; // id -> per-hole score (strokes in classic/solo, 1 or 0 hole wins in chaos)

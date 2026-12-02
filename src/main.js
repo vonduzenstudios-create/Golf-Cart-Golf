@@ -45,6 +45,7 @@ const actions = {
   join(code) { goOnline({ t: 'join', code, name: ui.getName(), cart }); },
   setMode(mode) { session?.send?.({ t: 'mode', mode }); },
   setWeather(weather) { session?.send?.({ t: 'weather', weather }); },
+  setCourse(course) { session?.send?.({ t: 'course', course }); },
   start() { session?.send?.({ t: 'start' }); },
   resume() { paused = false; input.enabled = true; ui.clearScreen(); },
   leave() { toMenu(); },

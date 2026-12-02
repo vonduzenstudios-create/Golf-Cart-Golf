@@ -49,7 +49,11 @@ export const choiceName = (c) => CHOICE_NAMES[c] || (WEATHER[c] && WEATHER[c].na
 export const cleanChoice = (c) => (WEATHER_CHOICES.includes(c) ? c : 'auto');
 
 /** Each hole's own weather. Kept here (not in the course files) so the layouts stay untouched. */
-export const COURSE_WEATHER = { green: 'rain', sky: 'wind', christmas: 'snow' };
+export const COURSE_WEATHER = {
+  green: 'rain', sky: 'wind', christmas: 'snow',
+  // Hickory Hollow: mostly fair, a breeze on the exposed holes.
+  hh1: 'clear', hh2: 'clear', hh3: 'wind', hh4: 'clear', hh5: 'wind', hh6: 'clear', hh7: 'wind', hh8: 'clear', hh9: 'clear',
+};
 
 // Water. Lakes are no longer out of bounds: carts sink and drive along the bed, the giant hollow balls float.
 export const WATER = {
@@ -86,9 +90,16 @@ export function windAt(wx, tick, out = { x: 0, z: 0, s: 0 }) {
 
 /** How much of a body is under water, 0..1. `bottom` is its lowest point, `height` how tall it is. */
 export function submersion(course, x, z, bottom, height) {
-  if (course.waterY === null || course.waterY === undefined || bottom >= course.waterY) return 0;
-  if (!course.inWater(x, z)) return 0;
-  return Math.min(1, (course.waterY - bottom) / height);
+  const level = waterLevel(course, x, z);
+  if (level === null || bottom >= level) return 0;
+  return Math.min(1, (level - bottom) / height);
+}
+/** Height of the water surface at (x, z), or null where there is none. Courses with several lakes at
+ *  different heights provide waterAt(); older ones have one waterY and an inWater() outline test. */
+export function waterLevel(course, x, z) {
+  if (course.waterAt) return course.waterAt(x, z);
+  if (course.waterY === null || course.waterY === undefined || !course.inWater(x, z)) return null;
+  return course.waterY;
 }
 export const cartSub = (course, p) => submersion(course, p.x, p.z, p.y - 0.55, 1.5);
 export const ballSub = (course, p) => submersion(course, p.x, p.z, p.y - BALL.radius, BALL.radius * 2);

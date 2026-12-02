@@ -1,12 +1,13 @@
 // DOM user interface: menus, lobby, HUD, scorecards.
-import { COURSES } from '../../shared/courses/index.js';
+import { COURSES, COURSE_SETS, courseSetById } from '../../shared/courses/index.js';
 import { PLAYER_COLORS, RULES } from '../../shared/constants.js';
 import { sound } from '../optional.js';
 import { WEATHER_CHOICES, choiceName, cleanChoice } from '../../shared/weather.js';
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const el = (html) => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild; };
-const SWATCH = { green: 'linear-gradient(#bfe6ff 45%, #6ec24f 45%)', sky: 'linear-gradient(#9fd6ff 55%, #fff 55% 62%, #78cc55 62%)', christmas: 'linear-gradient(#2b3f7a 45%, #f2f7ff 45%)' };
+const SWATCH = { green: 'linear-gradient(#bfe6ff 45%, #6ec24f 45%)', sky: 'linear-gradient(#9fd6ff 55%, #fff 55% 62%, #78cc55 62%)', christmas: 'linear-gradient(#2b3f7a 45%, #f2f7ff 45%)',
+  parkland: 'linear-gradient(#c4e8ff 45%, #70c651 45% 70%, #4b9a40 70%)', autumn: 'linear-gradient(#d8e6f0 45%, #e9742b 45% 60%, #86c052 60%)', dusk: 'linear-gradient(#f2a66b 45%, #3aaee4 45% 60%, #78bf52 60%)' };
 
 const WX_ICON = { clear: '☀️', rain: '🌧️', snow: '❄️', wind: '💨', fog: '🌫️' };
 const weatherSelect = (value, disabled = false) => `<label class="field wxpick">Weather<select class="text" id="wx" ${disabled ? 'disabled' : ''}>${WEATHER_CHOICES.map((c) => `<option value="${c}" ${c === value ? 'selected' : ''}>${WX_ICON[c] ? WX_ICON[c] + ' ' : ''}${esc(choiceName(c))}</option>`).join('')}</select></label>`;
@@ -32,6 +33,7 @@ export class UI {
     this.actions = actions;
     this.screen = null;
     this.hudEl = null;
+    this.parByHole = [];
     this.name = localStorage.getItem('gcg.name') || '';
     this.lastHudKey = '';
   }
@@ -79,21 +81,25 @@ export class UI {
     this.click(n, '[data-a]', back);
   }
 
-  solo() {
+  solo(setId = localStorage.getItem('gcg.course')) {
+    const set = courseSetById(setId);
+    const pars = set.holes.reduce((a, i) => a + COURSES[i].par, 0);
     const n = this.show(el(`
       <div class="screen"><div class="panel">
         <h2>Solo play</h2>
-        <p>Play for your best score. Pick a hole, or play all three.</p>
-        <div class="cards">${COURSES.map((c, i) => `<button class="card" data-h="${i}"><div class="swatch" style="background:${SWATCH[c.theme]}"></div><b>${esc(c.name)}</b>Par ${c.par}<small>${esc(c.describe || '')}</small></button>`).join('')}</div>
+        <div class="row tabs">${COURSE_SETS.map((c) => `<button class="btn small ${c.id === set.id ? 'on' : 'plain'}" data-c="${c.id}">${esc(c.name)}</button>`).join('')}</div>
+        <p>${esc(set.describe)} Pick a hole, or play the round.</p>
+        <div class="cards">${set.holes.map((i, k) => { const c = COURSES[i]; return `<button class="card" data-h="${i}"><div class="swatch" style="background:${SWATCH[c.theme]}"></div><b>${set.holes.length > 3 ? `${k + 1}. ` : ''}${esc(c.name)}</b>Par ${c.par}${c.length ? ` · ${c.length} m` : ''}<small>${esc(c.describe || '')}</small></button>`; }).join('')}</div>
         <div class="row" style="margin-top:14px">${weatherSelect(cleanChoice(localStorage.getItem('gcg.weather')))}</div>
-        <div class="row" style="margin-top:16px"><button class="btn" data-h="all" autofocus>Play all 3 holes</button><button class="btn plain" data-h="back">Back</button></div>
+        <div class="row" style="margin-top:16px"><button class="btn" data-h="all" autofocus>Play all ${set.holes.length} holes (par ${pars})</button><button class="btn plain" data-h="back">Back</button></div>
       </div></div>`));
     const pick = n.querySelector('#wx');
     pick.addEventListener('change', () => localStorage.setItem('gcg.weather', pick.value));
+    this.click(n, '[data-c]', (e, b) => { localStorage.setItem('gcg.course', b.dataset.c); this.solo(b.dataset.c); });
     this.click(n, '[data-h]', (e, b) => {
       const h = b.dataset.h;
       if (h === 'back') this.menu();
-      else this.actions.solo(h === 'all' ? COURSES.map((_, i) => i) : [Number(h)], pick.value);
+      else this.actions.solo(h === 'all' ? set.holes : [Number(h)], pick.value);
     });
   }
 
@@ -126,7 +132,7 @@ export class UI {
       const focused = document.activeElement?.dataset?.code;
       box.innerHTML = rooms.length ? rooms.map((r) => `
         <div class="room">
-          <div class="who"><b>${esc(r.host)}'s room</b><span class="muted">${r.mode === 'chaos' ? 'Chaos' : 'Classic'} · ${r.state === 'waiting' ? 'Waiting to start' : esc(r.state)}</span></div>
+          <div class="who"><b>${esc(r.host)}'s room</b><span class="muted">${r.mode === 'chaos' ? 'Chaos' : 'Classic'} · ${esc(courseSetById(r.course).name)} · ${r.state === 'waiting' ? 'Waiting to start' : esc(r.state)}</span></div>
           <div class="seats" title="Players">${Array.from({ length: r.max }, (_, i) => `<span class="dot" style="background:${i < r.n ? PLAYER_COLORS[i % 4] : 'transparent'}"></span>`).join('')}<b>${r.n}/${r.max}</b></div>
           <button class="btn small" data-code="${esc(r.code)}" aria-label="Join ${esc(r.host)}'s room">Join</button>
         </div>`).join('') : '<p class="muted">No open rooms right now. Create one and it will show up here for everyone.</p>';
@@ -155,6 +161,8 @@ export class UI {
         <ul class="plist">${room.players.map((p) => `<li><span class="dot" style="background:${PLAYER_COLORS[p.slot % 4]}"></span>${esc(p.name)}${p.id === room.host ? ' <span class="muted">host</span>' : ''}${p.id === myId ? ' <span class="muted">(you)</span>' : ''}</li>`).join('')}</ul>
         <div class="row"><button class="btn small ${room.mode === 'classic' ? 'on' : 'plain'}" data-a="classic" ${host ? '' : 'disabled'}>Classic</button><button class="btn small ${room.mode === 'chaos' ? 'on' : 'plain'}" data-a="chaos" ${host ? '' : 'disabled'}>Chaos</button></div>
         <p class="muted" style="text-align:center">${room.mode === 'classic' ? 'Classic: take turns, fewest strokes wins.' : 'Chaos: everyone at once, first ball in the hole wins.'}</p>
+        <div class="row">${COURSE_SETS.map((c) => `<button class="btn small ${c.id === courseSetById(room.course).id ? 'on' : 'plain'}" data-course="${c.id}" ${host ? '' : 'disabled'}>${esc(c.name)}</button>`).join('')}</div>
+        <p class="muted" style="text-align:center">${esc(courseSetById(room.course).describe)}</p>
         <div class="row">${weatherSelect(cleanChoice(room.weather), !host)}</div>
         <div class="row" style="margin-top:10px">
           ${host ? '<button class="btn" data-a="start" autofocus>Start game</button>' : '<p><b>Waiting for the host to start…</b></p>'}
@@ -162,6 +170,7 @@ export class UI {
         <div class="row" style="margin-top:10px">${host ? `<button class="btn plain small" data-a="private" aria-pressed="${room.private ? 'true' : 'false'}">${room.private ? 'Private: code only' : 'Public: listed'}</button>` : ''}<button class="btn plain small" data-a="garage">Garage</button><button class="btn warn small" data-a="leave">Leave</button></div>
       </div></div>`));
     n.querySelector('#wx').addEventListener('change', (e) => this.actions.setWeather(e.target.value));
+    this.click(n, '[data-course]', (e, b) => this.actions.setCourse?.(b.dataset.course));
     this.click(n, '[data-a]', (e, b) => ({
       classic: () => this.actions.setMode('classic'), chaos: () => this.actions.setMode('chaos'), start: () => this.actions.start(), private: () => this.actions.setPrivate(!room.private),
       garage: () => this.actions.garage(() => this.actions.backToLobby()), leave: () => this.actions.leave(),
@@ -224,6 +233,8 @@ export class UI {
     this.q('h-overlay').innerHTML = '';
     this.q('h-overlay').style.pointerEvents = 'none';
     this.holeInfo = { index, total, course, mode };
+    if (index === 0) this.parByHole = [];
+    this.parByHole[index] = course.par;
   }
 
   /** rel: wind heading relative to the camera's, in radians (0 = blowing away from you). speed in m/s. */
@@ -322,7 +333,7 @@ export class UI {
       const tie = totals.length > 1 && totals[0].t === totals[1].t;
       headline = tie ? "It's a tie!" : totals[0].p.id === myId ? 'You win!' : `${totals[0].p.name} wins!`;
     } else if (totals.length && !chaos) {
-      const par = (this.holeInfo && this.holeInfo.total === COURSES.length) ? COURSES.reduce((a, c) => a + c.par, 0) : this.holeInfo.course.par;
+      const par = this.parByHole.slice(0, this.holeInfo ? this.holeInfo.total : 0).reduce((a, b) => a + (b || 0), 0);
       const d = totals[0].t - par;
       headline = `Round complete: ${totals[0].t} stroke${totals[0].t === 1 ? '' : 's'} (${d === 0 ? 'level par' : d > 0 ? `${d} over par` : `${-d} under par`})`;
     }

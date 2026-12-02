@@ -8,6 +8,7 @@ import { initPhysics } from '../shared/sim.js';
 import { Match, decodeInput } from '../shared/match.js';
 import { TICK_RATE, SNAPSHOT_EVERY, RULES } from '../shared/constants.js';
 import { WEATHER_CHOICES } from '../shared/weather.js';
+import { COURSE_SETS, courseSetById } from '../shared/courses/index.js';
 
 const PORT = Number(process.env.PORT) || 3000;
 const DIST = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'dist');
@@ -73,7 +74,7 @@ function openRooms() {
     if (r.private || r.state !== 'lobby' || r.clients.size >= RULES.maxPlayers) continue;
     let hostName = 'Golfer';
     for (const p of r.clients.values()) if (p.id === r.host) hostName = p.name;
-    list.push({ code: r.code, host: hostName, mode: r.mode, n: r.clients.size, max: RULES.maxPlayers, state: 'waiting' });
+    list.push({ code: r.code, host: hostName, mode: r.mode, course: r.course, n: r.clients.size, max: RULES.maxPlayers, state: 'waiting' });
     if (list.length >= 50) break;
   }
   return JSON.stringify({ t: 'rooms', rooms: list });
@@ -93,6 +94,7 @@ class Room {
     this.code = code;
     this.clients = new Map(); // ws -> player
     this.mode = 'classic';
+    this.course = COURSE_SETS[0].id; // which set of holes the room plays
     this.weather = 'auto'; // host's pick: the hole's own weather, random, or one kind for the round
     this.private = false;
     this.state = 'lobby';
@@ -109,7 +111,7 @@ class Room {
   }
 
   info() {
-    return { t: 'room', code: this.code, host: this.host, mode: this.mode, weather: this.weather, private: this.private, state: this.state, players: [...this.clients.values()].map((p) => ({ id: p.id, name: p.name, slot: p.slot, cart: p.cart })) };
+    return { t: 'room', code: this.code, host: this.host, mode: this.mode, course: this.course, weather: this.weather, private: this.private, state: this.state, players: [...this.clients.values()].map((p) => ({ id: p.id, name: p.name, slot: p.slot, cart: p.cart })) };
   }
 
   join(ws, name, cart) {
@@ -146,6 +148,7 @@ class Room {
       mode: this.clients.size === 1 && this.mode === 'classic' ? 'solo' : this.mode,
       players: [...this.clients.values()].map((p) => ({ id: p.id, slot: p.slot })),
       weather: this.weather,
+      holes: courseSetById(this.course).holes,
       emit: (msg) => { if (msg.t === 'hole') this.holeMsg = msg; this.broadcast(msg); },
     });
     this.broadcast(this.info());
@@ -207,6 +210,7 @@ wss.on('connection', (ws) => {
         const r = new Room(newCode());
         if (m.mode === 'chaos') r.mode = 'chaos';
         if (WEATHER_CHOICES.includes(m.weather)) r.weather = m.weather;
+        if (COURSE_SETS.some((s) => s.id === m.course)) r.course = m.course;
         if (m.private === true) r.private = true;
         rooms.set(r.code, r);
         r.join(ws, m.name, m.cart);
@@ -221,6 +225,9 @@ wss.on('connection', (ws) => {
       }
       case 'mode':
         if (me && room.host === me.id && room.state === 'lobby' && (m.mode === 'classic' || m.mode === 'chaos')) { room.mode = m.mode; room.broadcast(room.info()); }
+        break;
+      case 'course':
+        if (me && room.host === me.id && room.state === 'lobby' && COURSE_SETS.some((s) => s.id === m.course)) { room.course = m.course; room.broadcast(room.info()); }
         break;
       case 'weather':
         if (me && room.host === me.id && room.state === 'lobby' && WEATHER_CHOICES.includes(m.weather)) { room.weather = m.weather; room.broadcast(room.info()); }
