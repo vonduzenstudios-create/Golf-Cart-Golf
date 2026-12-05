@@ -349,7 +349,7 @@ function buildWaterSurface(course, body) {
 export class CourseView {
   constructor(course, renderer, night = false) {
     this.course = course;
-    const base = THEMES[course.theme];
+    const base = course.look || THEMES[course.theme];
     const theme = (this.theme = night ? nightOf(base) : base);
     this.night = theme.night;
     const scene = (this.scene = new THREE.Scene());

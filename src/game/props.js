@@ -7,6 +7,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { NATURE } from '../../shared/nature-data.js';
 import { paint, merge, mat4, vcolMat } from './toon.js';
 import { HAUNTED_BUILDERS, HAUNTED_VARIANTS } from './haunted-props.js';
+import { CANDY_BUILDERS, CANDY_VARIANTS } from './candy-props.js';
 
 // Pack material name -> toon colour. Kinds can override single entries.
 const PALETTE = {
@@ -249,11 +250,12 @@ const BUILDERS = {
   bush, flowers, gift, candy, snowman, lamp, bigtree,
   shipwreck, chest, barrel, skull, waterfall, ropepost,
   ...HAUNTED_BUILDERS,
+  ...CANDY_BUILDERS,
 };
-const VARIANTS = { tree: 3, pine: 3, snowpine: 3, rock: 3, snowrock: 3, bush: 3, flowers: 4, gift: 4, candy: 1, snowman: 1, lamp: 1, bigtree: 1, shipwreck: 1, chest: 2, barrel: 3, skull: 1, waterfall: 1, ropepost: 1, ...HAUNTED_VARIANTS };
+const VARIANTS = { tree: 3, pine: 3, snowpine: 3, rock: 3, snowrock: 3, bush: 3, flowers: 4, gift: 4, candy: 1, snowman: 1, lamp: 1, bigtree: 1, shipwreck: 1, chest: 2, barrel: 3, skull: 1, waterfall: 1, ropepost: 1, ...HAUNTED_VARIANTS, ...CANDY_VARIANTS };
 // Code-built stand-ins for nature kinds that have no builder of their own.
 const FALLBACK = { birch: 'tree', willow: 'tree', palm: 'tree', autumntree: 'tree', snowtree: 'snowpine', deadtree: 'snowpine', snowbush: 'bush' };
-const NO_SHADOW = new Set(['flowers', 'grass', 'plant', 'lilypad', 'waterfall']);
+const NO_SHADOW = new Set(['flowers', 'grass', 'plant', 'lilypad', 'waterfall', 'sprinkle', 'peppermint']);
 
 export function buildProps(course) {
   const group = new THREE.Group();

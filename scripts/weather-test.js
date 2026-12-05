@@ -171,7 +171,7 @@ console.log('Sync and selection');
   check(w1.x === w2.x && w1.z === w2.z && w1.s > 0, 'wind gusts are the same for everyone at a given tick');
   srv.free(); cli.free();
 
-  for (const c of COURSES) check(resolveWeather('auto', c.id).id === COURSE_WEATHER[c.id], `${c.name} defaults to ${COURSE_WEATHER[c.id]}`);
+  for (const c of COURSES) { const want = COURSE_WEATHER[c.id] || 'clear'; check(resolveWeather('auto', c.id).id === want, `${c.name} defaults to ${want}`); }
   check(resolveWeather('fog', 'green').id === 'fog' && resolveWeather('nonsense', 'green').id === 'rain', 'a host pick overrides the default; junk falls back to it');
   const seen = new Set(); for (let i = 0; i < 200; i++) seen.add(resolveWeather('random', 'green').id);
   check(seen.size === WEATHER_IDS.length - 1 && !seen.has('snow'), `random on a grass hole rolls every kind except snow (${[...seen].join(', ')})`);

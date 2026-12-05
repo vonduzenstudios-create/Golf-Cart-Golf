@@ -100,7 +100,7 @@ export class UI {
         <h2>Solo play</h2>
         <div class="row tabs">${COURSE_SETS.map((c) => `<button class="btn small ${c.id === set.id ? 'on' : 'plain'}" data-c="${c.id}">${esc(c.name)}</button>`).join('')}</div>
         <p>${esc(set.describe)} Pick a hole, or play the round.</p>
-        <div class="cards">${set.holes.map((i, k) => { const c = COURSES[i]; return `<button class="card" data-h="${i}"><div class="swatch" style="background:${SWATCH[c.theme]}"></div><b>${set.holes.length > 3 ? `${k + 1}. ` : ''}${esc(c.name)}</b>Par ${c.par}${c.length ? ` · ${c.length} m` : ''}<small>${esc(c.describe || '')}</small></button>`; }).join('')}</div>
+        <div class="cards">${set.holes.map((i, k) => { const c = COURSES[i]; return `<button class="card" data-h="${i}"><div class="swatch" style="background:${SWATCH[c.theme] || c.look?.swatch}"></div><b>${set.holes.length > 3 ? `${k + 1}. ` : ''}${esc(c.name)}</b>Par ${c.par}${c.length ? ` · ${c.length} m` : ''}<small>${esc(c.describe || '')}</small></button>`; }).join('')}</div>
         <div class="row" style="margin-top:14px">${weatherSelect(cleanChoice(localStorage.getItem('gcg.weather')))}${lightingSelect(cleanLighting(localStorage.getItem('gcg.lighting')))}</div>
         <div class="row" style="margin-top:16px"><button class="btn" data-h="all" autofocus>Play all ${set.holes.length} holes (par ${pars})</button><button class="btn plain" data-h="back">Back</button></div>
       </div></div>`));
