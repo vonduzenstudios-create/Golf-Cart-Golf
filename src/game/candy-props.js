@@ -78,7 +78,7 @@ function sprinkle(v) {
 }
 
 // One peppermint rail segment (3.3 m long, along z), sunk a little so it follows sloping ground.
-function rail(v) {
+function candyrail(v) {
   const stripe = (x, y, z) => (Math.floor((z + y * 0.6 + 4) / 0.55) % 2 ? '#ff3d5a' : '#ffffff');
   return merge([
     paint(new THREE.BoxGeometry(1.0, 3.0, 3.3, 1, 1, 6), stripe, mat4(0, 1.1, 0)),
@@ -87,5 +87,5 @@ function rail(v) {
   ]);
 }
 
-export const CANDY_BUILDERS = { rail, gumdrop, lollipop, cottontree, cupcake, icecream, peppermint, sprinkle };
-export const CANDY_VARIANTS = { rail: 2, gumdrop: 6, lollipop: 4, cottontree: 4, cupcake: 3, icecream: 2, peppermint: 2, sprinkle: 6 };
+export const CANDY_BUILDERS = { candyrail, gumdrop, lollipop, cottontree, cupcake, icecream, peppermint, sprinkle };
+export const CANDY_VARIANTS = { candyrail: 2, gumdrop: 6, lollipop: 4, cottontree: 4, cupcake: 3, icecream: 2, peppermint: 2, sprinkle: 6 };

@@ -6,6 +6,7 @@ import { DT, GRAVITY, CART, BALL, RULES, SURF_INFO, SURF } from './constants.js'
 import { clamp, add, sub, scale, dot, cross, len, norm, addScaled, qRotate, qConj, qYaw, qMul, qFromAxisAngle } from './math.js';
 import { buildTerrain } from './terrain.js';
 import { propSolids } from './courses/index.js';
+import { stepPads } from './pads.js';
 import { WATER, makeWeather, windAt, cartEnv, cartFluid, ballFluid, windSpeedScale, windSideKick, waterLevel } from './weather.js';
 
 let ready = null;
@@ -179,6 +180,7 @@ export class Game {
     for (const p of this.players.values()) this.stepCart(p.cart, frozen);
     if (this.rules.phase === 'play') this.detectHits();
     for (const p of this.players.values()) this.preBall(p.ball);
+    if (this.course.pads) stepPads(this);
     this.world.step();
     for (const p of this.players.values()) this.postBall(p.ball);
     if (this.authoritative) this.stepRules();

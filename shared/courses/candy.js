@@ -120,8 +120,8 @@ for (const p of props) p.y = heightAt(p.x, p.z);
     if (!onOutline(q.x, q.z)) continue;
     const along = pathDist(q.x, q.z, path).along;
     if (GATES.some((g) => Math.abs(along - g) < GATE_W / 2)) continue;
-    if (props.some((p) => p.kind === 'rail' && Math.hypot(p.x - q.x, p.z - q.z) < RAIL.step * 0.6)) continue;
-    props.push({ kind: 'rail', x: q.x, z: q.z, y: heightAt(q.x, q.z), s: 1, rot: q.yaw, v: props.length % 2 });
+    if (props.some((p) => p.kind === 'candyrail' && Math.hypot(p.x - q.x, p.z - q.z) < RAIL.step * 0.6)) continue;
+    props.push({ kind: 'candyrail', x: q.x, z: q.z, y: heightAt(q.x, q.z), s: 1, rot: q.yaw, v: props.length % 2 });
   }
 }
 
@@ -136,7 +136,7 @@ export function candySolids(p) {
     case 'cottontree': return [{ shape: 'cyl', x: p.x, y: p.y + 2.5 * s, z: p.z, r: 0.5 * s, hh: 2.5 * s }];
     case 'cupcake': return [{ shape: 'cyl', x: p.x, y: p.y + 3 * s, z: p.z, r: 4.2 * s, hh: 3 * s }];
     case 'icecream': return [{ shape: 'cyl', x: p.x, y: p.y + 5 * s, z: p.z, r: 2.6 * s, hh: 5 * s }];
-    case 'rail': return [{ shape: 'box', x: p.x, y: p.y + RAIL.cy, z: p.z, hx: 0.5, hy: RAIL.hy, hz: RAIL.len / 2, yaw: p.rot || 0 }];
+    case 'candyrail': return [{ shape: 'box', x: p.x, y: p.y + RAIL.cy, z: p.z, hx: 0.5, hy: RAIL.hy, hz: RAIL.len / 2, yaw: p.rot || 0 }];
     case 'peppermint': case 'sprinkle': return [];
     default: return null;
   }
@@ -160,7 +160,7 @@ export default {
   describe: 'Thread the gumdrop bumpers, launch off the frosting ramp and roll into the lollipop grove.',
   bounds, cell: 2,
   tee, hole: { ...hole, y: heightAt(hole.x, hole.z) },
-  killY: -30, waterY: null, ponds: [], lakes: [], path,
+  killY: -30, waterY: null, ponds: [], lakes: [], waters: [], path,
   heightAt, surfaceAt, maskAt, terrainMaskAt: maskAt, inWater: () => false,
   props, decks: [],
   // Driving line through the hole (tee to green), used by the course test.

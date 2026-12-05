@@ -221,6 +221,13 @@ export class GameView {
         if (mine) sound.play('land', { intensity: Math.min(1, e.v) });
         break;
       }
+      case 'pad': {
+        // A jump pad launch (Neon Nebula).
+        const p = { x: e.p[0], y: e.p[1], z: e.p[2] };
+        this.fx.dust(p, e.k === 'ball' ? '#ff3df2' : '#29f3ff');
+        sound.play('boost', { intensity: mine ? 1 : 0.6 });
+        break;
+      }
       case 'horn': { const ent = this.ents.get(e.id); sound.horn((ent && ent.info.cart && ent.info.cart.horn) || 'beep'); break; }
       default: break;
     }

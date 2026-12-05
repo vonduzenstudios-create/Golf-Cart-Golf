@@ -53,6 +53,8 @@ export const COURSE_WEATHER = {
   green: 'rain', sky: 'wind', christmas: 'snow',
   // Hickory Hollow: mostly fair, a breeze on the exposed holes.
   hh1: 'clear', hh2: 'clear', hh3: 'wind', hh4: 'clear', hh5: 'wind', hh6: 'clear', hh7: 'wind', hh8: 'clear', hh9: 'clear',
+  // Mini golf.
+  pirate: 'wind', neon: 'clear',
 };
 
 /** Snow only falls on holes that are already snowy. On grass it turned the whole course a flat white. */
