@@ -7,6 +7,7 @@ import { toonMat, vcolMat, paint, merge, mat4 } from './toon.js';
 import { trackSun } from '../gfx/cel.js';
 import { buildProps } from './props.js';
 import { lampSpots } from '../../shared/lighting.js';
+import { buildSpace } from './space.js';
 
 const THEMES = {
   green: {
@@ -59,6 +60,13 @@ const THEMES = {
     cliff: '#5a5066', clouds: { n: 14, y: [50, 90], color: '#4a3c6e' }, night: true,
     surf: { [SURF.ROUGH]: '#4f5a3c', [SURF.FAIRWAY]: '#6b4ea0', [SURF.GREEN]: '#4fae5a', [SURF.TEE]: '#8a64c0', [SURF.PATH]: '#3d3550', [SURF.BRIDGE]: '#86624a', [SURF.ROCK]: '#6a6478' },
     flag: '#ff8a1c',
+  },
+  // Neon Nebula (mini golf in space): always night, an indigo carpet under a starfield.
+  space: {
+    sky: ['#04010e', '#140a33', '#2b0f52'], fog: ['#160a36', 280, 1000], sun: '#d8c8ff', sunDir: [0.4, 0.8, -0.3], hemi: ['#a493ff', '#3a1f6e', 1.25], sunI: 1.7,
+    cliff: '#3b2c66', clouds: { n: 0 }, night: true,
+    surf: { [SURF.GREEN]: '#3a2c8f', [SURF.TEE]: '#4b3aa8', [SURF.PATH]: '#1c1446', [SURF.ROCK]: '#5a4a8c' },
+    flag: '#ff3df2',
   },
 };
 
@@ -358,6 +366,7 @@ export class CourseView {
     scene.add(this.clouds);
     if (course.islands) scene.add(buildIslandUndersides(course, theme)); else scene.add(buildMountains(theme, course));
     if (course.decks.length) scene.add(buildDecks(course));
+    if (course.theme === 'space') { this.space = buildSpace(course); scene.add(this.space.group); }
     this.hole = buildHole(course, theme);
     scene.add(this.hole);
     scene.add(buildTee(course));
@@ -445,6 +454,7 @@ export class CourseView {
     // The beam over the flag is the hole's beacon: stronger at night.
     this.hole.userData.beam.material.opacity = (this.night ? 0.3 : 0.13) + Math.sin(this.time * 2) * 0.04;
     this.clouds.position.x = Math.sin(this.time * 0.01) * 60;
+    this.space?.update(dt);
     for (const w of this.waters) w.position.y = w.userData.level + Math.sin(this.time * 1.3) * 0.06;
     if (this.snow) {
       const p = this.snow.geometry.attributes.position;
