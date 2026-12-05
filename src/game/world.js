@@ -8,6 +8,10 @@ import { trackSun } from '../gfx/cel.js';
 import { buildProps } from './props.js';
 import { lampSpots } from '../../shared/lighting.js';
 
+// Per-course scenery modules (src/game/decor/<name>.js), picked by course.decor. Each default-exports
+// build(course, theme) -> { group, update?(time, tick) }.
+const DECOR = import.meta.glob('./decor/*.js', { eager: true });
+
 const THEMES = {
   green: {
     sky: ['#3d8fe0', '#bfe6ff', '#e9f7d8'], fog: ['#cfeaf5', 160, 620], sun: '#fff4d6', sunDir: [0.5, 0.85, 0.3], hemi: ['#dff3ff', '#6f9a55', 1.05], sunI: 2.1,
@@ -39,6 +43,13 @@ const THEMES = {
     cliff: '#9a7058', clouds: { n: 20, y: [70, 120], color: '#ffd3b0' },
     surf: { [SURF.ROUGH]: '#4f9440', [SURF.FAIRWAY]: '#78bf52', [SURF.GREEN]: '#9fdb68', [SURF.SAND]: '#f4d79c', [SURF.TEE]: '#8ccd5b', [SURF.ROCK]: '#5b7268', [SURF.PATH]: '#c4ad96' },
     flag: '#ff4b3e',
+  },
+  // Windmill Wharf: a sunny seaside putt-putt pier. Carpet greens, a red tee mat, boardwalk edges.
+  putt: {
+    sky: ['#2f86e8', '#aee0ff', '#fff1d6'], fog: ['#cfe9f7', 220, 820], sun: '#fff3d8', sunDir: [0.4, 0.85, -0.35], hemi: ['#e8f6ff', '#6fb0c8', 1.1], sunI: 2.1,
+    cliff: '#8a6238', clouds: { n: 18, y: [70, 120], color: '#ffffff' },
+    surf: { [SURF.ROUGH]: '#4f9f43', [SURF.FAIRWAY]: '#2fae58', [SURF.GREEN]: '#46c768', [SURF.TEE]: '#d9493a', [SURF.PATH]: '#b08250', [SURF.SAND]: '#f1dd9c' },
+    flag: '#ffd23f', sea: true,
   },
   christmas: {
     sky: ['#0b1433', '#2b3f7a', '#6d6aa8'], fog: ['#3b4a85', 110, 520], sun: '#cfdcff', sunDir: [-0.35, 0.8, -0.45], hemi: ['#b9c8ff', '#5a6a9a', 1.25], sunI: 1.5,
@@ -321,7 +332,9 @@ export class CourseView {
     scene.add(buildProps(course));
     this.clouds = buildClouds(theme, course, rng);
     scene.add(this.clouds);
-    if (course.islands) scene.add(buildIslandUndersides(course, theme)); else scene.add(buildMountains(theme, course));
+    if (course.islands) scene.add(buildIslandUndersides(course, theme)); else if (!theme.sea) scene.add(buildMountains(theme, course));
+    const decor = course.decor && DECOR[`./decor/${course.decor}.js`];
+    if (decor) { this.decor = decor.default(course, theme); scene.add(this.decor.group); }
     if (course.decks.length) scene.add(buildDecks(course));
     this.hole = buildHole(course, theme);
     scene.add(this.hole);
@@ -391,8 +404,9 @@ export class CourseView {
   }
 
   /** Per-frame ambience. `focus` is where the camera is looking; shadows and snow follow it. */
-  update(dt, focus, camera) {
+  update(dt, focus, camera, tick) {
     this.time += dt;
+    this.decor?.update?.(this.time, tick);
     this.sun.target.position.copy(focus);
     this.sun.position.copy(focus).addScaledVector(this.sunDir, 160);
     this.hole.userData.flag.rotation.y = Math.sin(this.time * 2.2) * 0.25;

@@ -2,16 +2,18 @@ import classic from './classic.js';
 import sky from './sky.js';
 import xmas from './xmas.js';
 import { HOLLOW } from './hollow.js';
+import windmill from './windmill.js';
 import { NATURE } from '../nature-data.js';
 
 // Every hole in the game. Matches refer to holes by their index here, so only append.
-export const COURSES = [classic, sky, xmas, ...HOLLOW];
+export const COURSES = [classic, sky, xmas, ...HOLLOW, windmill];
 export const courseById = (id) => COURSES.find((c) => c.id === id) || COURSES[0];
 
 // Courses you can pick: a run of holes played in order.
 const idx = (list) => list.map((c) => COURSES.indexOf(c));
 export const COURSE_SETS = [
   { id: 'hollow', name: 'Hickory Hollow', describe: 'Nine parkland holes, par 36: doglegs, creeks, lakes, a quarry and a peninsula green.', holes: idx(HOLLOW) },
+  { id: 'minigolf', name: 'Putt-Putt Park', describe: 'Giant mini golf: windmills, loops and tunnels on carpet lanes.', holes: idx([windmill]) },
   { id: 'demo', name: 'Fun Park', describe: 'The original three: Classic Green, Sky Islands and Christmas Land.', holes: idx([classic, sky, xmas]) },
 ];
 export const courseSetById = (id) => COURSE_SETS.find((s) => s.id === id) || COURSE_SETS[0];

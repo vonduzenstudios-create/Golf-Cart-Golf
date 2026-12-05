@@ -26,6 +26,9 @@ const r4 = (n) => Math.round(n * 10000) / 10000;
 // limit below is moved half a tick off the tick: both sides always agree which tick crosses it.
 const HALF = DT / 2;
 
+/** Angle of a spinning course part (see course.movers) at a simulation tick. Ticks may be fractional for visuals. */
+export const moverAngle = (m, tick) => (m.phase || 0) + m.spin * tick * DT;
+
 const terrainCache = new Map();
 export function terrainFor(course) {
   if (!terrainCache.has(course.id)) terrainCache.set(course.id, buildTerrain(course));
@@ -61,9 +64,9 @@ export class Game {
       RAPIER.ColliderDesc.trimesh(terrain.positions, terrain.indices, RAPIER.TriMeshFlags.FIX_INTERNAL_EDGES)
         .setFriction(0.9).setRestitution(0.35).setCollisionGroups(tg), tb);
     for (const d of course.decks) {
-      const q = qMul(qYaw(d.yaw), qFromAxisAngle({ x: 1, y: 0, z: 0 }, d.pitch));
+      const q = d.q || qMul(qYaw(d.yaw), qFromAxisAngle({ x: 1, y: 0, z: 0 }, d.pitch));
       world.createCollider(RAPIER.ColliderDesc.cuboid(d.hx, d.hy, d.hz).setTranslation(d.x, d.y, d.z).setRotation(q)
-        .setFriction(0.9).setRestitution(0.3).setCollisionGroups(tg), tb);
+        .setFriction(d.friction ?? 0.9).setRestitution(d.bounce ?? 0.3).setCollisionGroups(tg), tb);
     }
     for (const p of course.props) for (const s of propSolids(p)) {
       let desc;
@@ -72,6 +75,15 @@ export class Game {
       else desc = RAPIER.ColliderDesc.cuboid(s.hx, s.hy, s.hz).setRotation(qYaw(s.yaw || 0));
       world.createCollider(desc.setTranslation(s.x, s.y, s.z).setFriction(0.5).setRestitution(0.5).setCollisionGroups(tg), tb);
     }
+    // Moving parts (e.g. windmill sails): kinematic bodies posed from the tick, so every side agrees.
+    this.movers = (course.movers || []).map((m) => {
+      const body = world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(m.x, m.y, m.z).setRotation(qFromAxisAngle(m.axis, moverAngle(m, 0))));
+      for (const b of m.boxes) {
+        world.createCollider(RAPIER.ColliderDesc.cuboid(b.hx, b.hy, b.hz).setTranslation(b.x, b.y, b.z).setRotation(b.q || { x: 0, y: 0, z: 0, w: 1 })
+          .setFriction(0.6).setRestitution(0.45).setCollisionGroups(tg), body);
+      }
+      return { m, body };
+    });
     this.solids = course.props.flatMap((p) => propSolids(p).map((s) => ({ x: s.x, z: s.z, r: (s.r || Math.max(s.hx, s.hz)) + 1.5 })));
   }
 
@@ -179,6 +191,7 @@ export class Game {
     for (const p of this.players.values()) this.stepCart(p.cart, frozen);
     if (this.rules.phase === 'play') this.detectHits();
     for (const p of this.players.values()) this.preBall(p.ball);
+    for (const { m, body } of this.movers) body.setNextKinematicRotation(qFromAxisAngle(m.axis, moverAngle(m, this.tick)));
     this.world.step();
     for (const p of this.players.values()) this.postBall(p.ball);
     if (this.authoritative) this.stepRules();
@@ -426,6 +439,14 @@ export class Game {
     let { sub, spin } = ballFluid(this.wx, c, p, v, b.grounded, drag, this.wind);
     b.sub = sub;
     if (!b.grounded && !sub && !this.wind.s && !this.wx.ball.air) return;
+    if (b.grounded && c.ballPush) {
+      // Speed strips (e.g. the run-up to a loop): push the ball along up to a target speed.
+      const push = c.ballPush(p.x, p.z);
+      if (push) {
+        const along = v.x * push.x + v.z * push.z;
+        if (along < push.max) { v.x += push.x * push.a * DT; v.z += push.z * push.a * DT; }
+      }
+    }
     if (b.grounded) {
       // Rolling resistance for the last few metres: see BALL.settleSpeed. Ice keeps most of its slide.
       const sp = Math.hypot(v.x, v.z);
@@ -604,6 +625,7 @@ export class Game {
 
   applyState(s) {
     this.tick = s.k;
+    for (const { m, body } of this.movers) body.setRotation(qFromAxisAngle(m.axis, moverAngle(m, this.tick)), false);
     for (const a of s.c) {
       const p = this.players.get(a[0]);
       if (!p) continue;
