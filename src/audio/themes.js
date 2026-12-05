@@ -192,6 +192,35 @@ export const THEMES = {
     crackle: 0.8,
     ambience: 'fire',
   },
+
+  haunted: {
+    name: 'Haunted Manor',
+    bpm: 72,
+    swing: 0.3,
+    tonic: 57, // A
+    scale: [0, 3, 5, 7, 10], // minor pentatonic
+    sections: {
+      A: ['Am9', 'Fmaj7', 'Dm9', 'E7b9'],
+      B: ['Fmaj7#11', 'Em7', 'Dm6', 'E7b9'],
+    },
+    form: [
+      { s: 'A', L: 'kl' },
+      { s: 'A', L: 'kbdl' },
+      { s: 'B', L: 'kbdlp' },
+      { s: 'A', L: 'kbdl' },
+      { s: 'B', L: 'kbpl' },
+    ],
+    loopFrom: 1,
+    drums: 'float',
+    lead: 'celesta',
+    leadRange: [69, 88],
+    rhythm: 'sparse',
+    padLevel: 0.9,
+    reverb: 0.55,
+    lowpass: 3200,
+    crackle: 0.5,
+    ambience: 'wind',
+  },
 };
 
 export const THEME_IDS = Object.keys(THEMES);

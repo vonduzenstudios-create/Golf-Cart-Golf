@@ -46,6 +46,13 @@ const THEMES = {
     surf: { [SURF.SNOW]: '#f2f7ff', [SURF.DEEPSNOW]: '#d5e2f5', [SURF.GREEN]: '#b9f0d0', [SURF.TEE]: '#e3f4ff', [SURF.ICE]: '#9fd8f2', [SURF.SAND]: '#d5e2f5' },
     flag: '#e53935',
   },
+  // Haunted Manor (mini golf): a misty purple night, a big moon, purple carpet and a green felt green.
+  haunted: {
+    sky: ['#0d0820', '#3a2460', '#7a4a7a'], fog: ['#3b2d58', 55, 330], sun: '#c9b8ff', sunDir: [-0.4, 0.75, 0.5], hemi: ['#9c8ad8', '#3a3050', 1.2], sunI: 1.3,
+    cliff: '#5a5066', clouds: { n: 14, y: [50, 90], color: '#4a3c6e' }, night: true,
+    surf: { [SURF.ROUGH]: '#4f5a3c', [SURF.FAIRWAY]: '#6b4ea0', [SURF.GREEN]: '#4fae5a', [SURF.TEE]: '#8a64c0', [SURF.PATH]: '#3d3550', [SURF.BRIDGE]: '#86624a', [SURF.ROCK]: '#6a6478' },
+    flag: '#ff8a1c',
+  },
 };
 
 // Night over any hole: a moonlit sky with stars, a dimmer sun and darker turf. Christmas Land is already a night
@@ -248,6 +255,21 @@ function buildDecks(course) {
     mesh.frustumCulled = false;
     group.add(mesh);
   }
+  // Any other deck with a colour is a plain painted box (mini golf bumpers); without one it is an invisible collider.
+  const byColor = new Map();
+  for (const d of course.decks) if (d.color && d.kind !== 'deck' && d.kind !== 'rail') (byColor.get(d.color) || byColor.set(d.color, []).get(d.color)).push(d);
+  for (const [color, list] of byColor) {
+    const geo = merge([paint(new THREE.BoxGeometry(2, 2, 2), color), paint(new THREE.BoxGeometry(2.3, 0.3, 2.04), new THREE.Color(color).multiplyScalar(1.35), mat4(0, 1.0, 0))]);
+    const mesh = new THREE.InstancedMesh(geo, mat, list.length);
+    list.forEach((d, i) => {
+      q.setFromEuler(e.set(d.pitch, d.yaw, 0));
+      m.compose(new THREE.Vector3(d.x, d.y, d.z), q, new THREE.Vector3(d.hx, d.hy, d.hz));
+      mesh.setMatrixAt(i, m);
+    });
+    mesh.castShadow = mesh.receiveShadow = true;
+    mesh.frustumCulled = false;
+    group.add(mesh);
+  }
   return group;
 }
 
@@ -361,6 +383,17 @@ export class CourseView {
       for (const p of course.props.filter((q) => q.kind === 'lamp')) {
         const l = new THREE.PointLight(0xffd27a, 60, 34, 1.6);
         l.position.set(p.x, p.y + 6, p.z);
+        scene.add(l);
+      }
+      // Jack-o'-lanterns in play glow orange; the haunted manor is lit from inside.
+      for (const p of course.props.filter((q) => q.kind === 'pumpkin' && (q.s || 1) >= 0.9).slice(0, 4)) {
+        const l = new THREE.PointLight(0xff8a2a, 40, 22, 1.6);
+        l.position.set(p.x, p.y + 2.4 * p.s, p.z + 3.5 * p.s);
+        scene.add(l);
+      }
+      for (const p of course.props.filter((q) => q.kind === 'manor')) for (const dz of [-12, 12]) {
+        const l = new THREE.PointLight(0xffc26a, 55, 30, 1.6);
+        l.position.set(p.x, p.y + 6, p.z + dz);
         scene.add(l);
       }
     }

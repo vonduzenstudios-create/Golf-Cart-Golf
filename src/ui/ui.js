@@ -9,7 +9,8 @@ import { BAND_CHOICES, getCel, setCel, resetCel, celRange } from '../gfx/cel.js'
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const el = (html) => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild; };
 const SWATCH = { green: 'linear-gradient(#bfe6ff 45%, #6ec24f 45%)', sky: 'linear-gradient(#9fd6ff 55%, #fff 55% 62%, #78cc55 62%)', christmas: 'linear-gradient(#2b3f7a 45%, #f2f7ff 45%)',
-  parkland: 'linear-gradient(#c4e8ff 45%, #70c651 45% 70%, #4b9a40 70%)', autumn: 'linear-gradient(#d8e6f0 45%, #e9742b 45% 60%, #86c052 60%)', dusk: 'linear-gradient(#f2a66b 45%, #3aaee4 45% 60%, #78bf52 60%)' };
+  parkland: 'linear-gradient(#c4e8ff 45%, #70c651 45% 70%, #4b9a40 70%)', autumn: 'linear-gradient(#d8e6f0 45%, #e9742b 45% 60%, #86c052 60%)', dusk: 'linear-gradient(#f2a66b 45%, #3aaee4 45% 60%, #78bf52 60%)',
+  haunted: 'linear-gradient(#3a2460 45%, #f07c1e 45% 55%, #6b4ea0 55%)' };
 
 const WX_ICON = { clear: '☀️', rain: '🌧️', snow: '❄️', wind: '💨', fog: '🌫️' };
 const weatherSelect = (value, disabled = false) => `<label class="field wxpick">Weather<select class="text" id="wx" ${disabled ? 'disabled' : ''}>${WEATHER_CHOICES.map((c) => `<option value="${c}" ${c === value ? 'selected' : ''}>${WX_ICON[c] ? WX_ICON[c] + ' ' : ''}${esc(choiceName(c))}</option>`).join('')}</select></label>`;
