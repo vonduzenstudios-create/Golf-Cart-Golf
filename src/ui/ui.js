@@ -10,6 +10,9 @@ const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&
 const el = (html) => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild; };
 const SWATCH = { green: 'linear-gradient(#bfe6ff 45%, #6ec24f 45%)', sky: 'linear-gradient(#9fd6ff 55%, #fff 55% 62%, #78cc55 62%)', christmas: 'linear-gradient(#2b3f7a 45%, #f2f7ff 45%)',
   parkland: 'linear-gradient(#c4e8ff 45%, #70c651 45% 70%, #4b9a40 70%)', autumn: 'linear-gradient(#d8e6f0 45%, #e9742b 45% 60%, #86c052 60%)', dusk: 'linear-gradient(#f2a66b 45%, #3aaee4 45% 60%, #78bf52 60%)',
+  pirate: 'linear-gradient(#a6e4ff 45%, #3ccf9a 45% 60%, #f6e2a8 60%)',
+  haunted: 'linear-gradient(#3a2460 45%, #f07c1e 45% 55%, #6b4ea0 55%)',
+  space: 'linear-gradient(#140a33 50%, #29f3ff 50% 55%, #3a2c8f 55% 92%, #ff3df2 92%)',
   putt: 'linear-gradient(#aee0ff 40%, #2e9fd8 40% 55%, #2fae58 55% 80%, #c4553f 80%)' };
 
 const WX_ICON = { clear: '☀️', rain: '🌧️', snow: '❄️', wind: '💨', fog: '🌫️' };
@@ -97,7 +100,7 @@ export class UI {
         <h2>Solo play</h2>
         <div class="row tabs">${COURSE_SETS.map((c) => `<button class="btn small ${c.id === set.id ? 'on' : 'plain'}" data-c="${c.id}">${esc(c.name)}</button>`).join('')}</div>
         <p>${esc(set.describe)} Pick a hole, or play the round.</p>
-        <div class="cards">${set.holes.map((i, k) => { const c = COURSES[i]; return `<button class="card" data-h="${i}"><div class="swatch" style="background:${SWATCH[c.theme]}"></div><b>${set.holes.length > 3 ? `${k + 1}. ` : ''}${esc(c.name)}</b>Par ${c.par}${c.length ? ` · ${c.length} m` : ''}<small>${esc(c.describe || '')}</small></button>`; }).join('')}</div>
+        <div class="cards">${set.holes.map((i, k) => { const c = COURSES[i]; return `<button class="card" data-h="${i}"><div class="swatch" style="background:${SWATCH[c.theme] || c.look?.swatch}"></div><b>${set.holes.length > 3 ? `${k + 1}. ` : ''}${esc(c.name)}</b>Par ${c.par}${c.length ? ` · ${c.length} m` : ''}<small>${esc(c.describe || '')}</small></button>`; }).join('')}</div>
         <div class="row" style="margin-top:14px">${weatherSelect(cleanChoice(localStorage.getItem('gcg.weather')))}${lightingSelect(cleanLighting(localStorage.getItem('gcg.lighting')))}</div>
         <div class="row" style="margin-top:16px"><button class="btn" data-h="all" autofocus>Play all ${set.holes.length} holes (par ${pars})</button><button class="btn plain" data-h="back">Back</button></div>
       </div></div>`));

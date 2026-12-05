@@ -7,6 +7,7 @@ import { toonMat, vcolMat, paint, merge, mat4 } from './toon.js';
 import { trackSun } from '../gfx/cel.js';
 import { buildProps } from './props.js';
 import { lampSpots } from '../../shared/lighting.js';
+import { buildSpace } from './space.js';
 
 // Per-course scenery modules (src/game/decor/<name>.js), picked by course.decor. Each default-exports
 // build(course, theme) -> { group, update?(time, tick) }.
@@ -51,11 +52,32 @@ const THEMES = {
     surf: { [SURF.ROUGH]: '#4f9f43', [SURF.FAIRWAY]: '#2fae58', [SURF.GREEN]: '#46c768', [SURF.TEE]: '#d9493a', [SURF.PATH]: '#b08250', [SURF.SAND]: '#f1dd9c' },
     flag: '#ffd23f', sea: true,
   },
+  // Pirate Cove (mini golf): tropical afternoon, turquoise water, sandy beaches and jungle rough.
+  pirate: {
+    sky: ['#2c8fe8', '#a6e4ff', '#fff1d0'], fog: ['#cdeef6', 170, 640], sun: '#fff0cc', sunDir: [0.4, 0.8, 0.45], hemi: ['#e8f8ff', '#7aa35a', 1.1], sunI: 2.15,
+    cliff: '#9a8466', clouds: { n: 14, y: [80, 130], color: '#ffffff' },
+    surf: { [SURF.ROUGH]: '#4fa84a', [SURF.FAIRWAY]: '#3ccf6a', [SURF.GREEN]: '#5fe08a', [SURF.SAND]: '#f6e2a8', [SURF.TEE]: '#4ad57a', [SURF.ROCK]: '#d9c79a', [SURF.PATH]: '#e8d6a6' },
+    flag: '#1d1d22',
+  },
   christmas: {
     sky: ['#0b1433', '#2b3f7a', '#6d6aa8'], fog: ['#3b4a85', 110, 520], sun: '#cfdcff', sunDir: [-0.35, 0.8, -0.45], hemi: ['#b9c8ff', '#5a6a9a', 1.25], sunI: 1.5,
     cliff: '#8fa2c4', clouds: { n: 0 }, night: true, snow: true,
     surf: { [SURF.SNOW]: '#f2f7ff', [SURF.DEEPSNOW]: '#d5e2f5', [SURF.GREEN]: '#b9f0d0', [SURF.TEE]: '#e3f4ff', [SURF.ICE]: '#9fd8f2', [SURF.SAND]: '#d5e2f5' },
     flag: '#e53935',
+  },
+  // Haunted Manor (mini golf): a misty purple night, a big moon, purple carpet and a green felt green.
+  haunted: {
+    sky: ['#0d0820', '#3a2460', '#7a4a7a'], fog: ['#3b2d58', 55, 330], sun: '#c9b8ff', sunDir: [-0.4, 0.75, 0.5], hemi: ['#9c8ad8', '#3a3050', 1.2], sunI: 1.3,
+    cliff: '#5a5066', clouds: { n: 14, y: [50, 90], color: '#4a3c6e' }, night: true,
+    surf: { [SURF.ROUGH]: '#4f5a3c', [SURF.FAIRWAY]: '#6b4ea0', [SURF.GREEN]: '#4fae5a', [SURF.TEE]: '#8a64c0', [SURF.PATH]: '#3d3550', [SURF.BRIDGE]: '#86624a', [SURF.ROCK]: '#6a6478' },
+    flag: '#ff8a1c',
+  },
+  // Neon Nebula (mini golf in space): always night, an indigo carpet under a starfield.
+  space: {
+    sky: ['#04010e', '#140a33', '#2b0f52'], fog: ['#160a36', 280, 1000], sun: '#d8c8ff', sunDir: [0.4, 0.8, -0.3], hemi: ['#a493ff', '#3a1f6e', 1.25], sunI: 1.7,
+    cliff: '#3b2c66', clouds: { n: 0 }, night: true,
+    surf: { [SURF.GREEN]: '#3a2c8f', [SURF.TEE]: '#4b3aa8', [SURF.PATH]: '#1c1446', [SURF.ROCK]: '#5a4a8c' },
+    flag: '#ff3df2',
   },
 };
 
@@ -234,7 +256,7 @@ function buildDecks(course) {
   const group = new THREE.Group();
   const mat = vcolMat();
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(0, 0, 0, 'YXZ');
-  for (const kind of ['deck', 'rail']) {
+  for (const kind of ['deck', 'rail', 'bumper']) {
     const list = course.decks.filter((d) => d.kind === kind);
     if (!list.length) continue;
     let geo;
@@ -243,12 +265,33 @@ function buildDecks(course) {
       for (let i = 0; i < 5; i++) parts.push(paint(new THREE.BoxGeometry(2, 2, 0.38), i % 2 ? '#c2925a' : '#b08250', mat4(0, 0, -0.8 + i * 0.4)));
       parts.push(paint(new THREE.BoxGeometry(0.24, 2.6, 2), '#8a6238', mat4(-0.93, -0.5, 0)), paint(new THREE.BoxGeometry(0.24, 2.6, 2), '#8a6238', mat4(0.93, -0.5, 0)));
       geo = merge(parts);
+    } else if (kind === 'bumper') {
+      // Mini golf bumper: a painted wooden board with a cap rail, in a unit box scaled to the collider.
+      geo = merge([
+        paint(new THREE.BoxGeometry(1.6, 2, 2), '#c0392b', mat4(0, 0, 0)), paint(new THREE.BoxGeometry(2, 0.3, 2.04), '#f4ead2', mat4(0, 0.95, 0)),
+        paint(new THREE.BoxGeometry(1.7, 0.18, 2.02), '#f4ead2', mat4(0, -0.2, 0)),
+      ]);
     } else {
       geo = merge([
         paint(new THREE.BoxGeometry(1.2, 0.3, 2), '#d9b27a', mat4(0, 0.82, 0)), paint(new THREE.BoxGeometry(0.8, 0.22, 2), '#c2925a', mat4(0, 0.1, 0)),
         paint(new THREE.BoxGeometry(1.4, 2.3, 0.14), '#8a6238', mat4(0, -0.15, 0)),
       ]);
     }
+    const mesh = new THREE.InstancedMesh(geo, mat, list.length);
+    list.forEach((d, i) => {
+      q.setFromEuler(e.set(d.pitch, d.yaw, 0));
+      m.compose(new THREE.Vector3(d.x, d.y, d.z), q, new THREE.Vector3(d.hx, d.hy, d.hz));
+      mesh.setMatrixAt(i, m);
+    });
+    mesh.castShadow = mesh.receiveShadow = true;
+    mesh.frustumCulled = false;
+    group.add(mesh);
+  }
+  // Any other deck with a colour is a plain painted box (Haunted Manor's bumper walls); without one it is an invisible collider.
+  const byColor = new Map();
+  for (const d of course.decks) if (d.color && !['deck', 'rail', 'bumper'].includes(d.kind)) (byColor.get(d.color) || byColor.set(d.color, []).get(d.color)).push(d);
+  for (const [color, list] of byColor) {
+    const geo = merge([paint(new THREE.BoxGeometry(2, 2, 2), color), paint(new THREE.BoxGeometry(2.3, 0.3, 2.04), new THREE.Color(color).multiplyScalar(1.35), mat4(0, 1.0, 0))]);
     const mesh = new THREE.InstancedMesh(geo, mat, list.length);
     list.forEach((d, i) => {
       q.setFromEuler(e.set(d.pitch, d.yaw, 0));
@@ -317,7 +360,7 @@ function buildWaterSurface(course, body) {
 export class CourseView {
   constructor(course, renderer, night = false) {
     this.course = course;
-    const base = THEMES[course.theme];
+    const base = course.look || THEMES[course.theme];
     const theme = (this.theme = night ? nightOf(base) : base);
     this.night = theme.night;
     const scene = (this.scene = new THREE.Scene());
@@ -336,6 +379,7 @@ export class CourseView {
     const decor = course.decor && DECOR[`./decor/${course.decor}.js`];
     if (decor) { this.decor = decor.default(course, theme); scene.add(this.decor.group); }
     if (course.decks.length) scene.add(buildDecks(course));
+    if (course.theme === 'space') { this.space = buildSpace(course); scene.add(this.space.group); }
     this.hole = buildHole(course, theme);
     scene.add(this.hole);
     scene.add(buildTee(course));
@@ -376,6 +420,17 @@ export class CourseView {
         l.position.set(p.x, p.y + 6, p.z);
         scene.add(l);
       }
+      // Jack-o'-lanterns in play glow orange; the haunted manor is lit from inside.
+      for (const p of course.props.filter((q) => q.kind === 'pumpkin' && (q.s || 1) >= 0.9).slice(0, 4)) {
+        const l = new THREE.PointLight(0xff8a2a, 40, 22, 1.6);
+        l.position.set(p.x, p.y + 2.4 * p.s, p.z + 3.5 * p.s);
+        scene.add(l);
+      }
+      for (const p of course.props.filter((q) => q.kind === 'manor')) for (const dz of [-12, 12]) {
+        const l = new THREE.PointLight(0xffc26a, 55, 30, 1.6);
+        l.position.set(p.x, p.y + 6, p.z + dz);
+        scene.add(l);
+      }
     }
     if (night && !base.night) {
       // Night on a daytime hole: lamp posts along the cart path. Only the first few get a real light, to keep shading cheap.
@@ -413,6 +468,7 @@ export class CourseView {
     // The beam over the flag is the hole's beacon: stronger at night.
     this.hole.userData.beam.material.opacity = (this.night ? 0.3 : 0.13) + Math.sin(this.time * 2) * 0.04;
     this.clouds.position.x = Math.sin(this.time * 0.01) * 60;
+    this.space?.update(dt);
     for (const w of this.waters) w.position.y = w.userData.level + Math.sin(this.time * 1.3) * 0.06;
     if (this.snow) {
       const p = this.snow.geometry.attributes.position;

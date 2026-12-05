@@ -6,12 +6,12 @@
 import { SURF } from '../constants.js';
 import { fbm, smoothstep, mulberry32, qFromAxisAngle, qMul } from '../math.js';
 
-const tee = { x: 0, z: 0 };
+const tee = { x: 0, z: 30 };
 const hole = { x: 0, z: 230 };
 const WALL_H = 2.4;
 
 // The playable carpet: the entry lane, then the wide split section, then the green (corners cut at the far end).
-const LANE = { hw: 12, z0: -24, z1: 92 };
+const LANE = { hw: 12, z0: 6, z1: 92 };
 const WIDE = { hw: 26, z0: 92, z1: 226 };
 const FAR = { z1: 246, cut: 12 };
 const farHalfW = (z) => WIDE.hw - (Math.max(0, z - WIDE.z1) / (FAR.z1 - WIDE.z1)) * FAR.cut;
@@ -44,7 +44,7 @@ function surfaceAt(x, z) {
 
 // The course is a pier over the sea: only the carpet and its walls are solid ground. A ball that clears the
 // wall drops into the water and is out of bounds (back to its last spot, plus a stroke), like real putt-putt.
-const B = { minX: -32, maxX: 32, minZ: -30, maxZ: 252 };
+const B = { minX: -32, maxX: 32, minZ: 0, maxZ: 252 };
 const SEA_Y = -5;
 const maskAt = (x, z) => carpetDist(x, z) < 1.6;
 
@@ -154,8 +154,8 @@ for (const I of islets) {
 }
 
 // The way a cart goes: through the windmill, the right lane's tunnel, then onto the green.
-const cartPath = [[0, 0], [0, 60], [0, 100], [-8, 112], [-13, 124], [-13, 178], [-8, 196], [0, 214], [0, 226]];
-const path = [[0, -10], [0, 100], [-13, 124], [-13, 178], [0, 214], [0, 232]];
+const cartPath = [[0, 30], [0, 60], [0, 100], [-8, 112], [-13, 124], [-13, 178], [-8, 196], [0, 214], [0, 226]];
+const path = [[0, 30], [0, 100], [-13, 124], [-13, 178], [0, 214], [0, 232]];
 const polyLen = (pts) => pts.slice(1).reduce((s, p, i) => s + Math.hypot(p[0] - pts[i][0], p[1] - pts[i][1]), 0);
 
 export default {

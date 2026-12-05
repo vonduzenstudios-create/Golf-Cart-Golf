@@ -1,4 +1,4 @@
-// Checks every Hickory Hollow hole: playable tee and cup, sensible lengths for the par, water that stays
+// Checks every Hickory Hollow and Mini Golf hole: playable tee and cup, sensible lengths for the par, water that stays
 // in its banks, and a cart that can drive the cart path (over the bridges) from the tee to the green.
 import { initPhysics, Game } from '../shared/sim.js';
 import { COURSES, COURSE_SETS } from '../shared/courses/index.js';
@@ -39,11 +39,15 @@ const set = COURSE_SETS.find((s) => s.id === 'hollow');
 check(set.holes.length === 9, `Hickory Hollow has 9 holes (${set.holes.length})`);
 check(set.holes.reduce((a, i) => a + COURSES[i].par, 0) === 36, 'par 36');
 
-for (const i of set.holes) {
+const mini = COURSE_SETS.find((s) => s.id === 'minigolf');
+check(mini && mini.holes.length > 0, `Mini Golf set has holes (${mini?.holes.length})`);
+for (const i of [...set.holes, ...(mini?.holes || [])]) {
   const c = COURSES[i];
   console.log(`${c.name} (par ${c.par}, ${c.length} m)`);
-  const [lo, hi] = PAR_LEN[c.par];
-  check(c.length >= lo && c.length <= hi, `length suits a par ${c.par}`);
+  if (set.holes.includes(i)) {
+    const [lo, hi] = PAR_LEN[c.par];
+    check(c.length >= lo && c.length <= hi, `length suits a par ${c.par}`);
+  } else check(c.length >= 60 && c.length <= 220, `mini golf hole is short (${c.length} m)`);
   const h = c.hole;
   check(waterLevel(c, h.x, h.z) === null && waterLevel(c, c.tee.x, c.tee.z) === null, 'tee and cup are dry');
   let dev = 0;
@@ -57,25 +61,13 @@ for (const i of set.holes) {
     let low = Infinity;
     for (let x = w.box.minX; x < w.box.maxX; x += 1.5) for (let z = w.box.minZ; z < w.box.maxZ; z += 1.5) {
       const d = w.dist(x, z);
-      if (d > 0.5 && d < 2 && c.maskAt(x, z)) low = Math.min(low, c.heightAt(x, z) - w.level);
+      // Joined bodies (a creek running into a lake) share a level: their overlap is not a bank.
+      if (d > 0.5 && d < 2 && c.maskAt(x, z) && !c.waters.some((o) => o !== w && o.dist(x, z) < 2.5)) low = Math.min(low, c.heightAt(x, z) - w.level);
     }
     check(low > 0, `water at ${w.level.toFixed(1)} m stays in its banks (lowest bank +${low.toFixed(2)} m)`);
   }
 
   driveCartPath(c);
 }
-// Mini golf holes: walled carpet courses, checked for a level tee and cup and a drivable cart route.
-const mini = COURSE_SETS.find((s) => s.id === 'minigolf');
-check(!!mini && mini.holes.length > 0, 'a minigolf course set exists');
-for (const i of mini ? mini.holes : []) {
-  const c = COURSES[i];
-  console.log(`${c.name} (mini golf, par ${c.par}, ${c.length} m)`);
-  const h = c.hole;
-  let dev = 0;
-  for (let a = 0; a < 8; a++) dev = Math.max(dev, Math.abs(c.heightAt(h.x + Math.cos(a) * 3, h.z + Math.sin(a) * 3) - h.y));
-  check(dev < 0.25, `cup sits on a flat spot (${dev.toFixed(2)} m)`);
-  driveCartPath(c);
-}
-
 console.log(failed ? `${failed} check(s) failed` : 'All course checks passed');
 process.exit(failed ? 1 : 0);

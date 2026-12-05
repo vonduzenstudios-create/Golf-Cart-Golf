@@ -53,6 +53,9 @@ export const COURSE_WEATHER = {
   green: 'rain', sky: 'wind', christmas: 'snow',
   // Hickory Hollow: mostly fair, a breeze on the exposed holes.
   hh1: 'clear', hh2: 'clear', hh3: 'wind', hh4: 'clear', hh5: 'wind', hh6: 'clear', hh7: 'wind', hh8: 'clear', hh9: 'clear',
+  // Mini golf.
+  pirate: 'wind', neon: 'clear',
+  haunted: 'clear', // its mist is part of the theme's look, not the heavy-air fog weather
   windmill: 'clear', // Windmill Wharf (mini golf)
 };
 
