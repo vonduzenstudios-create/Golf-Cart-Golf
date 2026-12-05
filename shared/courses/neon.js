@@ -99,7 +99,7 @@ export default {
   describe: 'Mini golf in orbit. Glowing rails, floating platforms and low-gravity jump pads; miss and you drift off into space.',
   bounds: { minX: -40, maxX: 34, minZ: -30, maxZ: 194 }, cell: 2,
   tee, hole: { ...hole, y: heightAt(hole.x, hole.z) },
-  killY: -40, waterY: null, ponds: [], lakes: [], path, cartPath: path.slice(1), length,
+  killY: -40, waterY: null, ponds: [], lakes: [], waters: [], path, cartPath: path.slice(1), length,
   heightAt, surfaceAt, maskAt, terrainMaskAt: maskAt, inWater: () => false,
   props: [], decks, pads, lowG: LOW_G,
   islands: plats, islandE, edgeLimit,
