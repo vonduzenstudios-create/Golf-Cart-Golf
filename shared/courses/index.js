@@ -2,18 +2,21 @@ import classic from './classic.js';
 import sky from './sky.js';
 import xmas from './xmas.js';
 import { HOLLOW } from './hollow.js';
+import pirate from './pirate.js';
 import haunted from './haunted.js';
 import { NATURE } from '../nature-data.js';
 
 // Every hole in the game. Matches refer to holes by their index here, so only append.
-export const COURSES = [classic, sky, xmas, ...HOLLOW, haunted];
+export const COURSES = [classic, sky, xmas, ...HOLLOW, pirate, haunted];
+// Mini golf holes, one file each.
+const MINIGOLF = [pirate, haunted];
 export const courseById = (id) => COURSES.find((c) => c.id === id) || COURSES[0];
 
 // Courses you can pick: a run of holes played in order.
 const idx = (list) => list.map((c) => COURSES.indexOf(c));
 export const COURSE_SETS = [
   { id: 'hollow', name: 'Hickory Hollow', describe: 'Nine parkland holes, par 36: doglegs, creeks, lakes, a quarry and a peninsula green.', holes: idx(HOLLOW) },
-  { id: 'minigolf', name: 'Mini Golf', describe: 'Giant mini golf: walled carpet lanes, ramps and obstacles.', holes: idx([haunted]) },
+  { id: 'minigolf', name: 'Mini Golf', describe: 'Themed mini golf holes with bumpers, bridges and water features.', holes: idx(MINIGOLF) },
   { id: 'demo', name: 'Fun Park', describe: 'The original three: Classic Green, Sky Islands and Christmas Land.', holes: idx([classic, sky, xmas]) },
 ];
 export const courseSetById = (id) => COURSE_SETS.find((s) => s.id === id) || COURSE_SETS[0];
@@ -36,6 +39,13 @@ export function propSolids(p) {
     case 'gift': return [{ shape: 'box', x: p.x, y: p.y + s * 0.9, z: p.z, hx: s, hy: s, hz: s, yaw: p.rot }];
     case 'candy': return [{ shape: 'cyl', x: p.x, y: p.y + 3, z: p.z, r: 0.45, hh: 3.4 }];
     case 'snowman': return [{ shape: 'cyl', x: p.x, y: p.y + 2, z: p.z, r: 1.5, hh: 2.4 }];
+    // Pirate Cove
+    case 'shipwreck': return [
+      { shape: 'box', x: p.x, y: p.y + 2.6 * s, z: p.z, hx: 3.6 * s, hy: 2.6 * s, hz: 10 * s, yaw: p.rot || 0 },
+    ];
+    case 'chest': return [{ shape: 'box', x: p.x, y: p.y + 1 * s, z: p.z, hx: 1.6 * s, hy: 1.1 * s, hz: 1.1 * s, yaw: p.rot || 0 }];
+    case 'barrel': return [{ shape: 'cyl', x: p.x, y: p.y + 1.1 * s, z: p.z, r: 0.9 * s, hh: 1.1 * s }];
+    case 'skull': return [{ shape: 'ball', x: p.x, y: p.y + 2.2 * s, z: p.z, r: 2.6 * s }];
     case 'pumpkin': return [{ shape: 'ball', x: p.x, y: p.y + 1.9 * s, z: p.z, r: 2.4 * s }];
     case 'lamp': return [{ shape: 'cyl', x: p.x, y: p.y + 3, z: p.z, r: 0.25, hh: 3.2 }];
     default: return [];

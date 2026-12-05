@@ -21,7 +21,7 @@ check(dev < 0.25, `cup sits on a flat spot (${dev.toFixed(2)} m)`);
 let teeDev = 0;
 for (const dx of [-7.8, -2.6, 2.6, 7.8]) for (const dz of [0, -11]) teeDev = Math.max(teeDev, Math.abs(c.heightAt(c.tee.x + dx, c.tee.z + dz) - c.heightAt(c.tee.x, c.tee.z)));
 check(teeDev < 0.3, `tee box is level (${teeDev.toFixed(2)} m)`);
-check(c.decks.filter((d) => d.kind === 'bumper').length > 200, 'bumpers line the lane');
+check(c.decks.filter((d) => d.kind === 'wall').length > 200, 'bumpers line the lane');
 check(Math.abs(c.heightAt(c.manor.x, (c.manor.z0 + c.manor.z1) / 2) - c.manor.floor) < 0.05, 'manor hall floor is level with its doors');
 
 // Drive the route from the tee to the green.

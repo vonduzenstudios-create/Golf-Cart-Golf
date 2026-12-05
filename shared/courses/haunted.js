@@ -20,12 +20,12 @@ function chaikin(pts, n) {
   }
   return pts;
 }
-// The manor hall is the straight run at x = 50; Chaikin keeps straight runs straight.
-const MANOR = { x: 50, z0: 146, z1: 190, floor: 5, halfW: 10, wallH: 9 };
-const RAMP_UP = [128, MANOR.z0], RAMP_DOWN = [MANOR.z1, 208];
-const path = chaikin([[0, -14], [0, 48], [-6, 74], [14, 100], [44, 112], [50, 124], [50, 214], [42, 232], [30, 244]], 3);
+// The manor hall is the straight run at x = 48; Chaikin keeps straight runs straight.
+const MANOR = { x: 48, z0: 98, z1: 138, floor: 5, halfW: 10, wallH: 9 };
+const RAMP_UP = [MANOR.z0 - 15, MANOR.z0], RAMP_DOWN = [MANOR.z1, MANOR.z1 + 15];
+const path = chaikin([[0, -14], [0, 26], [-4, 42], [16, 60], [40, 70], [48, 82], [48, 160], [40, 172], [28, 180]], 3);
 const tee = { x: 0, z: 0 };
-const hole = { x: 30, z: 244 };
+const hole = { x: 28, z: 180 };
 const greenR = 17;
 const segLen = (pts) => pts.slice(1).reduce((s, p, i) => s + Math.hypot(p[0] - pts[i][0], p[1] - pts[i][1]), 0);
 const length = Math.round(segLen(path) - 14);
@@ -76,7 +76,7 @@ function surfaceAt(x, z) {
   return SURF.ROUGH;
 }
 
-const bounds = { minX: -90, maxX: 130, minZ: -84, maxZ: 320 };
+const bounds = { minX: -90, maxX: 128, minZ: -84, maxZ: 256 };
 const maskAt = (x, z) => x > bounds.minX && x < bounds.maxX && z > bounds.minZ && z < bounds.maxZ && pathDist(x, z, path).d < 72;
 
 // ------------------------------------------------------------------ colliders and props
@@ -92,7 +92,7 @@ function bumperAt(x, z, dirX, dirZ, len) {
   if (!inLane(x - dirZ * 1.4, z + dirX * 1.4) && !inLane(x + dirZ * 1.4, z - dirX * 1.4)) return;
   const y0 = floorAt(x - dirX * len / 2, z - dirZ * len / 2), y1 = floorAt(x + dirX * len / 2, z + dirZ * len / 2);
   const pitch = -Math.atan2(y1 - y0, len);
-  decks.push({ x, y: (y0 + y1) / 2 + BUMP_H / 2 - 0.25, z, yaw: Math.atan2(dirX, dirZ), pitch, hx: BUMP_W, hy: BUMP_H / 2 + 0.35, hz: len / 2 + 0.12, kind: 'bumper', color: '#5b4a7a' });
+  decks.push({ x, y: (y0 + y1) / 2 + BUMP_H / 2 - 0.25, z, yaw: Math.atan2(dirX, dirZ), pitch, hx: BUMP_W, hy: BUMP_H / 2 + 0.35, hz: len / 2 + 0.12, kind: 'wall', color: '#5b4a7a' });
 }
 {
   const L = segLen(path), step = 2;
@@ -143,7 +143,7 @@ const lanePt = (along, off) => {
   const tx = q.x - p.x, tz = q.z - p.z, tl = Math.hypot(tx, tz);
   return { x: p.x + (tz / tl) * off, z: p.z - (tx / tl) * off, yaw: Math.atan2(tx, tz) };
 };
-const graves = [[30, 8.5, 1], [66, -9, 2], [72, 8, 0], [88, 9, 1], [98, -8.5, 2], [108, 6, 0]];
+const graves = [[22, 9, 1], [50, -9, 2], [56, 8, 0], [66, 9, 1], [72, -8.5, 2]];
 graves.forEach(([a, off, v], i) => {
   const p = lanePt(a, off);
   const y = heightAt(p.x, p.z);
@@ -153,11 +153,11 @@ graves.forEach(([a, off, v], i) => {
 });
 {
   // The crypt sits on the centre line; play left or right of it.
-  const p = lanePt(46, 0), y = heightAt(p.x, p.z);
+  const p = lanePt(36, 0), y = heightAt(p.x, p.z);
   props.push({ kind: 'crypt', x: p.x, y, z: p.z, s: 1, rot: p.yaw, v: 0 });
   solidBox(p.x, y + 2.4, p.z, 3.2, 2.8, 3.8, p.yaw);
 }
-const pumpkins = [[118, -7, 1.3], [126, 7, 1.0], [140, -8.5, 1.5], [146, 7.5, 1.1]];
+const pumpkins = [[82, -7, 1.2], [90, 7, 1.0], [100, -7.5, 1.2], [106, 7.5, 1.0]];
 pumpkins.forEach(([a, off, s], i) => {
   const p = lanePt(a, off);
   props.push({ kind: 'pumpkin', x: p.x, y: heightAt(p.x, p.z), z: p.z, s, rot: i * 1.3, v: i });
@@ -184,13 +184,13 @@ scatter('ghost', 6, 6, 30, 14, 0.9, 1.3, 3);
 scatter('rock', 10, 8, 40, 8, 0.7, 1.3);
 scatter('grass', 80, 3, 30, 2, 0.7, 1.2);
 // Lamps along the lane so night has warm pools of light (the night theme lights every 'lamp' prop).
-for (const a of [8, 70, 132, 226]) for (const side of [-1, 1]) {
-  if (a === 132 && side === 1) continue;
+for (const a of [8, 60, 112, 200]) for (const side of [-1, 1]) {
+  if (a === 112 && side === 1) continue;
   const p = lanePt(a, side * 17.5);
   props.push({ kind: 'lamp', x: p.x, y: heightAt(p.x, p.z), z: p.z, s: 1, rot: 0, v: 0 });
 }
 // A crooked iron fence along the graveyard run.
-for (let a = 6; a < 100; a += 4.2) for (const side of [-1, 1]) {
+for (let a = 6; a < 76; a += 4.2) for (const side of [-1, 1]) {
   const p = lanePt(a, side * 20);
   if (props.some((q) => q.kind !== 'fence' && Math.hypot(q.x - p.x, q.z - p.z) < 2.5)) continue;
   props.push({ kind: 'fence', x: p.x, y: heightAt(p.x, p.z), z: p.z, s: 1, rot: p.yaw + (rng() - 0.5) * 0.12, v: Math.floor(rng() * 4) });
@@ -199,17 +199,17 @@ for (let a = 6; a < 100; a += 4.2) for (const side of [-1, 1]) {
 // Cart route for tests and AI: the centre line, swinging left round the crypt.
 const cartPath = [];
 for (let a = 0; a <= segLen(path); a += 4) {
-  const off = a > 28 && a < 64 ? -8 * Math.sin(((a - 28) / 36) * Math.PI) : 0;
+  const off = a > 18 && a < 54 ? -8 * Math.sin(((a - 18) / 36) * Math.PI) : 0;
   const p = lanePt(Math.min(a, segLen(path) - 1.01), off);
   cartPath.push([p.x, p.z]);
 }
 
 export default {
-  id: 'haunted', name: 'Haunted Manor', par: 4, theme: 'haunted', music: 'haunted',
+  id: 'haunted', name: 'Haunted Manor', par: 3, theme: 'haunted', music: 'haunted',
   describe: 'Mini golf by moonlight. Thread the graveyard, dodge the pumpkins, then up the ramp and through the manor.',
   bounds, cell: 2,
   tee, hole: { ...hole, y: heightAt(hole.x, hole.z) },
-  killY: -30, waterY: null, ponds: [], lakes: [], path, cartPath, length,
+  killY: -30, waterY: null, ponds: [], lakes: [], waters: [], path, cartPath, length,
   heightAt, surfaceAt, maskAt, terrainMaskAt: maskAt, inWater: () => false,
   props, decks, manor: MANOR,
 };
