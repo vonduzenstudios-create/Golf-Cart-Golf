@@ -3,12 +3,13 @@ import sky from './sky.js';
 import xmas from './xmas.js';
 import { HOLLOW } from './hollow.js';
 import pirate from './pirate.js';
+import neon from './neon.js';
 import { NATURE } from '../nature-data.js';
 
 // Every hole in the game. Matches refer to holes by their index here, so only append.
-export const COURSES = [classic, sky, xmas, ...HOLLOW, pirate];
+export const COURSES = [classic, sky, xmas, ...HOLLOW, pirate, neon];
 // Mini golf holes, one file each.
-const MINIGOLF = [pirate];
+const MINIGOLF = [pirate, neon];
 export const courseById = (id) => COURSES.find((c) => c.id === id) || COURSES[0];
 
 // Courses you can pick: a run of holes played in order.
