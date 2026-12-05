@@ -5,12 +5,13 @@ import { HOLLOW } from './hollow.js';
 import pirate from './pirate.js';
 import neon from './neon.js';
 import candy, { candySolids } from './candy.js';
+import haunted from './haunted.js';
 import { NATURE } from '../nature-data.js';
 
 // Every hole in the game. Matches refer to holes by their index here, so only append.
-export const COURSES = [classic, sky, xmas, ...HOLLOW, pirate, neon, candy];
+export const COURSES = [classic, sky, xmas, ...HOLLOW, pirate, neon, candy, haunted];
 // Mini golf holes, one file each.
-const MINIGOLF = [pirate, neon, candy];
+const MINIGOLF = [pirate, neon, candy, haunted];
 export const courseById = (id) => COURSES.find((c) => c.id === id) || COURSES[0];
 
 // Courses you can pick: a run of holes played in order.
@@ -49,6 +50,7 @@ export function propSolids(p) {
     case 'chest': return [{ shape: 'box', x: p.x, y: p.y + 1 * s, z: p.z, hx: 1.6 * s, hy: 1.1 * s, hz: 1.1 * s, yaw: p.rot || 0 }];
     case 'barrel': return [{ shape: 'cyl', x: p.x, y: p.y + 1.1 * s, z: p.z, r: 0.9 * s, hh: 1.1 * s }];
     case 'skull': return [{ shape: 'ball', x: p.x, y: p.y + 2.2 * s, z: p.z, r: 2.6 * s }];
+    case 'pumpkin': return [{ shape: 'ball', x: p.x, y: p.y + 1.9 * s, z: p.z, r: 2.4 * s }];
     case 'lamp': return [{ shape: 'cyl', x: p.x, y: p.y + 3, z: p.z, r: 0.25, hh: 3.2 }];
     default: return [];
   }

@@ -55,6 +55,8 @@ export const COURSE_WEATHER = {
   hh1: 'clear', hh2: 'clear', hh3: 'wind', hh4: 'clear', hh5: 'wind', hh6: 'clear', hh7: 'wind', hh8: 'clear', hh9: 'clear',
   // Mini golf.
   pirate: 'wind', neon: 'clear',
+  pirate: 'wind',
+  haunted: 'clear', // its mist is part of the theme's look, not the heavy-air fog weather
 };
 
 /** Snow only falls on holes that are already snowy. On grass it turned the whole course a flat white. */
