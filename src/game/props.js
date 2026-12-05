@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { NATURE } from '../../shared/nature-data.js';
 import { paint, merge, mat4, vcolMat } from './toon.js';
+import { CANDY_BUILDERS, CANDY_VARIANTS } from './candy-props.js';
 
 // Pack material name -> toon colour. Kinds can override single entries.
 const PALETTE = {
@@ -171,11 +172,12 @@ function bigtree() {
 const BUILDERS = {
   tree: (v) => tree(v), pine: (v) => pine(v, false), snowpine: (v) => pine(v, true), rock: (v) => rock(v, false), snowrock: (v) => rock(v, true),
   bush, flowers, gift, candy, snowman, lamp, bigtree,
+  ...CANDY_BUILDERS,
 };
-const VARIANTS = { tree: 3, pine: 3, snowpine: 3, rock: 3, snowrock: 3, bush: 3, flowers: 4, gift: 4, candy: 1, snowman: 1, lamp: 1, bigtree: 1 };
+const VARIANTS = { tree: 3, pine: 3, snowpine: 3, rock: 3, snowrock: 3, bush: 3, flowers: 4, gift: 4, candy: 1, snowman: 1, lamp: 1, bigtree: 1, ...CANDY_VARIANTS };
 // Code-built stand-ins for nature kinds that have no builder of their own.
 const FALLBACK = { birch: 'tree', willow: 'tree', palm: 'tree', autumntree: 'tree', snowtree: 'snowpine', deadtree: 'snowpine', snowbush: 'bush' };
-const NO_SHADOW = new Set(['flowers', 'grass', 'plant', 'lilypad']);
+const NO_SHADOW = new Set(['flowers', 'grass', 'plant', 'lilypad', 'sprinkle', 'peppermint']);
 
 export function buildProps(course) {
   const group = new THREE.Group();
