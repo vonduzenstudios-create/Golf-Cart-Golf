@@ -40,6 +40,13 @@ const THEMES = {
     surf: { [SURF.ROUGH]: '#4f9440', [SURF.FAIRWAY]: '#78bf52', [SURF.GREEN]: '#9fdb68', [SURF.SAND]: '#f4d79c', [SURF.TEE]: '#8ccd5b', [SURF.ROCK]: '#5b7268', [SURF.PATH]: '#c4ad96' },
     flag: '#ff4b3e',
   },
+  // Pirate Cove (mini golf): tropical afternoon, turquoise water, sandy beaches and jungle rough.
+  pirate: {
+    sky: ['#2c8fe8', '#a6e4ff', '#fff1d0'], fog: ['#cdeef6', 170, 640], sun: '#fff0cc', sunDir: [0.4, 0.8, 0.45], hemi: ['#e8f8ff', '#7aa35a', 1.1], sunI: 2.15,
+    cliff: '#9a8466', clouds: { n: 14, y: [80, 130], color: '#ffffff' },
+    surf: { [SURF.ROUGH]: '#4fa84a', [SURF.FAIRWAY]: '#3ccf6a', [SURF.GREEN]: '#5fe08a', [SURF.SAND]: '#f6e2a8', [SURF.TEE]: '#4ad57a', [SURF.ROCK]: '#d9c79a', [SURF.PATH]: '#e8d6a6' },
+    flag: '#1d1d22',
+  },
   christmas: {
     sky: ['#0b1433', '#2b3f7a', '#6d6aa8'], fog: ['#3b4a85', 110, 520], sun: '#cfdcff', sunDir: [-0.35, 0.8, -0.45], hemi: ['#b9c8ff', '#5a6a9a', 1.25], sunI: 1.5,
     cliff: '#8fa2c4', clouds: { n: 0 }, night: true, snow: true,
@@ -223,7 +230,7 @@ function buildDecks(course) {
   const group = new THREE.Group();
   const mat = vcolMat();
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(0, 0, 0, 'YXZ');
-  for (const kind of ['deck', 'rail']) {
+  for (const kind of ['deck', 'rail', 'bumper']) {
     const list = course.decks.filter((d) => d.kind === kind);
     if (!list.length) continue;
     let geo;
@@ -232,6 +239,12 @@ function buildDecks(course) {
       for (let i = 0; i < 5; i++) parts.push(paint(new THREE.BoxGeometry(2, 2, 0.38), i % 2 ? '#c2925a' : '#b08250', mat4(0, 0, -0.8 + i * 0.4)));
       parts.push(paint(new THREE.BoxGeometry(0.24, 2.6, 2), '#8a6238', mat4(-0.93, -0.5, 0)), paint(new THREE.BoxGeometry(0.24, 2.6, 2), '#8a6238', mat4(0.93, -0.5, 0)));
       geo = merge(parts);
+    } else if (kind === 'bumper') {
+      // Mini golf bumper: a painted wooden board with a cap rail, in a unit box scaled to the collider.
+      geo = merge([
+        paint(new THREE.BoxGeometry(1.6, 2, 2), '#c0392b', mat4(0, 0, 0)), paint(new THREE.BoxGeometry(2, 0.3, 2.04), '#f4ead2', mat4(0, 0.95, 0)),
+        paint(new THREE.BoxGeometry(1.7, 0.18, 2.02), '#f4ead2', mat4(0, -0.2, 0)),
+      ]);
     } else {
       geo = merge([
         paint(new THREE.BoxGeometry(1.2, 0.3, 2), '#d9b27a', mat4(0, 0.82, 0)), paint(new THREE.BoxGeometry(0.8, 0.22, 2), '#c2925a', mat4(0, 0.1, 0)),
