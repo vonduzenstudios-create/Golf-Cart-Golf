@@ -239,8 +239,8 @@ export class GameView {
     if (this.backdrop || !this.session || !this.session.game) this.frameBackdrop(dt);
     else this.frameGame(dt);
     this.fx.update(dt);
-    this.world.update(dt, this.camLook, this.camera);
     const live = !this.backdrop && this.session && this.session.game;
+    this.world.update(dt, this.camLook, this.camera, live ? live.tick : undefined);
     this.weather.update(dt, this.camera, this.camLook, live ? live.wind : CALM);
     this.renderer.render(this.world.scene, this.camera);
   }

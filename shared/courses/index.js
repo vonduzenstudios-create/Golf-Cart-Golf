@@ -6,19 +6,20 @@ import pirate from './pirate.js';
 import neon from './neon.js';
 import candy, { candySolids } from './candy.js';
 import haunted from './haunted.js';
+import windmill from './windmill.js';
 import { NATURE } from '../nature-data.js';
 
 // Every hole in the game. Matches refer to holes by their index here, so only append.
-export const COURSES = [classic, sky, xmas, ...HOLLOW, pirate, neon, candy, haunted];
+export const COURSES = [classic, sky, xmas, ...HOLLOW, pirate, neon, candy, haunted, windmill];
 // Mini golf holes, one file each.
-const MINIGOLF = [pirate, neon, candy, haunted];
+const MINIGOLF = [windmill, pirate, neon, candy, haunted];
 export const courseById = (id) => COURSES.find((c) => c.id === id) || COURSES[0];
 
 // Courses you can pick: a run of holes played in order.
 const idx = (list) => list.map((c) => COURSES.indexOf(c));
 export const COURSE_SETS = [
   { id: 'hollow', name: 'Hickory Hollow', describe: 'Nine parkland holes, par 36: doglegs, creeks, lakes, a quarry and a peninsula green.', holes: idx(HOLLOW) },
-  { id: 'minigolf', name: 'Mini Golf', describe: 'Themed mini golf holes with bumpers, ramps, bridges and water features.', holes: idx(MINIGOLF) },
+  { id: 'minigolf', name: 'Mini Golf', describe: 'Themed mini golf holes with bumpers, ramps, bridges, a windmill, a loop-the-loop and water features.', holes: idx(MINIGOLF) },
   { id: 'demo', name: 'Fun Park', describe: 'The original three: Classic Green, Sky Islands and Christmas Land.', holes: idx([classic, sky, xmas]) },
 ];
 export const courseSetById = (id) => COURSE_SETS.find((s) => s.id === id) || COURSE_SETS[0];

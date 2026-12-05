@@ -12,8 +12,8 @@ const SWATCH = { green: 'linear-gradient(#bfe6ff 45%, #6ec24f 45%)', sky: 'linea
   parkland: 'linear-gradient(#c4e8ff 45%, #70c651 45% 70%, #4b9a40 70%)', autumn: 'linear-gradient(#d8e6f0 45%, #e9742b 45% 60%, #86c052 60%)', dusk: 'linear-gradient(#f2a66b 45%, #3aaee4 45% 60%, #78bf52 60%)',
   pirate: 'linear-gradient(#a6e4ff 45%, #3ccf9a 45% 60%, #f6e2a8 60%)',
   haunted: 'linear-gradient(#3a2460 45%, #f07c1e 45% 55%, #6b4ea0 55%)',
-
-  space: 'linear-gradient(#140a33 50%, #29f3ff 50% 55%, #3a2c8f 55% 92%, #ff3df2 92%)' };
+  space: 'linear-gradient(#140a33 50%, #29f3ff 50% 55%, #3a2c8f 55% 92%, #ff3df2 92%)',
+  putt: 'linear-gradient(#aee0ff 40%, #2e9fd8 40% 55%, #2fae58 55% 80%, #c4553f 80%)' };
 
 const WX_ICON = { clear: '☀️', rain: '🌧️', snow: '❄️', wind: '💨', fog: '🌫️' };
 const weatherSelect = (value, disabled = false) => `<label class="field wxpick">Weather<select class="text" id="wx" ${disabled ? 'disabled' : ''}>${WEATHER_CHOICES.map((c) => `<option value="${c}" ${c === value ? 'selected' : ''}>${WX_ICON[c] ? WX_ICON[c] + ' ' : ''}${esc(choiceName(c))}</option>`).join('')}</select></label>`;
