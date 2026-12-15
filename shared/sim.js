@@ -38,7 +38,8 @@ export function terrainFor(course) {
 
 export class Game {
   /**
-   * mode: 'classic' | 'chaos' | 'solo' (solo = classic rules, one player, no shot clock)
+   * mode: 'classic' | 'chaos' | 'together' | 'solo' (solo = classic rules, one player, no shot clock;
+   * together = classic stroke play, but everyone plays their own ball at the same time and nobody collides)
    * weather: { id, a, s } from resolveWeather(); leave it out for a clear, calm day.
    */
   constructor(course, { mode = 'solo', authoritative = true, weather = null } = {}) {
@@ -47,11 +48,13 @@ export class Game {
     this.wind = windAt(this.wx, 0);
     this.mode = mode;
     this.turnBased = mode !== 'chaos';
+    // Together: each player has their own shot phase (rules.pp) and shot clock (rules.pc) instead of a shared turn.
+    this.together = mode === 'together';
     this.authoritative = authoritative;
     this.tick = 0;
     this.events = [];
     this.players = new Map();
-    this.rules = { phase: 'countdown', clock: RULES.countdown, turn: null, turnPhase: 'wait', turnClock: 0, time: 0, strokes: {}, done: {}, winner: null };
+    this.rules = { phase: 'countdown', clock: RULES.countdown, turn: null, turnPhase: 'wait', turnClock: 0, time: 0, strokes: {}, done: {}, winner: null, pp: {}, pc: {} };
     this.waitT = 0;
     this.flightT = 0;
     this.dawdleT = 0;
@@ -123,9 +126,9 @@ export class Game {
       RAPIER.RigidBodyDesc.dynamic().setTranslation(spot.x, by, spot.z).setLinearDamping(0.1).setAngularDamping(0.45).setCcdEnabled(true));
     world.createCollider(
       RAPIER.ColliderDesc.ball(BALL.radius).setMass(BALL.mass).setFriction(this.wx.ball.friction).setRestitution(this.wx.ball.bounce)
-        .setCollisionGroups(groups(G_BALL, G_TERRAIN | G_BALL | G_CART)), bbody);
+        .setCollisionGroups(groups(G_BALL, this.together ? G_TERRAIN : G_TERRAIN | G_BALL | G_CART)), bbody);
     const ball = { id, body: bbody, locked: false, holed: false, restT: 0, grounded: true, lastRest: { x: spot.x, y: by, z: spot.z }, safe: { x: spot.x, y: by, z: spot.z } };
-    const player = { id, slot, cart, ball };
+    const player = { id, slot, cart, ball, flightT: 0, dawdleT: 0, waitT: 0 };
     this.players.set(id, player);
     this.rules.strokes[id] = this.rules.strokes[id] || 0;
     if (this.turnBased) this.lockBall(ball, true);
@@ -139,6 +142,17 @@ export class Game {
     this.world.removeRigidBody(p.ball.body);
     this.players.delete(id);
     if (this.authoritative && this.rules.turn === id && this.rules.phase === 'play') this.endTurn();
+    if (this.together) { delete this.rules.pp[id]; delete this.rules.pc[id]; if (this.authoritative && this.rules.phase === 'play') this.checkAllDone(); }
+  }
+
+  /**
+   * Where a player's own shot stands: 'aim' (may ram), 'flight' (ball moving), 'wait' (ball about to be live),
+   * 'off' (classic: someone else's turn) or null (chaos: no shots, every ball is always live).
+   */
+  shotPhase(id) {
+    if (!this.turnBased) return null;
+    if (this.together) return this.rules.pp[id] || 'wait';
+    return this.rules.turn === id ? this.rules.turnPhase : 'off';
   }
 
   setInput(id, input) {
@@ -372,7 +386,7 @@ export class Game {
     for (const pc of this.players.values()) {
       const c = pc.cart;
       if (c.hitCd > 0) continue;
-      if (this.turnBased && (this.rules.turn !== c.id || this.rules.turnPhase !== 'aim')) continue;
+      if (this.turnBased && this.shotPhase(c.id) !== 'aim') continue;
       const cp = c.body.translation(), cq = c.body.rotation();
       for (const pb of this.players.values()) {
         const b = pb.ball;
@@ -426,7 +440,8 @@ export class Game {
     c.hitCd = 0.4;
     const r = this.rules;
     r.strokes[c.id] = (r.strokes[c.id] || 0) + 1;
-    if (this.turnBased) { r.turnPhase = 'flight'; this.flightT = 0; this.dawdleT = 0; }
+    if (this.together) { r.pp[c.id] = 'flight'; const pl = this.players.get(c.id); if (pl) { pl.flightT = 0; pl.dawdleT = 0; } }
+    else if (this.turnBased) { r.turnPhase = 'flight'; this.flightT = 0; this.dawdleT = 0; }
     this.events.push({ t: 'hit', id: c.id, ball: b.id, v: r3(dv), p: [r3(point.x), r3(point.y), r3(point.z)], n: r.strokes[c.id] });
   }
 
@@ -486,7 +501,8 @@ export class Game {
       if (r.clock <= 0) {
         r.phase = 'play'; r.clock = 0;
         this.events.push({ t: 'go' });
-        if (this.turnBased) { r.turnPhase = 'wait'; this.waitT = 0; this.nextTurn(true); }
+        if (this.together) for (const pl of this.sorted()) this.startShot(pl);
+        else if (this.turnBased) { r.turnPhase = 'wait'; this.waitT = 0; this.nextTurn(true); }
       }
       return;
     }
@@ -505,7 +521,8 @@ export class Game {
         r.done[pl.id] = 1;
         this.events.push({ t: 'holed', id: pl.id, n: r.strokes[pl.id] || 0 });
         if (!this.turnBased) { r.winner = pl.id; this.finish(); return; }
-        if (r.turn === pl.id) this.endTurn();
+        if (this.together) { delete r.pp[pl.id]; this.checkAllDone(); if (r.phase !== 'play') return; }
+        else if (r.turn === pl.id) this.endTurn();
         continue;
       }
       // Into the water? No penalty: it sinks, slows down and is played from where it stops.
@@ -519,7 +536,8 @@ export class Game {
           r.strokes[pl.id] = (r.strokes[pl.id] || 0) + 1;
           b.body.setTranslation(b.lastRest, true);
           this.lockBall(b, true);
-          if (r.turn === pl.id) this.endTurn();
+          if (this.together) this.endShot(pl);
+          else if (r.turn === pl.id) this.endTurn();
         } else {
           b.body.setTranslation({ x: b.safe.x, y: b.safe.y + 0.5, z: b.safe.z }, true);
           b.body.setLinvel({ x: 0, y: 0, z: 0 }, true);
@@ -532,6 +550,8 @@ export class Game {
       if (r.time > RULES.chaosTimeLimit) this.finish();
       return;
     }
+
+    if (this.together) { this.stepTogether(); return; }
 
     if (r.turnPhase === 'wait') {
       this.waitT -= DT;
@@ -563,15 +583,74 @@ export class Game {
     }
   }
 
-  endTurn() {
+  /** Together mode: every player runs their own aim, flight, wait loop at the same time. */
+  stepTogether() {
     const r = this.rules;
-    const id = r.turn;
+    for (const pl of this.sorted()) {
+      if (r.done[pl.id]) continue;
+      const ph = r.pp[pl.id];
+      if (ph === 'wait') {
+        pl.waitT -= DT;
+        if (pl.waitT <= 0) this.startShot(pl);
+      } else if (ph === 'aim') {
+        r.pc[pl.id] -= DT;
+        if (r.pc[pl.id] <= 0) {
+          r.strokes[pl.id] = (r.strokes[pl.id] || 0) + 1;
+          this.events.push({ t: 'timeout', id: pl.id });
+          this.endShot(pl);
+        }
+      } else if (ph === 'flight') {
+        pl.flightT += DT;
+        const b = pl.ball;
+        const slow = (b.grounded || b.sub > 0.3) && len(b.body.linvel()) < BALL.dawdleSpeed;
+        pl.dawdleT = slow ? pl.dawdleT + DT : 0;
+        if (!b.holed && !b.locked && (b.restT > BALL.restTime + 0.1 - HALF || pl.dawdleT > BALL.dawdleTime || pl.flightT > RULES.flightTimeout)) {
+          const p = b.body.translation();
+          b.lastRest = { x: p.x, y: p.y, z: p.z };
+          this.lockBall(b, true);
+          this.events.push({ t: 'rest', id: pl.id, d: r3(this.distToHole(b)) });
+          this.endShot(pl);
+        }
+      }
+      if (r.phase !== 'play') return;
+    }
+  }
+
+  startShot(pl) {
+    const r = this.rules;
+    if (r.done[pl.id]) return;
+    r.pp[pl.id] = 'aim';
+    r.pc[pl.id] = RULES.shotClock;
+    pl.cart.armed = false;
+    this.events.push({ t: 'turn', id: pl.id });
+  }
+
+  endShot(pl) {
+    const r = this.rules;
+    this.pickupIfMaxed(pl.id);
+    if (r.done[pl.id]) { delete r.pp[pl.id]; this.checkAllDone(); return; }
+    r.pp[pl.id] = 'wait';
+    pl.waitT = RULES.soloBetweenShots;
+  }
+
+  checkAllDone() {
+    if (this.rules.phase !== 'play') return;
+    if (![...this.players.values()].some((p) => !this.rules.done[p.id])) this.finish();
+  }
+
+  pickupIfMaxed(id) {
+    const r = this.rules;
     if (id !== null && !r.done[id] && (r.strokes[id] || 0) >= RULES.maxStrokes && this.players.has(id)) {
       r.done[id] = 2; // picked up at the stroke limit
       const b = this.players.get(id).ball;
       b.holed = true; b.body.setEnabled(false);
       this.events.push({ t: 'pickup', id });
     }
+  }
+
+  endTurn() {
+    const r = this.rules;
+    this.pickupIfMaxed(r.turn);
     r.turnPhase = 'wait';
     this.waitT = this.mode === 'solo' ? RULES.soloBetweenShots : RULES.betweenTurns;
   }
@@ -622,7 +701,7 @@ export class Game {
         (bl.locked ? 1 : 0) | (bl.holed ? 2 : 0), r3(bl.restT)]);
     }
     const r = this.rules;
-    return { k: this.tick, c, b, r: { ph: r.phase, ck: r3(r.clock), tn: r.turn, tp: r.turnPhase, tc: Math.round(r.turnClock * 10) / 10, tm: Math.round(r.time), st: r.strokes, dn: r.done, w: r.winner } };
+    return { k: this.tick, c, b, r: { ph: r.phase, ck: r3(r.clock), tn: r.turn, tp: r.turnPhase, tc: Math.round(r.turnClock * 10) / 10, tm: Math.round(r.time), st: r.strokes, dn: r.done, w: r.winner, ...(this.together ? { pp: r.pp, pc: Object.fromEntries(Object.entries(r.pc).map(([k, v]) => [k, Math.round(v * 10) / 10])) } : {}) } };
   }
 
   applyState(s) {
@@ -659,5 +738,6 @@ export class Game {
     }
     const r = this.rules, n = s.r;
     r.phase = n.ph; r.clock = n.ck; r.turn = n.tn; r.turnPhase = n.tp; r.turnClock = n.tc; r.time = n.tm; r.strokes = { ...n.st }; r.done = { ...n.dn }; r.winner = n.w;
+    if (n.pp) { r.pp = { ...n.pp }; r.pc = { ...n.pc }; }
   }
 }

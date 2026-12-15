@@ -6,7 +6,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const until = async (ws, f, ms = 4000) => { const t = Date.now(); for (;;) { const m = ws.msgs.find(f); if (m) return m; if (Date.now() - t > ms) throw new Error('timeout'); await wait(20); } };
 let failed = 0;
 const check = (ok, msg) => { console.log((ok ? '  ok   ' : '  FAIL ') + msg); if (!ok) failed++; };
-for (const mode of ['classic', 'chaos']) {
+for (const mode of ['classic', 'together', 'chaos']) {
   console.log(mode);
   const a = await open(), b = await open();
   a.send(JSON.stringify({ t: 'create', name: 'Ann', cart: {}, mode }));
@@ -29,6 +29,7 @@ for (const mode of ['classic', 'chaos']) {
   const evs = a.msgs.filter((m) => m.t === 'ev').flatMap((m) => m.e);
   check(evs.some((e) => e.t === 'hit'), `hit events: ${evs.filter((e) => e.t === 'hit').length}, strokes ${JSON.stringify(lastS.s.r.st)}`);
   if (mode === 'classic') check(evs.some((e) => e.t === 'turn' && e.id === ya), 'turn order started with the host');
+  else if (mode === 'together') check(evs.filter((e) => e.t === 'turn').length >= 2 && lastS.s.r.st[ya] >= 1 && lastS.s.r.st[yb] >= 1, `both players shoot at once (strokes ${JSON.stringify(lastS.s.r.st)})`);
   else check(lastS.s.c.length === 2 && lastS.s.r.ph === 'play', 'both carts live in chaos');
   void yb;
   a.close(); b.close();
