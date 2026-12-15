@@ -211,7 +211,14 @@ export class GameView {
         if (mine) { if (g.mode !== 'solo') this.hud.toast('Your turn! Drive to your ball', 'big'); }
         else this.hud.toast(`${this.nameOf(e.id)}'s turn`, 'small');
         break;
-      case 'rest': if (mine) this.hud.toast(`${Math.round(e.d)} m to the hole`, 'small'); break;
+      case 'knock': {
+        sound.play('hit', { intensity: Math.min(0.6, 0.15 + e.v / 80) });
+        this.fx.hit({ x: e.p[0], y: e.p[1], z: e.p[2] }, e.v * 0.5);
+        if (e.ball === s.myId) this.hud.toast(`${this.nameOf(e.id)} knocked your ball!`, 'warn');
+        else if (mine) this.hud.toast(`You knocked ${this.nameOf(e.ball)}'s ball!`, 'small');
+        break;
+      }
+      case 'rest': if (mine) this.hud.toast(e.knocked ? `Your ball stopped ${Math.round(e.d)} m from the hole` : `${Math.round(e.d)} m to the hole`, 'small'); break;
       case 'timeout': this.hud.toast(mine ? 'Out of time! +1 stroke' : `${this.nameOf(e.id)} ran out of time`, 'warn'); break;
       case 'pickup': this.hud.toast(mine ? 'Stroke limit reached. Picked up.' : `${this.nameOf(e.id)} picked up`, 'warn'); break;
       case 'go': sound.play('countdown', { intensity: 1, final: true }); this.hud.countdown('GO!'); break;
@@ -333,7 +340,8 @@ export class GameView {
       let state = 'none';
       if (g.turnBased && playing && !p.ball.holed) {
         const ph = g.shotPhase(e.id);
-        if (ph === 'off' || ph === 'wait') state = 'locked';
+        if (!g.together && rules.turnPhase === 'flight' && !p.ball.locked) state = 'moving'; // the shot, or a ball it knocked
+        else if (ph === 'off' || ph === 'wait') state = 'locked';
         else if (ph === 'flight') state = 'moving';
         else state = p.cart.armed ? 'ready' : 'blocked';
       }
