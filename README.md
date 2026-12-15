@@ -3,6 +3,7 @@
 Rocket League-style golf in the browser. Drive a golf cart into a giant golf ball and get it in the hole. Two courses: **Hickory Hollow**, a nine-hole par-36 parkland course laid out like a real front nine, and **Fun Park**, the original three holes (Classic Green, Sky Islands, Christmas Land). Solo play, and online multiplayer for 2 to 4 players; the host picks the course in the lobby.
 
 - **Classic:** take turns. Every ram is a stroke, the farthest ball plays next once the last one has stopped, and the fewest strokes wins.
+- **Together:** classic stroke play, but everyone plays their own ball at the same time. Carts and balls pass straight through each other, each player has their own shot clock, and the hole ends once everyone has holed out.
 - **Chaos:** everyone drives at once, carts and balls all collide, and the first ball in the hole wins the hole.
 
 Built with Three.js, Vite, Rapier physics and a Node WebSocket server. Courses, themed props, effects and UI are generated in code. The golf ball model (`public/models/golf-ball.glb`) is a CC0 asset by Innerscene. Trees, rocks and plants (`public/models/nature.glb`) come from the CC0 [Ultimate Nature Pack](https://quaternius.com) by Quaternius; `node scripts/build-nature.mjs <FBX folder>` rebuilds that file and the collider table in `shared/nature-data.js` from the pack's FBX files, and its `KINDS` table is where to add more models.

@@ -145,5 +145,50 @@ for (const course of COURSES) {
   check(!g.rules.strokes.b, `knocked player was not charged a stroke (${JSON.stringify(g.rules.strokes)})`);
   g.free();
 }
+// Together: classic stroke play, but every player plays their own ball at the same time and nothing collides.
+{
+  console.log('Together mode');
+  const g = new Game(COURSES[0], { mode: 'together' });
+  const A = g.addPlayer('a', 1), B = g.addPlayer('b', 2);
+  const hits = [], rests = [], turns = [];
+  for (let i = 0; i < 60 * 30 && rests.length < 2; i++) {
+    for (const id of ['a', 'b']) g.setInput(id, input({ throttle: hits.some((h) => h.id === id) ? 0 : 1, pitch: 1 }));
+    g.step();
+    for (const e of g.events) { if (e.t === 'hit') hits.push({ ...e, i }); if (e.t === 'rest' || e.t === 'oob') rests.push(e); if (e.t === 'turn') turns.push(e.id); }
+    g.events.length = 0;
+  }
+  check(turns.slice(0, 2).sort().join() === 'a,b', `both players get their first shot at the go (${turns.join(',')})`);
+  check(hits.length === 2 && hits[0].id !== hits[1].id && Math.abs(hits[0].i - hits[1].i) < 30, `both rammed their balls at the same time (ticks ${hits.map((h) => h.i).join(', ')})`);
+  check(g.rules.strokes.a === 1 && g.rules.strokes.b === 1, `each counts their own strokes (${JSON.stringify(g.rules.strokes)})`);
+  check(rests.length === 2, `both balls came to rest (${rests.map((e) => e.t).join(',')})`);
+  for (let i = 0; i < 60; i++) { g.setInput('a', input()); g.setInput('b', input()); g.step(); }
+  g.events.length = 0;
+  check(g.shotPhase('a') === 'aim' && g.shotPhase('b') === 'aim', `both balls are live again (${g.shotPhase('a')}, ${g.shotPhase('b')})`);
+  // A ram only counts on your own ball: park B's ball in front of A's cart.
+  const ca = A.cart.body.translation();
+  B.ball.body.setTranslation({ x: ca.x, y: ca.y + 1, z: ca.z + 6 }, true);
+  for (let i = 0; i < 90; i++) { g.setInput('a', input({ throttle: 1 })); g.setInput('b', input()); g.step(); }
+  check((g.rules.strokes.b || 0) === 1 && !g.events.some((e) => e.t === 'hit' && e.ball === 'b'), 'driving into another player\'s ball costs nothing');
+  g.events.length = 0;
+  // The two balls pass through each other.
+  const h = g.course.hole, spot = { x: h.x + 30, z: h.z };
+  for (const p of [A, B]) { g.lockBall(p.ball, false); p.ball.body.setTranslation({ x: spot.x, y: g.course.heightAt(spot.x, spot.z) + 2.5, z: spot.z }, true); p.ball.body.setLinvel({ x: 0, y: 0, z: 0 }, true); }
+  for (let i = 0; i < 20; i++) g.step();
+  const pa = A.ball.body.translation(), pb = B.ball.body.translation();
+  check(Math.hypot(pa.x - pb.x, pa.z - pb.z) < 0.5, `balls do not collide with each other (${Math.hypot(pa.x - pb.x, pa.z - pb.z).toFixed(2)} m apart)`);
+  // Snapshot carries each player's phase and clock.
+  const snap = JSON.parse(JSON.stringify(g.serialize()));
+  const g2 = new Game(COURSES[0], { mode: 'together', authoritative: false });
+  g2.addPlayer('a', 1); g2.addPlayer('b', 2); g2.applyState(snap);
+  check(g2.shotPhase('a') === g.shotPhase('a') && Math.abs(g2.rules.pc.b - g.rules.pc.b) < 0.11, 'snapshot restores per-player shot state');
+  g2.free();
+  // The hole ends only when everyone has holed out.
+  const sink = (p) => { g.lockBall(p.ball, false); p.ball.body.setTranslation({ x: h.x, y: h.y + 1.9, z: h.z }, true); p.ball.body.setLinvel({ x: 0, y: 0, z: 0 }, true); for (let i = 0; i < 15; i++) g.step(); };
+  sink(A);
+  check(g.rules.done.a === 1 && g.rules.phase === 'play', 'first player holed out, hole still in play for the other');
+  sink(B);
+  check(g.rules.done.b === 1 && g.rules.phase === 'done', 'hole ends once everyone is in');
+  g.free();
+}
 console.log(failed ? `${failed} check(s) failed` : 'All checks passed');
 process.exit(failed ? 1 : 0);

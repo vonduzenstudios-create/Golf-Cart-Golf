@@ -16,6 +16,12 @@ const SWATCH = { green: 'linear-gradient(#bfe6ff 45%, #6ec24f 45%)', sky: 'linea
   putt: 'linear-gradient(#aee0ff 40%, #2e9fd8 40% 55%, #2fae58 55% 80%, #c4553f 80%)' };
 
 const WX_ICON = { clear: '☀️', rain: '🌧️', snow: '❄️', wind: '💨', fog: '🌫️' };
+const MODE_NAME = { classic: 'Classic', together: 'Together', chaos: 'Chaos', solo: 'Solo' };
+const MODE_BLURB = {
+  classic: 'Classic: take turns, fewest strokes wins.',
+  together: 'Together: classic stroke play, but everyone plays their own ball at the same time. No collisions.',
+  chaos: 'Chaos: everyone at once, first ball in the hole wins.',
+};
 const weatherSelect = (value, disabled = false) => `<label class="field wxpick">Weather<select class="text" id="wx" ${disabled ? 'disabled' : ''}>${WEATHER_CHOICES.map((c) => `<option value="${c}" ${c === value ? 'selected' : ''}>${WX_ICON[c] ? WX_ICON[c] + ' ' : ''}${esc(choiceName(c))}</option>`).join('')}</select></label>`;
 
 const LIGHT_ICON = { day: '☀️', night: '🌙' };
@@ -145,7 +151,7 @@ export class UI {
       const focused = document.activeElement?.dataset?.code;
       box.innerHTML = rooms.length ? rooms.map((r) => `
         <div class="room">
-          <div class="who"><b>${esc(r.host)}'s room</b><span class="muted">${r.mode === 'chaos' ? 'Chaos' : 'Classic'} · ${esc(courseSetById(r.course).name)} · ${r.state === 'waiting' ? 'Waiting to start' : esc(r.state)}</span></div>
+          <div class="who"><b>${esc(r.host)}'s room</b><span class="muted">${MODE_NAME[r.mode] || 'Classic'} · ${esc(courseSetById(r.course).name)} · ${r.state === 'waiting' ? 'Waiting to start' : esc(r.state)}</span></div>
           <div class="seats" title="Players">${Array.from({ length: r.max }, (_, i) => `<span class="dot" style="background:${i < r.n ? PLAYER_COLORS[i % 4] : 'transparent'}"></span>`).join('')}<b>${r.n}/${r.max}</b></div>
           <button class="btn small" data-code="${esc(r.code)}" aria-label="Join ${esc(r.host)}'s room">Join</button>
         </div>`).join('') : '<p class="muted">No open rooms right now. Create one and it will show up here for everyone.</p>';
@@ -172,8 +178,8 @@ export class UI {
         <div class="code-big">${esc(room.code)}</div>
         <p class="muted" style="text-align:center">${room.private ? 'Private room. Friends open this page, choose Play online, and enter the code.' : 'This room is listed under Play online for anyone to join. Friends can also enter the code.'}</p>
         <ul class="plist">${room.players.map((p) => `<li><span class="dot" style="background:${PLAYER_COLORS[p.slot % 4]}"></span>${esc(p.name)}${p.id === room.host ? ' <span class="muted">host</span>' : ''}${p.id === myId ? ' <span class="muted">(you)</span>' : ''}</li>`).join('')}</ul>
-        <div class="row"><button class="btn small ${room.mode === 'classic' ? 'on' : 'plain'}" data-a="classic" ${host ? '' : 'disabled'}>Classic</button><button class="btn small ${room.mode === 'chaos' ? 'on' : 'plain'}" data-a="chaos" ${host ? '' : 'disabled'}>Chaos</button></div>
-        <p class="muted" style="text-align:center">${room.mode === 'classic' ? 'Classic: take turns, fewest strokes wins.' : 'Chaos: everyone at once, first ball in the hole wins.'}</p>
+        <div class="row"><button class="btn small ${room.mode === 'classic' ? 'on' : 'plain'}" data-a="classic" ${host ? '' : 'disabled'}>Classic</button><button class="btn small ${room.mode === 'together' ? 'on' : 'plain'}" data-a="together" ${host ? '' : 'disabled'}>Together</button><button class="btn small ${room.mode === 'chaos' ? 'on' : 'plain'}" data-a="chaos" ${host ? '' : 'disabled'}>Chaos</button></div>
+        <p class="muted" style="text-align:center">${MODE_BLURB[room.mode] || MODE_BLURB.classic}</p>
         <div class="row">${COURSE_SETS.map((c) => `<button class="btn small ${c.id === courseSetById(room.course).id ? 'on' : 'plain'}" data-course="${c.id}" ${host ? '' : 'disabled'}>${esc(c.name)}</button>`).join('')}</div>
         <p class="muted" style="text-align:center">${esc(courseSetById(room.course).describe)}</p>
         <div class="row">${weatherSelect(cleanChoice(room.weather), !host)}${lightingSelect(cleanLighting(room.lighting), !host)}</div>
@@ -186,7 +192,7 @@ export class UI {
     n.querySelector('#lt').addEventListener('change', (e) => this.actions.setLighting?.(e.target.value));
     this.click(n, '[data-course]', (e, b) => this.actions.setCourse?.(b.dataset.course));
     this.click(n, '[data-a]', (e, b) => ({
-      classic: () => this.actions.setMode('classic'), chaos: () => this.actions.setMode('chaos'), start: () => this.actions.start(), private: () => this.actions.setPrivate(!room.private),
+      classic: () => this.actions.setMode('classic'), chaos: () => this.actions.setMode('chaos'), together: () => this.actions.setMode('together'), start: () => this.actions.start(), private: () => this.actions.setPrivate(!room.private),
       garage: () => this.actions.garage(() => this.actions.backToLobby()), leave: () => this.actions.leave(),
     })[b.dataset.a]());
   }
@@ -307,7 +313,7 @@ export class UI {
     chip.innerHTML = wx ? `${WX_ICON[wx.id] || ''} ${esc(wx.name)}${wx.s > 0 ? ' · <i class="windarrow" id="h-windarrow">↑</i> <span id="h-windspeed"></span>' : ''}` : '';
     this.lastWind = '';
     this.q('h-name').textContent = course.name;
-    this.q('h-sub').textContent = `Hole ${index + 1} of ${total} · Par ${course.par} · ${mode === 'chaos' ? 'Chaos' : mode === 'solo' ? 'Solo' : 'Classic'}`;
+    this.q('h-sub').textContent = `Hole ${index + 1} of ${total} · Par ${course.par} · ${MODE_NAME[mode] || 'Classic'}`;
     this.q('h-overlay').innerHTML = '';
     this.q('h-overlay').style.pointerEvents = 'none';
     this.holeInfo = { index, total, course, mode };
@@ -349,7 +355,7 @@ export class UI {
     this.q('h-boost').style.width = s.boost.toFixed(0) + '%';
     const mine = r.strokes[s.myId] || 0;
     // Throttle text updates to when something changed.
-    const key = [Math.round(s.speed), s.dist === null ? 'x' : Math.round(s.dist), r.phase, r.turn, r.turnPhase, Math.ceil(r.turnClock), JSON.stringify(r.strokes), JSON.stringify(r.done), s.showScores, Math.ceil(s.time), s.players.length].join('|');
+    const key = [Math.round(s.speed), s.dist === null ? 'x' : Math.round(s.dist), r.phase, r.turn, r.turnPhase, Math.ceil(r.turnClock), r.pp && r.pp[s.myId], r.pc && Math.ceil(r.pc[s.myId] || 0), JSON.stringify(r.strokes), JSON.stringify(r.done), s.showScores, Math.ceil(s.time), s.players.length].join('|');
     if (key === this.lastHudKey) return;
     this.lastHudKey = key;
     this.q('h-speed').textContent = `${Math.round(s.speed * 3.6)} km/h`;
@@ -359,6 +365,14 @@ export class UI {
     if (r.phase !== 'play') turn.hidden = true;
     else if (s.mode === 'chaos') { turn.hidden = false; turn.className = 'tc'; const t = Math.ceil(s.time); turn.textContent = `First ball in wins · ${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`; }
     else if (s.mode === 'solo') turn.hidden = true;
+    else if (s.mode === 'together') {
+      // Everyone plays their own ball at once, so the pill shows my own shot clock and how many are still out.
+      const ph = r.pp ? r.pp[s.myId] : null;
+      const left = s.players.filter((p) => !r.done[p.id]).length;
+      const out = left ? ` · ${left} still playing` : '';
+      turn.hidden = false; turn.className = 'tc' + (ph === 'aim' ? ' mine' : '');
+      turn.textContent = r.done[s.myId] ? `You're done${out}` : ph === 'aim' ? `Your shot · ${Math.max(0, Math.ceil(r.pc[s.myId] || 0))}s${out}` : `Ball in play${out}`;
+    }
     else if (r.turn === null || r.turnPhase === 'wait') turn.hidden = true;
     else {
       turn.hidden = false;

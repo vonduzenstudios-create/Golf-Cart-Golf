@@ -147,7 +147,7 @@ class Room {
     this.state = 'playing';
     for (const p of this.clients.values()) { p.queue.length = 0; p.input = null; }
     this.match = new Match({
-      mode: this.clients.size === 1 && this.mode === 'classic' ? 'solo' : this.mode,
+      mode: this.clients.size === 1 && this.mode !== 'chaos' ? 'solo' : this.mode,
       players: [...this.clients.values()].map((p) => ({ id: p.id, slot: p.slot })),
       weather: this.weather,
       lighting: this.lighting,
@@ -215,7 +215,7 @@ wss.on('connection', (ws) => {
       case 'create': {
         if (room) room.leave(ws);
         const r = new Room(newCode());
-        if (m.mode === 'chaos') r.mode = 'chaos';
+        if (m.mode === 'chaos' || m.mode === 'together') r.mode = m.mode;
         if (WEATHER_CHOICES.includes(m.weather)) r.weather = m.weather;
         r.lighting = cleanLighting(m.lighting);
         if (COURSE_SETS.some((s) => s.id === m.course)) r.course = m.course;
@@ -232,7 +232,7 @@ wss.on('connection', (ws) => {
         break;
       }
       case 'mode':
-        if (me && room.host === me.id && room.state === 'lobby' && (m.mode === 'classic' || m.mode === 'chaos')) { room.mode = m.mode; room.broadcast(room.info()); }
+        if (me && room.host === me.id && room.state === 'lobby' && (m.mode === 'classic' || m.mode === 'chaos' || m.mode === 'together')) { room.mode = m.mode; room.broadcast(room.info()); }
         break;
       case 'course':
         if (me && room.host === me.id && room.state === 'lobby' && COURSE_SETS.some((s) => s.id === m.course)) { room.course = m.course; room.broadcast(room.info()); }
