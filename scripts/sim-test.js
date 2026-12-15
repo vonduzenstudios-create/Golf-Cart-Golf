@@ -108,5 +108,42 @@ for (const course of COURSES) {
   check(bHit && g.rules.strokes.b === 1, `second player drove back to their ball and hit it (strokes ${JSON.stringify(g.rules.strokes)})`);
   g.free();
 }
+// Classic: a rolling ball that runs into a waiting ball knocks it away, and the turn waits for both to stop.
+{
+  console.log('Classic mode: ball knocks ball');
+  const course = COURSES[0];
+  const g = new Game(course, { mode: 'classic' });
+  const A = g.addPlayer('a', 1), B = g.addPlayer('b', 2);
+  for (let i = 0; i < 60 * 6 && g.rules.turn !== 'a'; i++) g.step();
+  g.events.length = 0;
+  // Put b's ball 10 m ahead of a's on flat ground, and send a's ball at it as if it had just been rammed.
+  const x = course.tee.x, z = course.tee.z + 30, y = course.heightAt(x, z) + 2.2;
+  B.ball.body.setTranslation({ x, y: course.heightAt(x, z + 10) + 2.2, z: z + 10 }, true);
+  for (let i = 0; i < 30; i++) g.step();
+  g.lockBall(A.ball, false);
+  A.ball.body.setTranslation({ x, y, z }, true);
+  A.ball.body.setLinvel({ x: 0, y: 0, z: 30 }, true);
+  g.rules.turnPhase = 'flight'; g.flightT = 0;
+  const bStart = { ...B.ball.body.translation() };
+  let knock = null, restIds = [], turnAfter = null, bLockedWhileAMoving = true;
+  for (let i = 0; i < 60 * 30 && !turnAfter; i++) {
+    g.step();
+    for (const e of g.events) {
+      if (e.t === 'knock') knock = e;
+      if (e.t === 'rest') restIds.push(e.id);
+      if (e.t === 'turn') turnAfter = e.id;
+    }
+    g.events.length = 0;
+    if (g.rules.turnPhase === 'wait' && !B.ball.locked) bLockedWhileAMoving = false;
+  }
+  const bEnd = B.ball.body.translation();
+  const moved = Math.hypot(bEnd.x - bStart.x, bEnd.z - bStart.z);
+  check(!!knock && knock.id === 'a' && knock.ball === 'b', `ball hit the waiting ball (${JSON.stringify(knock)})`);
+  check(moved > 3, `waiting ball was knocked away (${moved.toFixed(1)} m)`);
+  check(restIds.includes('a') && restIds.includes('b'), `both balls came to rest before the turn ended (${restIds.join(',')})`);
+  check(B.ball.locked && A.ball.locked && bLockedWhileAMoving, 'both balls locked again for the next turn');
+  check(!g.rules.strokes.b, `knocked player was not charged a stroke (${JSON.stringify(g.rules.strokes)})`);
+  g.free();
+}
 console.log(failed ? `${failed} check(s) failed` : 'All checks passed');
 process.exit(failed ? 1 : 0);

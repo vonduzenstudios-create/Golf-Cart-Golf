@@ -190,7 +190,7 @@ export class Game {
     windAt(this.wx, this.tick, this.wind);
     const frozen = this.rules.phase === 'countdown';
     for (const p of this.players.values()) this.stepCart(p.cart, frozen);
-    if (this.rules.phase === 'play') this.detectHits();
+    if (this.rules.phase === 'play') { this.detectHits(); if (this.turnBased) this.detectKnocks(); }
     for (const p of this.players.values()) this.preBall(p.ball);
     for (const { m, body } of this.movers) body.setNextKinematicRotation(qFromAxisAngle(m.axis, moverAngle(m, this.tick)));
     if (this.course.pads) stepPads(this);
@@ -401,6 +401,32 @@ export class Game {
     }
   }
 
+  /**
+   * Ball-into-ball knocks in turn-based modes. Waiting balls are fixed bodies, so a moving ball would bounce off them
+   * like a wall. Just before a moving ball reaches one, wake it up so the physics step pushes it away.
+   */
+  detectKnocks() {
+    const reach = BALL.radius * 2 + 0.15;
+    for (const pa of this.players.values()) {
+      const a = pa.ball;
+      if (a.holed || a.locked) continue;
+      const ap = a.body.translation(), av = a.body.linvel();
+      const look = reach + len(av) * DT * 1.5;
+      for (const pb of this.players.values()) {
+        const b = pb.ball;
+        if (b === a || b.holed || !b.locked) continue;
+        const d = sub(b.body.translation(), ap);
+        const dist = len(d);
+        if (dist > look) continue;
+        // Only when it is heading into the waiting ball, not resting against it or rolling away.
+        if (dist > 1e-4 && dot(av, d) / dist < 0.3) continue;
+        this.lockBall(b, false);
+        b.restT = 0; b.dawdleT = 0;
+        this.events.push({ t: 'knock', id: pa.id, ball: pb.id, v: r3(len(av)), p: [r3(ap.x + d.x / 2), r3(ap.y + d.y / 2), r3(ap.z + d.z / 2)] });
+      }
+    }
+  }
+
   applyHit(c, b, nrm, vc, approach, point) {
     const hv = { x: vc.x, y: 0, z: vc.z };
     const hs = len(hv);
@@ -426,7 +452,7 @@ export class Game {
     c.hitCd = 0.4;
     const r = this.rules;
     r.strokes[c.id] = (r.strokes[c.id] || 0) + 1;
-    if (this.turnBased) { r.turnPhase = 'flight'; this.flightT = 0; this.dawdleT = 0; }
+    if (this.turnBased) { r.turnPhase = 'flight'; this.flightT = 0; b.dawdleT = 0; }
     this.events.push({ t: 'hit', id: c.id, ball: b.id, v: r3(dv), p: [r3(point.x), r3(point.y), r3(point.z)], n: r.strokes[c.id] });
   }
 
@@ -505,7 +531,7 @@ export class Game {
         r.done[pl.id] = 1;
         this.events.push({ t: 'holed', id: pl.id, n: r.strokes[pl.id] || 0 });
         if (!this.turnBased) { r.winner = pl.id; this.finish(); return; }
-        if (r.turn === pl.id) this.endTurn();
+        // The flight check below ends the turn once any balls it knocked have stopped too.
         continue;
       }
       // Into the water? No penalty: it sinks, slows down and is played from where it stops.
@@ -516,10 +542,10 @@ export class Game {
       if (p.y < c.killY) {
         this.events.push({ t: 'oob', id: pl.id, water: 0, p: [r3(p.x), r3(p.y), r3(p.z)] });
         if (this.turnBased) {
-          r.strokes[pl.id] = (r.strokes[pl.id] || 0) + 1;
+          // Only the shooter pays a stroke. A ball knocked off the course by someone else just goes back where it was.
+          if (r.turn === pl.id) r.strokes[pl.id] = (r.strokes[pl.id] || 0) + 1;
           b.body.setTranslation(b.lastRest, true);
           this.lockBall(b, true);
-          if (r.turn === pl.id) this.endTurn();
         } else {
           b.body.setTranslation({ x: b.safe.x, y: b.safe.y + 0.5, z: b.safe.z }, true);
           b.body.setLinvel({ x: 0, y: 0, z: 0 }, true);
@@ -549,17 +575,22 @@ export class Game {
       this.flightT += DT;
       const pl = this.players.get(r.turn);
       if (!pl) { this.endTurn(); return; }
-      const b = pl.ball;
-      // Rolling back and forth in a hollow, or trickling down a long slope, also counts as stopped after a moment.
-      const slow = (b.grounded || b.sub > 0.3) && len(b.body.linvel()) < BALL.dawdleSpeed;
-      this.dawdleT = slow ? this.dawdleT + DT : 0;
-      if (!b.holed && !b.locked && (b.restT > BALL.restTime + 0.1 - HALF || this.dawdleT > BALL.dawdleTime || this.flightT > RULES.flightTimeout)) {
-        const p = b.body.translation();
-        b.lastRest = { x: p.x, y: p.y, z: p.z };
-        this.lockBall(b, true);
-        this.events.push({ t: 'rest', id: pl.id, d: r3(this.distToHole(b)) });
-        this.endTurn();
+      // Every moving ball has to stop: the shot itself, and any ball it knocked (or that one knocked on).
+      // A ball that stops is locked where it lies, and the turn ends once the shooter's ball and all knocked balls are still.
+      for (const q of this.sorted()) {
+        const b = q.ball;
+        if (b.holed || b.locked) continue;
+        // Rolling back and forth in a hollow, or trickling down a long slope, also counts as stopped after a moment.
+        const slow = (b.grounded || b.sub > 0.3) && len(b.body.linvel()) < BALL.dawdleSpeed;
+        b.dawdleT = slow ? (b.dawdleT || 0) + DT : 0;
+        if (b.restT > BALL.restTime + 0.1 - HALF || b.dawdleT > BALL.dawdleTime || this.flightT > RULES.flightTimeout) {
+          const p = b.body.translation();
+          b.lastRest = { x: p.x, y: p.y, z: p.z };
+          this.lockBall(b, true);
+          this.events.push({ t: 'rest', id: q.id, d: r3(this.distToHole(b)), knocked: q.id !== pl.id ? 1 : 0 });
+        }
       }
+      if (r.phase === 'play' && r.turnPhase === 'flight' && this.sorted().every((q) => q.ball.holed || q.ball.locked)) this.endTurn();
     }
   }
 
