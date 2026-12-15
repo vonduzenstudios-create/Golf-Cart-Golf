@@ -206,6 +206,8 @@ export class GameView {
         break;
       }
       case 'turn':
+        // Together: every ball comes back to life on its own; the ready cue and the shot pill say so.
+        if (g.together) break;
         if (mine) { if (g.mode !== 'solo') this.hud.toast('Your turn! Drive to your ball', 'big'); }
         else this.hud.toast(`${this.nameOf(e.id)}'s turn`, 'small');
         break;
@@ -264,11 +266,11 @@ export class GameView {
     const mine = g.players.get(s.myId);
     const alpha = s.alpha;
     const rules = g.rules;
-    const myTurn = g.turnBased && rules.turn === s.myId;
+    const myPhase = g.shotPhase(s.myId);
     const playing = rules.phase === 'play';
     // My ball is in the air or rolling after my hit. The camera follows it by default; the cam button flips
     // between the ball and the cart at any time, in flight or not.
-    const flight = !!(myTurn && playing && rules.turnPhase === 'flight' && mine && !mine.ball.holed);
+    const flight = !!(myPhase === 'flight' && playing && mine && !mine.ball.holed);
     // Driving while the camera follows the ball glides it back to the cart. The hit itself is a ram, so the
     // controls held through it don't count: the player has to let go first, then any new input brings the cart
     // back. If they pick the ball again with the cam button, that choice sticks for the rest of the flight.
@@ -324,14 +326,15 @@ export class GameView {
         bv.marker.visible = true;
         bv.marker.position.copy(bv.root.position); bv.marker.position.y += BALL.radius + 1.6 + Math.sin(this.time * 4) * 0.25;
         bv.marker.rotation.y = this.time * 2;
-        const active = g.turnBased ? rules.turn === e.id : true;
+        const active = g.shotPhase(e.id) !== 'off';
         bv.marker.scale.setScalar(e.id === s.myId ? 1.3 : active ? 0.9 : 0.6);
       }
       // Shot status ring, halo and beam. Chaos has no turns, so every ball is always live and gets none.
       let state = 'none';
       if (g.turnBased && playing && !p.ball.holed) {
-        if (rules.turn !== e.id || rules.turnPhase === 'wait') state = 'locked';
-        else if (rules.turnPhase === 'flight') state = 'moving';
+        const ph = g.shotPhase(e.id);
+        if (ph === 'off' || ph === 'wait') state = 'locked';
+        else if (ph === 'flight') state = 'moving';
         else state = p.cart.armed ? 'ready' : 'blocked';
       }
       if (state !== 'none' && state !== 'moving') {
@@ -346,7 +349,7 @@ export class GameView {
     }
 
     // Aim chevrons: on my turn, point from my ball to the hole.
-    this.aim.visible = !!(myTurn && rules.turnPhase === 'aim' && playing && me && mine && !mine.ball.holed);
+    this.aim.visible = !!(myPhase === 'aim' && playing && me && mine && !mine.ball.holed);
     if (this.aim.visible) {
       const bp = me.ballView.root.position;
       this.aim.position.set(bp.x, bp.y - BALL.radius + 0.25, bp.z);
@@ -399,7 +402,7 @@ export class GameView {
     else if (state === 'blocked') text = 'Back away from your ball to line up';
     else if (state === 'moving') text = flight && !this.watchBall ? `Ball in motion · ${camKey}: watch it` : `Ball in motion · ${camKey}: back to your cart`;
     else if (state === 'locked') {
-      const other = rules.turn !== this.session.myId && rules.turnPhase !== 'wait';
+      const other = !g.together && rules.turn !== this.session.myId && rules.turnPhase !== 'wait';
       text = other ? `Wait for ${this.nameOf(rules.turn)} to play` : 'Ball stopped. Get ready…';
     }
     this.hud.setShot(state, text);
