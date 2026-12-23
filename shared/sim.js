@@ -7,6 +7,7 @@ import { clamp, add, sub, scale, dot, cross, len, norm, addScaled, qRotate, qCon
 import { buildTerrain } from './terrain.js';
 import { propSolids } from './courses/index.js';
 import { stepPads } from './pads.js';
+import { stepPortals } from './portals.js';
 import { WATER, makeWeather, windAt, cartEnv, cartFluid, ballFluid, windSpeedScale, windSideKick, waterLevel } from './weather.js';
 
 let ready = null;
@@ -28,7 +29,21 @@ const r4 = (n) => Math.round(n * 10000) / 10000;
 const HALF = DT / 2;
 
 /** Angle of a spinning course part (see course.movers) at a simulation tick. Ticks may be fractional for visuals. */
-export const moverAngle = (m, tick) => (m.phase || 0) + m.spin * tick * DT;
+export const moverAngle = (m, tick) => (m.swing ? (m.phase || 0) + m.swing * Math.sin((tick * DT * Math.PI * 2) / m.period + (m.offset || 0) * Math.PI * 2) : (m.phase || 0) + (m.spin || 0) * tick * DT);
+/**
+ * Where a course part is at a simulation tick. Parts with `slide: { x, y, z }` travel that far from their home and
+ * back every `period` seconds, starting `offset` (0..1) of the way through: smoothly, or as a `piston` that waits,
+ * shoots out, holds and draws back slowly.
+ */
+export function moverPos(m, tick) {
+  if (!m.slide) return { x: m.x, y: m.y, z: m.z };
+  const u = (((tick * DT) / m.period + (m.offset || 0)) % 1 + 1) % 1;
+  const ease = (k) => k * k * (3 - 2 * k);
+  const k = !m.piston ? 0.5 - 0.5 * Math.cos(u * Math.PI * 2)
+    : u < 0.4 ? 0 : u < 0.5 ? ease((u - 0.4) / 0.1) : u < 0.65 ? 1 : 1 - ease((u - 0.65) / 0.35);
+  return { x: m.x + m.slide.x * k, y: m.y + m.slide.y * k, z: m.z + m.slide.z * k };
+}
+const NO_AXIS = { x: 0, y: 1, z: 0 };
 
 const terrainCache = new Map();
 export function terrainFor(course) {
@@ -59,7 +74,7 @@ export class Game {
     this.flightT = 0;
     this.dawdleT = 0;
 
-    const world = (this.world = new RAPIER.World({ x: 0, y: GRAVITY, z: 0 }));
+    const world = (this.world = new RAPIER.World({ x: 0, y: GRAVITY * (course.gravity ?? 1), z: 0 }));
     world.timestep = DT;
     const terrain = terrainFor(course);
     const tb = world.createRigidBody(RAPIER.RigidBodyDesc.fixed());
@@ -84,7 +99,8 @@ export class Game {
     }
     // Moving parts (e.g. windmill sails): kinematic bodies posed from the tick, so every side agrees.
     this.movers = (course.movers || []).map((m) => {
-      const body = world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(m.x, m.y, m.z).setRotation(qFromAxisAngle(m.axis, moverAngle(m, 0))));
+      const at = moverPos(m, 0);
+      const body = world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(at.x, at.y, at.z).setRotation(qFromAxisAngle(m.axis || NO_AXIS, moverAngle(m, 0))));
       for (const b of m.boxes) {
         world.createCollider(RAPIER.ColliderDesc.cuboid(b.hx, b.hy, b.hz).setTranslation(b.x, b.y, b.z).setRotation(b.q || { x: 0, y: 0, z: 0, w: 1 })
           .setFriction(0.6).setRestitution(0.45).setCollisionGroups(tg), body);
@@ -209,8 +225,12 @@ export class Game {
     for (const p of this.players.values()) this.stepCart(p.cart, frozen);
     if (this.rules.phase === 'play') { this.detectHits(); if (this.turnBased && !this.together) this.detectKnocks(); }
     for (const p of this.players.values()) this.preBall(p.ball);
-    for (const { m, body } of this.movers) body.setNextKinematicRotation(qFromAxisAngle(m.axis, moverAngle(m, this.tick)));
+    for (const { m, body } of this.movers) {
+      body.setNextKinematicRotation(qFromAxisAngle(m.axis || NO_AXIS, moverAngle(m, this.tick)));
+      if (m.slide) body.setNextKinematicTranslation(moverPos(m, this.tick));
+    }
     if (this.course.pads) stepPads(this);
+    if (this.course.portals) stepPortals(this);
     this.world.step();
     for (const p of this.players.values()) this.postBall(p.ball);
     if (this.authoritative) this.stepRules();
@@ -264,6 +284,9 @@ export class Game {
 
     if (grounded) {
       n = norm(n);
+      // On a conveyor belt the wheels grip a moving floor: drive relative to it, then add its speed back.
+      const belt = course.belt ? course.belt(p.x, p.z) : null;
+      if (belt) { v.x -= belt.x; v.z -= belt.z; }
       const f = norm(sub(fwd, scale(n, dot(fwd, n))));
       const r = cross(f, n);
       let vf = dot(v, f), vr = dot(v, r);
@@ -289,6 +312,7 @@ export class Game {
       vr = (vr + windSideKick(this.wind, r)) * (1 - Math.min(1, grip));
       if (frozen) vr *= 0.8;
       v = add(add(scale(f, vf), scale(r, vr)), scale(n, vn));
+      if (belt) { v.x += belt.x; v.z += belt.z; }
 
       const sp = Math.abs(vf);
       const rate = (CART.turnLow + (CART.turnHigh - CART.turnLow) * clamp(sp / CART.boostSpeed, 0, 1)) * (inp.brake ? 1.45 : 1);
@@ -741,7 +765,10 @@ export class Game {
 
   applyState(s) {
     this.tick = s.k;
-    for (const { m, body } of this.movers) body.setRotation(qFromAxisAngle(m.axis, moverAngle(m, this.tick)), false);
+    for (const { m, body } of this.movers) {
+      body.setRotation(qFromAxisAngle(m.axis || NO_AXIS, moverAngle(m, this.tick)), false);
+      if (m.slide) body.setTranslation(moverPos(m, this.tick), false);
+    }
     for (const a of s.c) {
       const p = this.players.get(a[0]);
       if (!p) continue;
