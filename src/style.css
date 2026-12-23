@@ -4,7 +4,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #1b2a3a; col
 canvas { filter: var(--gcg-grade, none); }
 #ui { position: fixed; inset: 0; pointer-events: none; user-select: none; }
 #ui > * { pointer-events: none; }
-.screen { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; pointer-events: auto !important; background: radial-gradient(ellipse at center, rgba(10, 20, 40, 0.15), rgba(10, 20, 40, 0.55)); padding: 16px; box-sizing: border-box; overflow-y: auto; }
+.screen { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: safe center; gap: 14px; pointer-events: auto !important; background: radial-gradient(ellipse at center, rgba(10, 20, 40, 0.15), rgba(10, 20, 40, 0.55)); padding: 16px; box-sizing: border-box; overflow-y: auto; }
 .screen.clear { background: none; }
 .logo { font-size: clamp(40px, 9vw, 104px); font-weight: 900; line-height: 0.9; text-align: center; color: var(--paper); letter-spacing: 1px; -webkit-text-stroke: 3px var(--ink); paint-order: stroke fill; text-shadow: 0 6px 0 var(--ink), 0 10px 0 rgba(0, 0, 0, 0.25); transform: rotate(-3deg); margin-bottom: 8px; }
 .logo span { color: var(--yellow); }

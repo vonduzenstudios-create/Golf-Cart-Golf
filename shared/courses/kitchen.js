@@ -86,7 +86,7 @@ const path = [[0, 0], [0, 118], [-4.5, 130], [-4.5, 152], [0, 170], [0, 186]];
 const cartPath = [[0, 0], [0, 22], [14, 30], [15, 40], [9, 48], [-4, 57], [-3, 66], [0, 76], [0, 122], [-4.5, 130], [-4.5, 152], [0, 168], [0, 180]];
 
 export default {
-  id: 'kitchen', name: 'Kitchen Counter', par: 3, theme: 'household', music: 'green', decor: 'kitchen',
+  id: 'kitchen', name: 'Kitchen Counter', par: 4, theme: 'household', music: 'green', decor: 'kitchen',
   describe: 'Breakfast at toy scale. Dodge the spills, climb the chopping board over the sink and go through the toaster to the plate.',
   look: {
     sky: ['#fff4dc', '#ffe9c4', '#f6d8a8'], fog: ['#ffe9c4', 320, 1100], sun: '#ffe9bd', sunDir: [-0.55, 0.8, -0.25], hemi: ['#fff3dc', '#c79a6a', 1.1], sunI: 2.0,

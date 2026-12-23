@@ -11,6 +11,7 @@ const kit = solidsKit();
 const BASIN = { hw: 18, z0: -24, z1: 14, h: 12 };
 const TOWEL = { hw: 13, z0: 14, z1: 54 };
 const TRAY = { x: hole.x, z: hole.z, r: 24, depth: 2.4 };
+const WHIRL = { r: 15 }; // the water circling the drain
 const trayR = (x, z) => Math.hypot(x - TRAY.x, z - TRAY.z);
 
 // The tiled lane: straight on from the towel, then a right turn to the shower.
@@ -28,6 +29,7 @@ function heightAt(x, z) {
 function surfaceAt(x, z) {
   if (onBasin(x, z)) return z > -16 && Math.abs(x) < 14 ? SURF.TEE : SURF.ROCK;
   if (onTowel(x, z)) return SURF.FAIRWAY;
+  if (trayR(x, z) < WHIRL.r) return SURF.MILK; // shallow running water drags the same way
   if (trayR(x, z) < TRAY.r) return SURF.GREEN;
   if (suds.some((b) => blobDist(b, x, z) < 0)) return SURF.ICE;
   return SURF.PATH;
@@ -46,10 +48,11 @@ for (let i = 0; i < 10; i++) {
   const y0 = heightAt(0, z0 + 0.01), y1 = heightAt(0, z1 - 0.01), pitch = Math.atan2(y0 - y1, z1 - z0);
   for (const s of [-1, 1]) kit.decks.push({ x: s * (TOWEL.hw + 0.3), y: (y0 + y1) / 2 + 0.7, z: (z0 + z1) / 2, yaw: 0, pitch, hx: 0.7, hy: 1, hz: (z1 - z0) / 2 / Math.cos(pitch) + 0.1, kind: 'fold' });
 }
-// Rolled flannels line the tiles; the last leg stops where it meets the shower.
+// Rolled flannels line the tiles; the last leg stops at the shower kerb.
 const roll = { kind: 'flannel', h: 2.4, t: 2 };
-for (const [a, b] of [[0, 1], [1, 2], [4, 5], [5, 6], [6, 7]]) kit.wall(...LANE[a], ...LANE[b], roll);
-kit.wall(LANE[2][0], LANE[2][1], LANE[3][0] + 3, LANE[3][1] - 3.6, roll);
+for (const [a, b] of [[0, 1], [1, 2], [5, 6], [6, 7]]) kit.wall(...LANE[a], ...LANE[b], roll);
+kit.wall(...LANE[2], -15.5, 146.3, roll);
+kit.wall(...LANE[5], -32.2, 122, roll);
 // The shower's kerb, open towards the lane.
 const kerb = [];
 for (let i = 0; i < 48; i++) {
@@ -89,13 +92,12 @@ const movers = [{
   boxes: [{ x: 0, y: 1.5, z: 0, hx: 0.9, hy: 0.9, hz: BRUSH.len }, { x: 0, y: 1.7, z: BRUSH.len - 2.2, hx: 1.3, hy: 1.3, hz: 2.4 }],
 }];
 
-// Water round the drain: a ball inside the whirlpool is swept round and in.
-const WHIRL = { r: 15 };
+// A ball inside the whirlpool is swept round and in.
 function ballPush(x, z) {
   if (Math.abs(x) < TOWEL.hw && z > TOWEL.z0 + 2 && z < TOWEL.z1) return { x: 0, z: 1, a: 9, max: 16 }; // nothing stops on the wet towel
   const dx = TRAY.x - x, dz = TRAY.z - z, r = Math.hypot(dx, dz);
   if (r > WHIRL.r || r < 0.5) return null;
-  const ux = dx / r, uz = dz / r, k = 0.35 + 0.35 * (r / WHIRL.r), n = Math.hypot(1, k);
+  const ux = dx / r, uz = dz / r, k = r < 7 ? 0 : 0.7, n = Math.hypot(1, k);
   return { x: (ux - uz * k) / n, z: (uz + ux * k) / n, a: 26, max: 9 };
 }
 
@@ -114,7 +116,7 @@ export default {
       if (s === SURF.PATH || s === SURF.ICE) return polyDist(x, z, LANE) < 0 ? tile('#7cc4d2', '#a9dde6') : tile('#dcebee', '#f3f8f9');
       if (s === SURF.FAIRWAY) return Math.floor(z / 4) & 1 ? '#ff9eb0' : '#fff0f2';
       if (s === SURF.TEE) return '#ffc9d3';
-      if (s === SURF.GREEN) return Math.floor(trayR(x, z) / 4) & 1 ? '#d3e6ee' : '#edf6fa';
+      if (s === SURF.GREEN || s === SURF.MILK) return Math.floor(trayR(x, z) / 4) & 1 ? '#d3e6ee' : '#edf6fa';
       return null;
     },
     swatch: 'linear-gradient(#cdeaf2 42%, #ff9eb0 42% 55%, #7cc4d2 55% 82%, #ffd23f 82%)',

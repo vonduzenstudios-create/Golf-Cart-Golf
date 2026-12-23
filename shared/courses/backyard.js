@@ -35,7 +35,7 @@ function heightAt(x, z) {
   return y;
 }
 function surfaceAt(x, z) {
-  if (poolDist(x, z) < 0.8) return SURF.ROCK;
+  if (poolDist(x, z) < 0) return SURF.ROCK;
   if (molehills.some((m) => Math.hypot(x - m.x, z - m.z) < m.r)) return SURF.PATH;
   if (Math.hypot(x - hole.x, z - hole.z) < greenR) return SURF.GREEN;
   if (Math.abs(x) < 12 && z > -16 && z < 6) return SURF.TEE;
@@ -103,6 +103,8 @@ function ballPush(x, z, tick = 0) {
 // ------------------------------------------------------------------ garden dressing
 const pots = [[-24, 12, 4.4], [-28, 96, 5], [90, 100, 4.6], [34, 24, 4.2], [94, 158, 5]].map(([x, z, r]) => ({ x, z, r, y: heightAt(x, z) }));
 for (const p of pots) kit.cyl(p.x, p.z, p.r, p.r * 1.7, { y: p.y - 0.5 });
+const basket = { x: 94, z: 138, r: 8, hx: 6, hy: 4, hz: 4.5, y: heightAt(94, 138) };
+kit.box(basket.x - 6, basket.x + 6, basket.y - 1, basket.y + 8, basket.z - 4.5, basket.z + 4.5);
 const ladybird = { x: 21, z: 14, r: 3, y: heightAt(21, 14) };
 kit.ball(ladybird.x, ladybird.y + 1, ladybird.z, ladybird.r);
 const rng = mulberry32(909), props = [];
@@ -111,7 +113,7 @@ function scatter(kind, n, s0, s1, min, pad) {
   for (let i = 0; i < n * 40 && placed < n; i++) {
     const x = YARD.x0 + 4 + rng() * (YARD.x1 - YARD.x0 - 8), z = YARD.z0 + 4 + rng() * (YARD.z1 - YARD.z0 - 8);
     if (Math.min(laneDist(x, z), poolDist(x, z)) < min || props.some((p) => Math.hypot(p.x - x, p.z - z) < pad)) continue;
-    if ([...pots, ladybird].some((p) => Math.hypot(p.x - x, p.z - z) < p.r + 3)) continue;
+    if ([...pots, basket, ladybird].some((p) => Math.hypot(p.x - x, p.z - z) < p.r + 3)) continue;
     props.push({ kind, x, z, y: heightAt(x, z) - 0.1, s: s0 + rng() * (s1 - s0), rot: rng() * 6.28, v: Math.floor(rng() * 1000) });
     placed++;
   }
@@ -142,5 +144,5 @@ export default {
   length: Math.round(polyLen(path)), bounds: { minX: YARD.x0 - 2, maxX: YARD.x1 + 2, minZ: YARD.z0 - 2, maxZ: YARD.z1 + 2 }, cell: 2,
   tee, hole: { ...hole, y: heightAt(hole.x, hole.z) }, killY: -30, path, cartPath,
   heightAt, surfaceAt, maskAt, terrainMaskAt: maskAt, ...pools(waters), props, decks: kit.decks, solids: kit.solids, ballPush,
-  yard: YARD, pool: POOL, hoseRuns: runs, hoseR: HOSE_R, gnomes, sprinkler: SPRINKLER, sprinklerAngle, pots, ladybird, molehills, inPlay,
+  yard: YARD, pool: POOL, hoseRuns: runs, hoseR: HOSE_R, gnomes, sprinkler: SPRINKLER, sprinklerAngle, pots, basket, ladybird, molehills, inPlay,
 };

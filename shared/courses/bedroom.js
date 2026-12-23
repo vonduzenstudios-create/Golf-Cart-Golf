@@ -1,7 +1,7 @@
 // Kid's Bedroom: lights out, night-light on. Zigzag through the building bricks on the play mat, time your shot across
 // the toy railway (the train really is going round), then hit the glow stars to fly up the storybook and onto the bed.
 import { SURF } from '../constants.js';
-import { polyLen, polyDist, rectDist, solidsKit, DRY } from './household.js';
+import { polyLen, polyDist, solidsKit, DRY } from './household.js';
 
 const tee = { x: 0, z: 0 }, hole = { x: 20, z: 186 };
 const ROOM = { x0: -78, x1: 82, z0: -48, z1: 208 };
