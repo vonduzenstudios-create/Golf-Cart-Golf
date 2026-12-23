@@ -8,6 +8,7 @@ import { buildTerrain } from './terrain.js';
 import { propSolids } from './courses/index.js';
 import { stepPads } from './pads.js';
 import { stepPortals } from './portals.js';
+import { postCollider, stepKickers } from './posts.js';
 import { WATER, makeWeather, windAt, cartEnv, cartFluid, ballFluid, windSpeedScale, windSideKick, waterLevel } from './weather.js';
 
 let ready = null;
@@ -28,8 +29,17 @@ const r4 = (n) => Math.round(n * 10000) / 10000;
 // limit below is moved half a tick off the tick: both sides always agree which tick crosses it.
 const HALF = DT / 2;
 
-/** Angle of a spinning course part (see course.movers) at a simulation tick. Ticks may be fractional for visuals. */
-export const moverAngle = (m, tick) => (m.swing ? (m.phase || 0) + m.swing * Math.sin((tick * DT * Math.PI * 2) / m.period + (m.offset || 0) * Math.PI * 2) : (m.phase || 0) + (m.spin || 0) * tick * DT);
+/**
+ * Angle of a spinning course part (see course.movers) at a simulation tick. Ticks may be fractional for visuals.
+ * A part with a `flick` angle rests at its phase and, once every `period` seconds, whips out to that angle and back
+ * within the first `duty` (0..1) of the period: a pinball flipper.
+ */
+export const moverAngle = (m, tick) => {
+  if (!m.flick) return swingAngle(m, tick);
+  const u = (((tick * DT) / m.period + (m.offset || 0)) % 1 + 1) % 1;
+  return (m.phase || 0) + (u < m.duty ? m.flick * Math.sin((u / m.duty) * Math.PI) : 0);
+};
+const swingAngle = (m, tick) => (m.swing ? (m.phase || 0) + m.swing * Math.sin((tick * DT * Math.PI * 2) / m.period + (m.offset || 0) * Math.PI * 2) : (m.phase || 0) + (m.spin || 0) * tick * DT);
 /**
  * Where a course part is at a simulation tick. Parts with `slide: { x, y, z }` travel that far from their home and
  * back every `period` seconds, starting `offset` (0..1) of the way through: smoothly, or as a `piston` that waits,
@@ -96,6 +106,7 @@ export class Game {
       else desc = RAPIER.ColliderDesc.cuboid(s.hx, s.hy, s.hz).setRotation(qYaw(s.yaw || 0));
       world.createCollider(desc.setTranslation(s.x, s.y, s.z).setFriction(0.5).setRestitution(0.5).setCollisionGroups(tg), tb);
     }
+    for (const p of course.posts || []) world.createCollider(postCollider(RAPIER, p).setFriction(0.3).setRestitution(0.5).setCollisionGroups(tg), tb);
     // Moving parts (e.g. windmill sails): kinematic bodies posed from the tick, so every side agrees.
     this.movers = (course.movers || []).map((m) => {
       const at = moverPos(m, 0);
@@ -107,6 +118,7 @@ export class Game {
       return { m, body };
     });
     this.solids = course.props.flatMap((p) => propSolids(p).map((s) => ({ x: s.x, z: s.z, r: (s.r || Math.max(s.hx, s.hz)) + 1.5 })));
+    for (const p of course.posts || []) if (p.x2 === undefined) this.solids.push({ x: p.x, z: p.z, r: p.r + 1.5 });
   }
 
   free() { this.world.free(); }
@@ -230,6 +242,7 @@ export class Game {
     }
     if (this.course.pads) stepPads(this);
     if (this.course.portals) stepPortals(this);
+    if (this.course.posts) stepKickers(this);
     this.world.step();
     for (const p of this.players.values()) this.postBall(p.ball);
     if (this.authoritative) this.stepRules();
@@ -508,8 +521,8 @@ export class Game {
     let { sub, spin } = ballFluid(this.wx, c, p, v, b.grounded, drag, this.wind);
     b.sub = sub;
     if (!b.grounded && !sub && !this.wind.s && !this.wx.ball.air) return;
-    if (b.grounded && c.ballPush) {
-      // Speed strips (e.g. the run-up to a loop): push the ball along up to a target speed.
+    if ((b.grounded || sub > 0.3) && c.ballPush) {
+      // Speed strips (e.g. the run-up to a loop) and currents under a floating ball: push the ball along up to a target speed.
       const push = c.ballPush(p.x, p.z);
       if (push) {
         const along = v.x * push.x + v.z * push.z;

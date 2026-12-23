@@ -1,6 +1,6 @@
 # Golf Cart Golf
 
-Rocket League-style golf in the browser. Drive a golf cart into a giant golf ball and get it in the hole. Two courses: **Hickory Hollow**, a nine-hole par-36 parkland course laid out like a real front nine, and **Fun Park**, the original three holes (Classic Green, Sky Islands, Christmas Land). Solo play, and online multiplayer for 2 to 4 players; the host picks the course in the lobby.
+Rocket League-style golf in the browser. Drive a golf cart into a giant golf ball and get it in the hole. Three courses: **Hickory Hollow**, a nine-hole par-36 parkland course laid out like a real front nine, **Mini Golf**, themed putt-putt holes with moving obstacles (windmill, pirate cove, carnival, pinball machine, skate park, water park and more), and **Fun Park**, the original three holes (Classic Green, Sky Islands, Christmas Land). Solo play, and online multiplayer for 2 to 4 players; the host picks the course in the lobby.
 
 - **Classic:** take turns. Every ram is a stroke, the farthest ball plays next once the last one has stopped, and the fewest strokes wins.
 - **Together:** classic stroke play, but everyone plays their own ball at the same time. Carts and balls pass straight through each other, each player has their own shot clock, and the hole ends once everyone has holed out.
