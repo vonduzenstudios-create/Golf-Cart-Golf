@@ -7,6 +7,10 @@ import neon from './neon.js';
 import candy, { candySolids } from './candy.js';
 import haunted from './haunted.js';
 import windmill from './windmill.js';
+import volcano from './volcano.js';
+import reef from './reef.js';
+import crystal from './crystal.js';
+import dino from './dino.js';
 import factory from './factory.js';
 import lab from './lab.js';
 import rooftops from './rooftops.js';
@@ -14,16 +18,16 @@ import moonbase from './moonbase.js';
 import { NATURE } from '../nature-data.js';
 
 // Every hole in the game. Matches refer to holes by their index here, so only append.
-export const COURSES = [classic, sky, xmas, ...HOLLOW, pirate, neon, candy, haunted, windmill, factory, lab, rooftops, moonbase];
+export const COURSES = [classic, sky, xmas, ...HOLLOW, pirate, neon, candy, haunted, windmill, volcano, reef, crystal, dino, factory, lab, rooftops, moonbase];
 // Mini golf holes, one file each.
-const MINIGOLF = [windmill, pirate, neon, candy, haunted, factory, lab, rooftops, moonbase];
+const MINIGOLF = [windmill, pirate, neon, candy, haunted, volcano, reef, crystal, dino, factory, lab, rooftops, moonbase];
 export const courseById = (id) => COURSES.find((c) => c.id === id) || COURSES[0];
 
 // Courses you can pick: a run of holes played in order.
 const idx = (list) => list.map((c) => COURSES.indexOf(c));
 export const COURSE_SETS = [
   { id: 'hollow', name: 'Hickory Hollow', describe: 'Nine parkland holes, par 36: doglegs, creeks, lakes, a quarry and a peninsula green.', holes: idx(HOLLOW) },
-  { id: 'minigolf', name: 'Mini Golf', describe: 'Themed mini golf holes with bumpers, ramps, bridges, a windmill, a loop-the-loop and water features.', holes: idx(MINIGOLF) },
+  { id: 'minigolf', name: 'Mini Golf', describe: 'Themed mini golf holes with bumpers, ramps, bridges, a windmill, a loop-the-loop, a volcano, a coral reef, a crystal cave and dinosaurs.', holes: idx(MINIGOLF) },
   { id: 'demo', name: 'Fun Park', describe: 'The original three: Classic Green, Sky Islands and Christmas Land.', holes: idx([classic, sky, xmas]) },
 ];
 export const courseSetById = (id) => COURSE_SETS.find((s) => s.id === id) || COURSE_SETS[0];
@@ -31,6 +35,8 @@ export const courseSetById = (id) => COURSE_SETS.find((s) => s.id === id) || COU
 // Static collider primitives for a prop. Decorative kinds return nothing.
 export function propSolids(p) {
   const s = p.s || 1;
+  // A prop can carry its own collider (world position, already scaled).
+  if (p.solid) return [p.solid];
   const candyOwn = candySolids(p);
   if (candyOwn) return candyOwn;
   // Nature models: the collider was measured from the mesh when the pack was converted.
