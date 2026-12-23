@@ -59,9 +59,9 @@ const start = (extra) => {
   for (const speed of [20, 64]) {
     const { g, p } = start({ portals });
     p.ball.body.setTranslation({ x: 1, y: 1.85, z: 0 }, true); p.ball.body.setLinvel({ x: 0, y: 0, z: speed }, true);
-    let ev = null, v = null;
-    for (let t = 0; t < 240 && !ev; t++) { g.step(); ev = g.events.find((e) => e.t === 'portal'); g.events.length = 0; v = p.ball.body.linvel(); }
-    check(!!ev && v.x > speed * 0.6 && Math.abs(v.z) < 1, `a ball at ${speed} m/s went through the teleporter and came out sideways (${v.x.toFixed(1)} m/s)`);
+    let ev = null, v = null, was = 0;
+    for (let t = 0; t < 240 && !ev; t++) { was = p.ball.body.linvel().z; g.step(); ev = g.events.find((e) => e.t === 'portal'); g.events.length = 0; v = p.ball.body.linvel(); }
+    check(!!ev && Math.abs(v.x - was) < 1.5 && Math.abs(v.z) < 1, `a ball at ${speed} m/s went through the teleporter and came out sideways (${v.x.toFixed(1)} m/s)`);
     g.free();
   }
 }
