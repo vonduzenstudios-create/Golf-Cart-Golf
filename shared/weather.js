@@ -62,8 +62,8 @@ export const COURSE_WEATHER = {
 
 /** Snow only falls on holes that are already snowy. On grass it turned the whole course a flat white. */
 export const SNOW_COURSES = new Set(['christmas']);
-/** Holes with no open sky, such as a cave, the sea bed or a pinball machine: no rain, snow or wind, whatever the host picks. */
-export const SHELTERED_COURSES = new Set(['reef', 'crystal', 'pinball']);
+/** Holes with no open sky, such as a cave, a lab, the sea bed, the Moon or a pinball machine: no rain, snow or wind, whatever the host picks. */
+export const SHELTERED_COURSES = new Set(['reef', 'crystal', 'pinball', 'lab', 'moonbase']);
 export const allowsWeather = (id, courseId) => (id !== 'snow' || SNOW_COURSES.has(courseId)) && (!SHELTERED_COURSES.has(courseId) || id === 'clear' || id === 'fog');
 
 // Water. Lakes are no longer out of bounds: carts sink and drive along the bed, the giant hollow balls float.
