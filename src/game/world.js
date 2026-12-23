@@ -92,6 +92,7 @@ function nightOf(base) {
   return {
     ...base, night: true, sky: NIGHT_MOON.sky, fog: NIGHT_MOON.fog, sun: NIGHT_MOON.sun, sunI: base.sunI * NIGHT_MOON.sunI,
     hemi: [NIGHT_MOON.hemi[0], NIGHT_MOON.hemi[1], base.hemi[2] * NIGHT_MOON.hemi[2]], cliff: dark(base.cliff, 0.8),
+    tint: base.tint && ((x, z, s) => { const c = base.tint(x, z, s); return c && dark(c); }),
     clouds: { ...base.clouds, color: NIGHT_MOON.clouds }, surf,
   };
 }
@@ -123,10 +124,13 @@ function buildTerrainMesh(course, theme) {
     const cx = (a.x + b.x + d.x) / 3, cz = (a.z + b.z + d.z) / 3;
     nrm.subVectors(b, a).cross(d.clone().sub(a)).normalize();
     const s = course.surfaceAt(cx, cz);
-    c.set(theme.surf[s] || '#888888');
+    // A course can colour its own ground pattern (floorboards, tiles, a checked blanket) with `look.tint`.
+    const own = theme.tint?.(cx, cz, s);
+    c.set(own || theme.surf[s] || '#888888');
     let k = 0.96 + hash(Math.floor(cx / 2.5), Math.floor(cz / 2.5)) * 0.08;
-    if (s === SURF.FAIRWAY || s === SURF.SNOW) k *= Math.floor(pathDist(cx, cz, course.path).along / 9) % 2 ? 1.0 : 0.93;
-    if (s === SURF.GREEN || s === SURF.TEE) k *= (Math.floor(cx / 5) + Math.floor(cz / 5)) % 2 ? 1.0 : 0.95;
+    if (own) k = 0.98 + (k - 0.96) * 0.5;
+    else if (s === SURF.FAIRWAY || s === SURF.SNOW) k *= Math.floor(pathDist(cx, cz, course.path).along / 9) % 2 ? 1.0 : 0.93;
+    else if (s === SURF.GREEN || s === SURF.TEE) k *= (Math.floor(cx / 5) + Math.floor(cz / 5)) % 2 ? 1.0 : 0.95;
     c.multiplyScalar(k);
     if (nrm.y < 0.8 && s !== SURF.SAND && s !== SURF.ICE) c.lerp(cliff, THREE.MathUtils.smoothstep(0.8 - nrm.y, 0, 0.22));
     for (let v = 0; v < 3; v++) c.toArray(col, (i + v) * 3);

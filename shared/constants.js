@@ -66,7 +66,7 @@ export const RULES = {
 };
 
 // Surface types painted on the terrain grid.
-export const SURF = { ROUGH: 0, FAIRWAY: 1, GREEN: 2, SAND: 3, TEE: 4, ICE: 5, SNOW: 6, PATH: 7, BRIDGE: 8, ROCK: 9, DEEPSNOW: 10 };
+export const SURF = { ROUGH: 0, FAIRWAY: 1, GREEN: 2, SAND: 3, TEE: 4, ICE: 5, SNOW: 6, PATH: 7, BRIDGE: 8, ROCK: 9, DEEPSNOW: 10, MILK: 20, SYRUP: 21 };
 // ballDrag: extra linear drag (1/s) on a rolling ball. grip / speed: multipliers for carts.
 export const SURF_INFO = {
   [SURF.ROUGH]: { ballDrag: 1.5, grip: 0.9, speed: 0.85 },
@@ -79,6 +79,9 @@ export const SURF_INFO = {
   [SURF.PATH]: { ballDrag: 0.5, grip: 1, speed: 1 },
   [SURF.BRIDGE]: { ballDrag: 0.6, grip: 1, speed: 1 },
   [SURF.ROCK]: { ballDrag: 0.8, grip: 1, speed: 0.9 },
+  // Kitchen spills: milk drags a little and is slippery, syrup all but glues a ball down.
+  [SURF.MILK]: { ballDrag: 1.9, grip: 0.45, speed: 0.85 },
+  [SURF.SYRUP]: { ballDrag: 6, grip: 0.9, speed: 0.4 },
   [SURF.DEEPSNOW]: { ballDrag: 2.2, grip: 0.7, speed: 0.8 },
 };
 
