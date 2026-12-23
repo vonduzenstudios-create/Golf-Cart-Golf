@@ -83,7 +83,9 @@ function camp(course) {
     bag.add(box(5.6, 0.5, 6.6), '#6b4a2c', d.x, 13, d.z);
   }
   // Striped pavilions either side of the lane, off in the grass.
-  for (const [x, z, a, b] of [[27, -6, RED, '#f4ead2'], [-27, 2, '#2f6fb8', '#f4ead2'], [27, 28, GOLD, RED], [-28, 34, '#f4ead2', '#3f9d4b']]) {
+  const cloth = [[RED, '#f4ead2'], ['#2f6fb8', '#f4ead2'], [GOLD, RED], ['#f4ead2', '#3f9d4b']];
+  for (const [i, [x, z]] of course.tents.entries()) {
+    const [a, b] = cloth[i];
     const y = course.heightAt(x, z), fn = (px, py, pz) => (Math.floor(((Math.atan2(pz - z, px - x) + Math.PI) / (Math.PI * 2)) * 12) % 2 ? a : b);
     bag.add(cyl(3.6, 4, 3.6, 12), fn, x, y + 1.8, z);
     bag.add(cone(4.8, 3.6, 12), fn, x, y + 5.3, z);

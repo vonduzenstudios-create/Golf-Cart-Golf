@@ -95,11 +95,12 @@ const pads = [{ x: TREB.x, z: TREB.z, y: heightAt(TREB.x, TREB.z), r: 2.8, to: {
 
 // ------------------------------------------------------------------ scenery
 const props = [];
+const tents = [[27, -6], [-27, 2], [27, 28], [-28, 34]];
 const rng = mulberry32(1066);
 const scatter = (kinds, n, pad, s0, s1) => {
   for (let i = 0, placed = 0; i < n * 40 && placed < n; i++) {
     const x = ISLE.x0 + rng() * 78, z = ISLE.z0 + rng() * 86;
-    if (!maskAt(x + 2 * Math.sign(x), z - 2) || (Math.abs(x) < LANE.hw + 3.5 && z > LANE.z0 - 3) || props.some((p) => Math.hypot(p.x - x, p.z - z) < pad)) continue;
+    if (!maskAt(x + 2 * Math.sign(x), z - 2) || (Math.abs(x) < LANE.hw + 3.5 && z > LANE.z0 - 3) || tents.some(([tx, tz]) => Math.hypot(tx - x, tz - z) < 6.5) || props.some((p) => Math.hypot(p.x - x, p.z - z) < pad)) continue;
     props.push({ kind: kinds[Math.floor(rng() * kinds.length)], x, z, y: heightAt(x, z), s: lerp(s0, s1, rng()), rot: rng() * 6.28, v: Math.floor(rng() * 1000) });
     placed++;
   }
@@ -127,5 +128,5 @@ export default {
   waterAt: (x, z) => (moatDist(x, z) < 0.4 ? LAKE_Y : null), inWater: (x, z) => moatDist(x, z) < 3,
   heightAt, surfaceAt, maskAt, terrainMaskAt: maskAt,
   props, decks, solids, movers, pads, lowG: 1,
-  lakeY: LAKE_Y, castle: CASTLE, bridge: BRIDGE, quintain: QUINTAIN, sheds, trebuchet: TREB,
+  lakeY: LAKE_Y, castle: CASTLE, bridge: BRIDGE, quintain: QUINTAIN, sheds, trebuchet: TREB, tents,
 };
