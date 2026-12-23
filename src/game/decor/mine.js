@@ -1,7 +1,7 @@
 // Wild West Mine scenery: the frontier street, the timbered gold mine and its ore cart, the powder ramp, the trestle
 // and the canyon. Colliders live in shared/courses/mine.js; this only draws.
 import * as THREE from 'three';
-import { Bag, blocks, byKind, solidsOf, hullGeo, skirt, sheet, drawMovers, flames, onDeck, chevrons, sign, tint, hash, box, cyl, cone, ball } from '../decor-kit.js';
+import { Bag, blocks, byKind, solidsOf, hullGeo, skirt, sheet, drawMovers, flames, onDeck, chevrons, sign, tint, hash, box, cyl, cone, ball } from '../adventure-decor-kit.js';
 
 const ROCK = ['#c25a34', '#b65230', '#cc6a3e', '#a94a2b'], WOOD = '#9a6a3c', DARKWOOD = '#6b4526', IRON = '#3f424c', GOLD = '#ffc933';
 const PAINT = ['#d8c49a', '#c8574a', '#7fa3b0', '#d9a441', '#8d9a62', '#b98ac0', '#c98a5a', '#a86a4a'];

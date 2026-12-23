@@ -1,7 +1,7 @@
 // Castle Siege scenery: the castle, its drawbridge and quintain, the siege camp and the lake. Colliders live in
 // shared/courses/castle.js; this only draws.
 import * as THREE from 'three';
-import { Bag, blocks, byKind, solidsOf, hullGeo, skirt, sheet, drawMovers, flames, onDeck, tint, hash, box, cyl, cone, ball } from '../decor-kit.js';
+import { Bag, blocks, byKind, solidsOf, hullGeo, skirt, sheet, drawMovers, flames, onDeck, tint, hash, box, cyl, cone, ball } from '../adventure-decor-kit.js';
 import { mat4, paint, merge, vcolMat } from '../toon.js';
 
 const STONE = ['#a9adb8', '#a0a4b0', '#b3b6bf', '#989ca9'], DARK = ['#8d919e', '#858997', '#979ba7'];

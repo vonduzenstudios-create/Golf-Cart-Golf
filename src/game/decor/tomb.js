@@ -1,7 +1,7 @@
 // Pharaoh's Tomb scenery: sandstone corridors with painted bands, the pyramid, statues, torches, the boulder and the
 // sliding blocks. Colliders live in shared/courses/tomb.js; this only draws.
 import * as THREE from 'three';
-import { Bag, blocks, byKind, solidsOf, hullGeo, drawMovers, flames, onDeck, chevrons, hash, box, cyl, cone, ball } from '../decor-kit.js';
+import { Bag, blocks, byKind, solidsOf, hullGeo, drawMovers, flames, onDeck, chevrons, hash, box, cyl, cone, ball } from '../adventure-decor-kit.js';
 import { moverPos } from '../../../shared/sim.js';
 
 const SAND = ['#d8b27a', '#cfa76e', '#dfbb86', '#c79f67'], GOLD = '#ffc933', BLUE = '#1f56c4', TEAL = '#1f9e95', RED = '#c9452f', INK = '#2b2420';

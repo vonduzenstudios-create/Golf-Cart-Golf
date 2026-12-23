@@ -1,7 +1,7 @@
 // Ninja Dojo scenery: the garden walls, the dojo with its sliding screens, the arched bridge, torii, lanterns, cherry
 // trees and falling petals, on a mountain top above the clouds. Colliders live in shared/courses/dojo.js.
 import * as THREE from 'three';
-import { Bag, byKind, solidsOf, hullGeo, skirt, drawMovers, onDeck, tint, hash, box, cyl, cone, ball } from '../decor-kit.js';
+import { Bag, byKind, solidsOf, hullGeo, skirt, drawMovers, onDeck, tint, hash, box, cyl, cone, ball } from '../adventure-decor-kit.js';
 
 const RED = '#d8362c', INK = '#2d2a33', PLASTER = '#f3ead8', TILE = '#4b5a72', WOOD = '#7a4e30', BAMBOO = '#8fbf4f', PINK = ['#ffb3cc', '#ff9dbd', '#ffc9da'];
 
