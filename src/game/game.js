@@ -237,6 +237,14 @@ export class GameView {
         sound.play('boost', { intensity: mine ? 1 : 0.6 });
         break;
       }
+      case 'portal': {
+        // Through a teleporter: a flash where it went in and where it came out.
+        const col = e.k === 'ball' ? '#9dff3a' : '#29f3ff';
+        this.fx.dust({ x: e.p[0], y: e.p[1], z: e.p[2] }, col);
+        this.fx.dust({ x: e.q[0], y: e.q[1], z: e.q[2] }, col);
+        sound.play('flip', { intensity: mine ? 1 : 0.5 });
+        break;
+      }
       case 'horn': { const ent = this.ents.get(e.id); sound.horn((ent && ent.info.cart && ent.info.cart.horn) || 'beep'); break; }
       default: break;
     }
