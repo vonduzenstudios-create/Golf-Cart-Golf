@@ -72,12 +72,15 @@ export class Game {
       world.createCollider(RAPIER.ColliderDesc.cuboid(d.hx, d.hy, d.hz).setTranslation(d.x, d.y, d.z).setRotation(q)
         .setFriction(d.friction ?? 0.9).setRestitution(d.bounce ?? 0.3).setCollisionGroups(tg), tb);
     }
-    for (const p of course.props) for (const s of propSolids(p)) {
+    // Props carry their own colliders. `course.solids` adds free-standing ones in the same format, with optional
+    // `bounce` and `friction` (a springy gnome, a slippery bar of soap).
+    const solids = [...course.props.flatMap(propSolids), ...(course.solids || [])];
+    for (const s of solids) {
       let desc;
       if (s.shape === 'cyl') desc = RAPIER.ColliderDesc.cylinder(s.hh, s.r);
       else if (s.shape === 'ball') desc = RAPIER.ColliderDesc.ball(s.r);
       else desc = RAPIER.ColliderDesc.cuboid(s.hx, s.hy, s.hz).setRotation(qYaw(s.yaw || 0));
-      world.createCollider(desc.setTranslation(s.x, s.y, s.z).setFriction(0.5).setRestitution(0.5).setCollisionGroups(tg), tb);
+      world.createCollider(desc.setTranslation(s.x, s.y, s.z).setFriction(s.friction ?? 0.5).setRestitution(s.bounce ?? 0.5).setCollisionGroups(tg), tb);
     }
     // Moving parts (e.g. windmill sails): kinematic bodies posed from the tick, so every side agrees.
     this.movers = (course.movers || []).map((m) => {
@@ -88,7 +91,7 @@ export class Game {
       }
       return { m, body };
     });
-    this.solids = course.props.flatMap((p) => propSolids(p).map((s) => ({ x: s.x, z: s.z, r: (s.r || Math.max(s.hx, s.hz)) + 1.5 })));
+    this.solids = solids.map((s) => ({ x: s.x, z: s.z, r: (s.r || Math.max(s.hx, s.hz)) + 1.5 }));
   }
 
   free() { this.world.free(); }
@@ -483,8 +486,9 @@ export class Game {
     b.sub = sub;
     if (!b.grounded && !sub && !this.wind.s && !this.wx.ball.air) return;
     if (b.grounded && c.ballPush) {
-      // Speed strips (e.g. the run-up to a loop): push the ball along up to a target speed.
-      const push = c.ballPush(p.x, p.z);
+      // Speed strips (e.g. the run-up to a loop): push the ball along up to a target speed. The tick lets a push
+      // move about (a turning sprinkler) while every side still agrees on it.
+      const push = c.ballPush(p.x, p.z, this.tick);
       if (push) {
         const along = v.x * push.x + v.z * push.z;
         if (along < push.max) { v.x += push.x * push.a * DT; v.z += push.z * push.a * DT; }
