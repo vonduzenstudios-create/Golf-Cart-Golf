@@ -1,0 +1,69 @@
+// Checks the generic course hooks on a small flat test course: sliding and swinging movers, conveyor belts, low
+// gravity and teleporters.
+import { initPhysics, Game, moverPos, moverAngle } from '../shared/sim.js';
+import { SURF } from '../shared/constants.js';
+
+await initPhysics();
+let failed = 0;
+const check = (ok, msg) => { console.log((ok ? '  ok   ' : '  FAIL ') + msg); if (!ok) failed++; };
+const idle = { throttle: 0, steer: 0, pitch: 0, roll: 0, jump: false, boost: false, brake: false, reset: false, horn: false };
+let n = 0;
+const flat = (extra) => ({
+  id: 'hooks' + n++, bounds: { minX: -60, maxX: 60, minZ: -60, maxZ: 60 }, cell: 4, tee: { x: 0, z: 0 }, hole: { x: 50, y: 0, z: 50 }, killY: -20,
+  waterY: null, props: [], decks: [], heightAt: () => 0, surfaceAt: () => SURF.FAIRWAY, maskAt: () => true, terrainMaskAt: () => true, inWater: () => false, ...extra,
+});
+const start = (extra) => {
+  const g = new Game(flat(extra), { mode: 'chaos' });
+  const p = g.addPlayer('a', 1);
+  for (let t = 0; t < 200; t++) g.step();
+  p.ball.body.setTranslation({ x: 40, y: 1.8, z: -40 }, true);
+  g.events.length = 0;
+  return { g, p };
+};
+
+{
+  const m = { x: 0, y: 1, z: 0, slide: { x: 8, y: 0, z: 0 }, period: 4, piston: true, boxes: [{ x: 0, y: 0, z: 0, hx: 1, hy: 1, hz: 3 }] };
+  check(moverPos(m, 0).x === 0 && moverPos(m, 60 * 2.3).x === 8 && moverPos(m, 60 * 4).x === 0, 'a piston waits, shoots out and comes home');
+  const w = { x: 0, y: 0, z: 0, swing: 1, period: 4, boxes: [] };
+  check(Math.abs(moverAngle(w, 60) - 1) < 1e-9 && Math.abs(moverAngle(w, 180) + 1) < 1e-9, 'a pendulum swings both ways');
+  const { g, p } = start({ movers: [m] });
+  p.ball.body.setTranslation({ x: 3, y: 1.8, z: 0 }, true);
+  for (let t = 0; t < 240; t++) g.step();
+  check(p.ball.body.translation().x > 9, `the piston knocked a ball away (x ${p.ball.body.translation().x.toFixed(1)})`);
+  const g2 = new Game(flat({ movers: [m] }), { mode: 'chaos', authoritative: false });
+  g2.addPlayer('a', 1); g2.applyState(JSON.parse(JSON.stringify(g.serialize())));
+  check(Math.abs(g2.movers[0].body.translation().x - g.movers[0].body.translation().x) < 1e-3, 'a client snapshot puts the piston in the same place');
+  g.free(); g2.free();
+}
+{
+  const { g, p } = start({ belt: () => ({ x: 5, z: 0 }) });
+  const x0 = p.cart.body.translation().x;
+  for (let t = 0; t < 120; t++) { g.setInput('a', idle); g.step(); }
+  const d = p.cart.body.translation().x - x0;
+  check(d > 8 && d < 11, `a belt carries a parked cart along (${d.toFixed(1)} m in 2 s)`);
+  g.free();
+}
+{
+  const peak = (gravity) => {
+    const { g, p } = start({ gravity });
+    let top = 0;
+    for (let t = 0; t < 120; t++) { g.setInput('a', { ...idle, jump: t < 5 }); g.step(); top = Math.max(top, p.cart.body.translation().y); }
+    g.free();
+    return top;
+  };
+  const a = peak(1), b = peak(0.5);
+  check(b > a * 1.5, `half gravity makes jumps higher (${a.toFixed(1)} m to ${b.toFixed(1)} m)`);
+}
+{
+  const portals = [{ x: 0, y: 0, z: 10, yaw: 0, r: 4, to: { x: -30, y: 0, z: 0, yaw: Math.PI / 2 } }];
+  for (const speed of [20, 64]) {
+    const { g, p } = start({ portals });
+    p.ball.body.setTranslation({ x: 1, y: 1.85, z: 0 }, true); p.ball.body.setLinvel({ x: 0, y: 0, z: speed }, true);
+    let ev = null, v = null, was = 0;
+    for (let t = 0; t < 240 && !ev; t++) { was = p.ball.body.linvel().z; g.step(); ev = g.events.find((e) => e.t === 'portal'); g.events.length = 0; v = p.ball.body.linvel(); }
+    check(!!ev && Math.abs(v.x - was) < 1.5 && Math.abs(v.z) < 1, `a ball at ${speed} m/s went through the teleporter and came out sideways (${v.x.toFixed(1)} m/s)`);
+    g.free();
+  }
+}
+console.log(failed ? `${failed} check(s) failed` : 'All course hook checks passed');
+process.exit(failed ? 1 : 0);
