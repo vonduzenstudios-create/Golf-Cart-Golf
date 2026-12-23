@@ -11,6 +11,10 @@ import volcano from './volcano.js';
 import reef from './reef.js';
 import crystal from './crystal.js';
 import dino from './dino.js';
+import castle from './castle.js';
+import tomb from './tomb.js';
+import mine from './mine.js';
+import dojo from './dojo.js';
 import carnival from './carnival.js';
 import pinball from './pinball.js';
 import skatepark from './skatepark.js';
@@ -27,10 +31,10 @@ import { NATURE } from '../nature-data.js';
 
 // Every hole in the game. Matches refer to holes by their index here, so only append.
 export const COURSES = [classic, sky, xmas, ...HOLLOW, pirate, neon, candy, haunted, windmill, volcano, reef, crystal, dino, carnival, pinball, skatepark, waterpark, factory, lab, rooftops, moonbase,
-  kitchen, backyard, bedroom, bathroom];
+  kitchen, backyard, bedroom, bathroom, castle, tomb, mine, dojo];
 // Mini golf holes, one file each.
 const MINIGOLF = [windmill, pirate, neon, candy, haunted, volcano, reef, crystal, dino, carnival, pinball, skatepark, waterpark, factory, lab, rooftops, moonbase,
-  kitchen, backyard, bedroom, bathroom];
+  kitchen, backyard, bedroom, bathroom, castle, tomb, mine, dojo];
 export const courseById = (id) => COURSES.find((c) => c.id === id) || COURSES[0];
 
 // Courses you can pick: a run of holes played in order.
