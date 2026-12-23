@@ -76,6 +76,8 @@ export class Game {
 
     const world = (this.world = new RAPIER.World({ x: 0, y: GRAVITY * (course.gravity ?? 1), z: 0 }));
     world.timestep = DT;
+    // In weak gravity the springs sag less. Shorten their reach to match, so carts still ride with their wheels on the ground.
+    this.suspLen = CART.suspLen + (((course.gravity ?? 1) - 1) * CART.mass * -GRAVITY) / (CART.wheels.length * CART.suspK);
     const terrain = terrainFor(course);
     const tb = world.createRigidBody(RAPIER.RigidBodyDesc.fixed());
     const tg = groups(G_TERRAIN, 0xffff);
@@ -254,7 +256,7 @@ export class Game {
       if (!hit) continue;
       const nrm = hit.normal;
       if (dot(nrm, up) < 0.45) continue;
-      const comp = CART.suspLen - hit.timeOfImpact;
+      const comp = this.suspLen - hit.timeOfImpact;
       const vp = body.velocityAtPoint(origin);
       const f = clamp(CART.suspK * comp - CART.suspC * dot(vp, up), 0, CART.suspK * 1.2);
       body.applyImpulseAtPoint(scale(up, f * DT), origin, true);

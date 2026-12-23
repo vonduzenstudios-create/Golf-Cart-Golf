@@ -26,7 +26,9 @@ for (const course of COURSES) {
   const bp = p.ball.body.translation();
   check(!!hit, `cart rammed the ball (ball speed ${hit && hit.v})`);
   check(!!rested, `ball came to rest: ${rested && rested.t}, travelled ${Math.hypot(bp.x - course.tee.x, bp.z - course.tee.z).toFixed(1)} m, ${rested && rested.d} m from hole`);
-  check(g.rules.strokes.a === 1, `stroke counted (${g.rules.strokes.a})`);
+  // A shot that goes out of bounds (into a trench or lava) costs a penalty stroke on top.
+  const want = rested && rested.t === 'oob' ? 2 : 1;
+  check(g.rules.strokes.a === want, `stroke counted (${g.rules.strokes.a} of ${want})`);
   if (rested && rested.t === 'rest') check(slowFor < 2.6, `ball settled promptly once it slowed down (${slowFor.toFixed(2)} s under 4 m/s)`);
   check(maxSpeed > 8 && maxSpeed < 47, `cart top speed sane (${maxSpeed.toFixed(1)} m/s)`);
   check(ms < 2, `step cost ${ms.toFixed(3)} ms`);

@@ -93,8 +93,9 @@ export function pointAlong(pts, dist) {
 /** Where to aim from (x, z): the hole when it is close, otherwise a point further along the course's route. */
 export function aimPoint(course, x, z) {
   const h = course.hole;
-  if (Math.hypot(h.x - x, h.z - z) < 85) return { x: h.x, z: h.z };
+  // `aimNear` / `aimAhead`: twisting holes keep pointing along the route instead of through the walls.
+  if (Math.hypot(h.x - x, h.z - z) < (course.aimNear ?? 85)) return { x: h.x, z: h.z };
   const pd = pathDist(x, z, course.path);
-  const p = pointAlong(course.path, pd.along + 55);
-  return Math.hypot(p.x - h.x, p.z - h.z) < 30 ? { x: h.x, z: h.z } : p;
+  const p = pointAlong(course.path, pd.along + (course.aimAhead ?? 55));
+  return !course.aimAhead && Math.hypot(p.x - h.x, p.z - h.z) < 30 ? { x: h.x, z: h.z } : p;
 }
