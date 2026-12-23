@@ -143,10 +143,10 @@ function buildTerrainMesh(course, theme) {
 function buildSky(theme) {
   const mat = new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, fog: false,
-    uniforms: { top: { value: new THREE.Color(theme.sky[0]) }, mid: { value: new THREE.Color(theme.sky[1]) }, low: { value: new THREE.Color(theme.sky[2]) }, sunDir: { value: new THREE.Vector3(...theme.sunDir).normalize() }, sunCol: { value: new THREE.Color(theme.sun) }, night: { value: theme.night ? 1 : 0 } },
+    uniforms: { top: { value: new THREE.Color(theme.sky[0]) }, mid: { value: new THREE.Color(theme.sky[1]) }, low: { value: new THREE.Color(theme.sky[2]) }, sunDir: { value: new THREE.Vector3(...theme.sunDir).normalize() }, sunCol: { value: new THREE.Color(theme.sun) }, night: { value: theme.night ? 1 : 0 }, aurora: { value: theme.aurora === false ? 0 : 1 } },
     vertexShader: 'varying vec3 vDir; void main(){ vDir = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
     fragmentShader: `
-      varying vec3 vDir; uniform vec3 top, mid, low, sunDir, sunCol; uniform float night;
+      varying vec3 vDir; uniform vec3 top, mid, low, sunDir, sunCol; uniform float night, aurora;
       float h21(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
       void main(){
         vec3 d = normalize(vDir);
@@ -163,7 +163,7 @@ function buildSky(theme) {
           float st = star * smoothstep(0.02, 0.3, t);
           c += vec3(st);
           float au = sin(d.x * 6.0 + sin(d.z * 4.0) * 2.0) * 0.5 + 0.5;
-          c += vec3(0.1, 0.55, 0.4) * au * smoothstep(0.12, 0.3, t) * smoothstep(0.62, 0.34, t) * 0.5;
+          c += vec3(0.1, 0.55, 0.4) * au * smoothstep(0.12, 0.3, t) * smoothstep(0.62, 0.34, t) * 0.5 * aurora;
         }
         gl_FragColor = vec4(c, 1.0);
       }`,

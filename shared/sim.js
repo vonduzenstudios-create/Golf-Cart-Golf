@@ -506,18 +506,20 @@ export class Game {
     let { sub, spin } = ballFluid(this.wx, c, p, v, b.grounded, drag, this.wind);
     b.sub = sub;
     if (!b.grounded && !sub && !this.wind.s && !this.wx.ball.air) return;
+    let pushed = false;
     if (b.grounded && c.ballPush) {
       // Speed strips (e.g. the run-up to a loop): push the ball along up to a target speed.
       const push = c.ballPush(p.x, p.z);
       if (push) {
         const along = v.x * push.x + v.z * push.z;
-        if (along < push.max) { v.x += push.x * push.a * DT; v.z += push.z * push.a * DT; }
+        if (along < push.max) { pushed = true; v.x += push.x * push.a * DT; v.z += push.z * push.a * DT; }
       }
     }
     if (b.grounded) {
-      // Rolling resistance for the last few metres: see BALL.settleSpeed. Ice keeps most of its slide.
+      // Rolling resistance for the last few metres: see BALL.settleSpeed. Ice keeps most of its slide, and a belt
+      // that is dragging the ball along would otherwise fail to get it started.
       const sp = Math.hypot(v.x, v.z);
-      if (sp < BALL.settleSpeed) {
+      if (sp < BALL.settleSpeed && !pushed) {
         const cut = BALL.settleDecel * clamp(drag / 0.4, 0.25, 1) * (1 - sp / BALL.settleSpeed) * DT;
         const k = sp > cut ? (sp - cut) / sp : 0;
         v.x *= k; v.z *= k; spin *= k;

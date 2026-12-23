@@ -7,12 +7,16 @@ import neon from './neon.js';
 import candy, { candySolids } from './candy.js';
 import haunted from './haunted.js';
 import windmill from './windmill.js';
+import factory from './factory.js';
+import lab from './lab.js';
+import rooftops from './rooftops.js';
+import moonbase from './moonbase.js';
 import { NATURE } from '../nature-data.js';
 
 // Every hole in the game. Matches refer to holes by their index here, so only append.
-export const COURSES = [classic, sky, xmas, ...HOLLOW, pirate, neon, candy, haunted, windmill];
+export const COURSES = [classic, sky, xmas, ...HOLLOW, pirate, neon, candy, haunted, windmill, factory, lab, rooftops, moonbase];
 // Mini golf holes, one file each.
-const MINIGOLF = [windmill, pirate, neon, candy, haunted];
+const MINIGOLF = [windmill, pirate, neon, candy, haunted, factory, lab, rooftops, moonbase];
 export const courseById = (id) => COURSES.find((c) => c.id === id) || COURSES[0];
 
 // Courses you can pick: a run of holes played in order.
