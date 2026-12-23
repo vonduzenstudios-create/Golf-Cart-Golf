@@ -245,6 +245,13 @@ export class GameView {
         sound.play('flip', { intensity: mine ? 1 : 0.5 });
         break;
       }
+      case 'bump': {
+        // A kicker (pinball bumper, slingshot) threw a ball.
+        this.fx.dust({ x: e.p[0], y: e.p[1], z: e.p[2] }, '#ffe45c');
+        this.world.decor?.onBump?.(e.i);
+        sound.play('bump', { intensity: mine ? 1 : 0.6 });
+        break;
+      }
       case 'horn': { const ent = this.ents.get(e.id); sound.horn((ent && ent.info.cart && ent.info.cart.horn) || 'beep'); break; }
       default: break;
     }
