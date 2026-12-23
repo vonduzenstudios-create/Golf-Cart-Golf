@@ -29,7 +29,9 @@ const r4 = (n) => Math.round(n * 10000) / 10000;
 const HALF = DT / 2;
 
 /** Angle of a spinning course part (see course.movers) at a simulation tick. Ticks may be fractional for visuals. */
-export const moverAngle = (m, tick) => (m.swing ? (m.phase || 0) + m.swing * Math.sin((tick * DT * Math.PI * 2) / m.period + (m.offset || 0) * Math.PI * 2) : (m.phase || 0) + (m.spin || 0) * tick * DT);
+export const moverAngle = (m, tick) => (m.swing ? (m.phase || 0) + m.swing * swingWave(m, tick) : (m.phase || 0) + (m.spin || 0) * tick * DT);
+// A swing is a sine wave, -1..1. `hold` above 1 makes it dwell at the ends (a drawbridge) and `bias` favours one end.
+const swingWave = (m, tick) => clamp(Math.sin((tick * DT * Math.PI * 2) / m.period + (m.offset || 0) * Math.PI * 2) * (m.hold || 1) + (m.bias || 0), -1, 1);
 /**
  * Where a course part is at a simulation tick. Parts with `slide: { x, y, z }` travel that far from their home and
  * back every `period` seconds, starting `offset` (0..1) of the way through: smoothly, or as a `piston` that waits,
@@ -89,10 +91,13 @@ export class Game {
       world.createCollider(RAPIER.ColliderDesc.cuboid(d.hx, d.hy, d.hz).setTranslation(d.x, d.y, d.z).setRotation(q)
         .setFriction(d.friction ?? 0.9).setRestitution(d.bounce ?? 0.3).setCollisionGroups(tg), tb);
     }
-    for (const p of course.props) for (const s of propSolids(p)) {
+    // Props bring their own colliders; a course can also list extra solids (cylinders, balls, boxes, convex hulls).
+    const solids = [...course.props.flatMap(propSolids), ...(course.solids || [])];
+    for (const s of solids) {
       let desc;
       if (s.shape === 'cyl') desc = RAPIER.ColliderDesc.cylinder(s.hh, s.r);
       else if (s.shape === 'ball') desc = RAPIER.ColliderDesc.ball(s.r);
+      else if (s.shape === 'hull') desc = RAPIER.ColliderDesc.convexHull(new Float32Array(s.points.flat()));
       else desc = RAPIER.ColliderDesc.cuboid(s.hx, s.hy, s.hz).setRotation(qYaw(s.yaw || 0));
       world.createCollider(desc.setTranslation(s.x, s.y, s.z).setFriction(0.5).setRestitution(0.5).setCollisionGroups(tg), tb);
     }
@@ -101,12 +106,13 @@ export class Game {
       const at = moverPos(m, 0);
       const body = world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(at.x, at.y, at.z).setRotation(qFromAxisAngle(m.axis || NO_AXIS, moverAngle(m, 0))));
       for (const b of m.boxes) {
-        world.createCollider(RAPIER.ColliderDesc.cuboid(b.hx, b.hy, b.hz).setTranslation(b.x, b.y, b.z).setRotation(b.q || { x: 0, y: 0, z: 0, w: 1 })
+        // A box, or a ball when it has a radius (rolling boulders).
+        world.createCollider((b.r ? RAPIER.ColliderDesc.ball(b.r) : RAPIER.ColliderDesc.cuboid(b.hx, b.hy, b.hz)).setTranslation(b.x, b.y, b.z).setRotation(b.q || { x: 0, y: 0, z: 0, w: 1 })
           .setFriction(0.6).setRestitution(0.45).setCollisionGroups(tg), body);
       }
       return { m, body };
     });
-    this.solids = course.props.flatMap((p) => propSolids(p).map((s) => ({ x: s.x, z: s.z, r: (s.r || Math.max(s.hx, s.hz)) + 1.5 })));
+    this.solids = solids.map((s) => ({ x: s.x, z: s.z, r: (s.r || Math.max(s.hx, s.hz)) + 1.5 }));
   }
 
   free() { this.world.free(); }
