@@ -19,12 +19,18 @@ import factory from './factory.js';
 import lab from './lab.js';
 import rooftops from './rooftops.js';
 import moonbase from './moonbase.js';
+import kitchen from './kitchen.js';
+import backyard from './backyard.js';
+import bedroom from './bedroom.js';
+import bathroom from './bathroom.js';
 import { NATURE } from '../nature-data.js';
 
 // Every hole in the game. Matches refer to holes by their index here, so only append.
-export const COURSES = [classic, sky, xmas, ...HOLLOW, pirate, neon, candy, haunted, windmill, volcano, reef, crystal, dino, carnival, pinball, skatepark, waterpark, factory, lab, rooftops, moonbase];
+export const COURSES = [classic, sky, xmas, ...HOLLOW, pirate, neon, candy, haunted, windmill, volcano, reef, crystal, dino, carnival, pinball, skatepark, waterpark, factory, lab, rooftops, moonbase,
+  kitchen, backyard, bedroom, bathroom];
 // Mini golf holes, one file each.
-const MINIGOLF = [windmill, pirate, neon, candy, haunted, volcano, reef, crystal, dino, carnival, pinball, skatepark, waterpark, factory, lab, rooftops, moonbase];
+const MINIGOLF = [windmill, pirate, neon, candy, haunted, volcano, reef, crystal, dino, carnival, pinball, skatepark, waterpark, factory, lab, rooftops, moonbase,
+  kitchen, backyard, bedroom, bathroom];
 export const courseById = (id) => COURSES.find((c) => c.id === id) || COURSES[0];
 
 // Courses you can pick: a run of holes played in order.

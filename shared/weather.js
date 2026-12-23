@@ -57,6 +57,7 @@ export const COURSE_WEATHER = {
   pirate: 'wind', neon: 'clear',
   haunted: 'clear', // its mist is part of the theme's look, not the heavy-air fog weather
   windmill: 'clear', // Windmill Wharf (mini golf)
+  kitchen: 'clear', backyard: 'clear', bedroom: 'clear', bathroom: 'clear', // toy-scale household holes
 };
 
 /** Snow only falls on holes that are already snowy. On grass it turned the whole course a flat white. */
