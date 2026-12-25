@@ -3,7 +3,7 @@
 import { initPhysics, Game } from '../shared/sim.js';
 import { COURSES, COURSE_SETS } from '../shared/courses/index.js';
 import { waterLevel } from '../shared/weather.js';
-import { pointAlong } from '../shared/math.js';
+import { pointAlong, pathDist } from '../shared/math.js';
 
 await initPhysics();
 let failed = 0;
@@ -27,7 +27,11 @@ function driveCartPath(c) {
     let d = want - have; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI;
     g.setInput('a', { throttle: Math.abs(d) > 0.8 ? 0.4 : 0.85, steer: Math.max(-1, Math.min(1, -d * 2.5)), pitch: 0, roll: 0, jump: false, boost: false, brake: false, reset: false, horn: false });
     g.step();
-    for (const e of g.events) if (e.t === 'respawn') respawns++;
+    for (const e of g.events) {
+      if (e.t === 'respawn') respawns++;
+      // A wormhole or pipe drops the cart further along the route.
+      if (e.t === 'portal' && e.k === 'cart') along = Math.max(along, pathDist(e.q[0], e.q[2], route).along);
+    }
     g.events.length = 0;
     if (along >= L - 1 && Math.hypot(pos.x - route.at(-1)[0], pos.z - route.at(-1)[1]) < 10) reached = true;
   }
