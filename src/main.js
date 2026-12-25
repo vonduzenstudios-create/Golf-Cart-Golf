@@ -48,6 +48,7 @@ const actions = {
   setWeather(weather) { session?.send?.({ t: 'weather', weather }); },
   setLighting(lighting) { session?.send?.({ t: 'lighting', lighting }); },
   setCourse(course) { session?.send?.({ t: 'course', course }); },
+  lineUp() { input.lineUp(); },
   start() { session?.send?.({ t: 'start' }); },
   resume() { paused = false; input.enabled = true; ui.clearScreen(); },
   leave() { toMenu(); },
