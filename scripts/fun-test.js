@@ -89,53 +89,78 @@ for (const id of ['carnival', 'pinball', 'skatepark', 'waterpark'].filter((k) =>
   const lost = rounds.reduce((a, r) => a + r.oob, 0);
   check(lost <= avg * N * 0.05, `and hardly ever leaves the course (${lost} out of bounds)`);
 }
+// PLAY=1 stops here, for tuning a layout.
 if (process.env.PLAY) process.exit(failed ? 1 : 0);
 
 console.log('Toys');
+const dist = (p, q) => Math.hypot(p.x - q.x, p.z - q.z);
 {
-  const c = courseById('carnival');
-  const duck = c.movers.find((m) => m.id === 'duck');
-  let back = 0, through = 0;
-  for (let k = 0; k < 10; k++) {
-    const r = roll(c, duck.x > 0 ? 5.6 : -5.6, 18, 0, 30, 3, (p) => p.z > 40, k * 30);
-    if (r.hit) through++; else back++;
+  const c = courseById('carnival'), lone = c.duckRows[0].z;
+  let through = 0;
+  for (let k = 0; k < 10; k++) if (roll(c, 0, lone - 12, 0, 24, 3, (p) => p.z > lone + 8, k * 30).hit) through++;
+  check(through > 0 && through < 10, `the ducks block some shots and let others by (${through} of 10 through)`);
+  const love = roll(c, 8, 106, -9, 11, 5, (p) => dist(p, c.portals[0].to) < 8);
+  check(love.hit, 'the Tunnel of Love skips the Hall of Mirrors');
+  const bank = roll(c, 82, 90, 42, 0, 6, (p) => p.z < 76);
+  check(bank.hit, 'a firm shot banks round the corner after the mirrors');
+  let open = 0;
+  for (let k = 0; k < 10; k++) if (roll(c, 128, c.clown.z, 22, 0, 4, (p) => c.lanes.tent(p.x, p.z) < 0, k * 30).hit) open++;
+  check(open > 0 && open < 10, `the middle clown's teeth open and shut (${open} of 10 into the big top)`);
+  for (const m of c.mouths.filter((k) => k.k)) {
+    const r = roll(c, 134, m.z, 20, 0, 4, (p) => p.x > c.alley.x0 && p.z < 45);
+    check(r.hit, `the clown ${m.k < 0 ? 'to the right' : 'to the left'} spits the ball into the bottle alley`);
   }
-  check(back > 0 && through > 0, `ducks block some shots and let others by (${through} through, ${back} blocked)`);
-  const q = roll(c, 30, 86, 30, 0, 4, (p) => p.x > 60);
-  check(q.hit, 'a firm putt rides over the funhouse floor');
 }
 {
   const c = courseById('pinball');
   for (const v of [12, 25, 45]) {
-    const r = roll(c, c.tee.x, 8, 0, v, 12, (p) => p.x > c.divider.x + 8 && p.z > 20);
+    const r = roll(c, c.tee.x, 8, 0, v, 14, (p) => p.x > c.divider.x + 8 && p.z > 20);
     check(r.hit, `a ${v} m/s plunge goes over the arch onto the playfield (${r.p.x.toFixed(0)}, ${r.p.z.toFixed(0)})`);
   }
   let bumps = 0;
-  roll(c, c.playfield.x, 40, 0, 25, 4, (p, ev) => { bumps += ev.filter((e) => e.t === 'bump').length; });
+  roll(c, c.playfield.x, 130, 0, 25, 4, (p, ev) => { bumps += ev.filter((e) => e.t === 'bump').length; });
   check(bumps > 0, `the pop bumpers kick (${bumps} bumps)`);
   let top = -Infinity;
   for (let k = 0; k < 8; k++) roll(c, c.playfield.x + 6, 11.5, 0, -1, 3.7, (p) => { top = Math.max(top, p.z); }, k * 27);
   check(top > 20, `a flipper bats a ball back up the table (to z = ${top.toFixed(0)})`);
+  const lane = roll(c, c.fast.x0 + 3.2, c.fast.z1 - 4, 0, -5, 5, (p) => p.z < 90 && p.x < c.playfield.x + 12);
+  check(lane.hit, 'the fast lane carries a ball past the upper flippers, and its kicker throws it back into the middle');
+  let jackpots = 0;
+  for (let k = 0; k < 8; k++) if (roll(c, c.scoop.x, 80, 0, -22, 3, (p, e) => e.some((x) => x.t === 'portal'), k * 45).hit) jackpots++;
+  check(jackpots > 0 && jackpots < 8, `the sliding targets guard the jackpot scoop (${jackpots} of 8 shots scored)`);
   const d = roll(c, c.playfield.x, 24, 0, -22, 5, (p, e, t, pl) => pl.ball.holed);
   check(d.hit, 'a ball down the middle drains into the cup');
 }
 {
   const c = courseById('skatepark');
-  const r = roll(c, c.bowl.x - 17, c.bowl.z, 4, 14, 14, (p, e, t, pl) => pl.ball.holed || (t > 100 && Math.hypot(p.x - c.bowl.x, p.z - c.bowl.z) < c.bowl.r));
+  const r = roll(c, c.bowl.x - 8, c.bowl.z, 3, 9, 14, (p, e, t, pl) => pl.ball.holed || (t > 100 && dist(p, c.bowl) < c.bowl.r));
   check(r.hit, 'the bowl brings a ball down to the bottom');
   let far = 0;
-  roll(c, 0, 45, 18, 0, 5, (p) => { far = Math.max(far, p.x); });
-  check(far > 15 && far < 24, `a quarter pipe turns a ball back (reached x = ${far.toFixed(0)})`);
+  roll(c, 0, 80, 17, 0, 5, (p) => { far = Math.max(far, p.x); });
+  check(far > c.street.hw && far < c.street.hw + 7, `a quarter pipe turns a ball back (reached x = ${far.toFixed(0)})`);
+  const p = roll(c, 8, c.pipe.z, 14, 0, 4, (q) => dist(q, c.portals[0].to) < 10);
+  check(p.hit, 'the full pipe leads to the half-pipe hall');
+  const [sx, sz] = c.snake[Math.floor(c.snake.length * 0.3)], [tx, tz] = c.snake[Math.floor(c.snake.length * 0.3) + 1], l = Math.hypot(tx - sx, tz - sz);
+  const w = roll(c, sx, sz, ((tx - sx) / l) * 6, ((tz - sz) / l) * 6, 14, (q) => q.z > c.hall.z0);
+  check(w.hit, 'the waxed snake run carries a gentle putt all the way to the hall');
 }
 {
   const c = courseById('waterpark');
   for (const s of c.slides) {
-    const [x, z] = s.pts[0];
-    const [x2, z2] = s.pts[1], l = Math.hypot(x2 - x, z2 - z);
-    let y = Infinity, wet = false;
-    const r = roll(c, x + (x2 - x) * 0.3, z + (z2 - z) * 0.3, ((x2 - x) / l) * 10, ((z2 - z) / l) * 10, 25, (p, e) => { y = Math.min(y, p.y); wet ||= e.some((k) => k.t === 'splash' && k.k === 'ball'); return p.z > 133; });
+    const [x, z] = s.pts[0], [x2, z2] = s.pts[1], l = Math.hypot(x2 - x, z2 - z);
+    let wet = false;
+    const r = roll(c, x + (x2 - x) * 0.3, z + (z2 - z) * 0.3, ((x2 - x) / l) * 10, ((z2 - z) / l) * 10, 25, (p, e) => { wet ||= e.some((k) => k.t === 'splash' && k.k === 'ball'); return p.z > 133; });
     check(r.hit, `${s.id} slide: a ball reaches the beach${wet ? ' by water' : ' in the air'} (${r.p.x.toFixed(0)}, ${r.p.z.toFixed(0)})`);
   }
+  let through = 0;
+  const jet = c.jets[1];
+  for (let k = 0; k < 8; k++) if (roll(c, jet[0], jet[1] - 10, 0, 16, 2, (p) => p.z > jet[1] + 4, k * 30).hit) through++;
+  check(through > 0 && through < 8, `the jets go up and down (${through} of 8 putts got past one)`);
+  const hole = roll(c, c.tube.x + 9, c.tube.z, -14, 0, 4, (p) => dist(p, c.portals[0].to) < 9);
+  check(hole.hit, 'the Black Hole leads to the lagoon');
+  const [rx, rz] = c.river.find(([x]) => x > 28);
+  const drift = roll(c, rx, rz, 1, 0, 60, (p) => dist(p, c.lagoon) < c.lagoon.r);
+  check(drift.hit, 'the lazy river carries a ball past the turnstile to the lagoon');
 }
 console.log(failed ? `${failed} check(s) failed` : 'All Carnival, Pinball, Skate Park and Water Park checks passed');
 process.exit(failed ? 1 : 0);

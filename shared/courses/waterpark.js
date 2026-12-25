@@ -174,7 +174,7 @@ export default {
   length: Math.round(polyLen(path) - 12), bounds, cell: 2, loft: 0.35,
   tee, hole: { ...hole, y: heightAt(hole.x, hole.z) }, cupLift: 0.12, killY: -30, ...DRY,
   waters, waterAt, inWater: (x, z) => waterAt(x, z) !== null,
-  path, aimAt: routeAim(hole, [start, lazy, twist]), cartPath: [[9, 10], ...speed.pts.slice(1), [10, 118], [0, 140], [3, 156], [12, 164], ...river.slice(1), [hole.x, hole.z]],
+  path, aimAt: routeAim(hole, [start, lazy, twist]), cartPath: [[9, 10], ...speed.pts.slice(1), [10, 118], [0, 140], [3, 156], [12, 164], ...river.slice(1), [135, 124], [hole.x, hole.z]],
   heightAt, surfaceAt, maskAt, terrainMaskAt: maskAt, ballPush,
   props, decks, posts, movers, portals, pool: POOL, slides, poolE, river, riverW: RIVER, lagoon: LAGOON, pad: PAD, padDist, tube: TUBE, jets: JETS, channel, gate, wet,
 };
