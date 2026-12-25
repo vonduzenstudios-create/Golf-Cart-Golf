@@ -57,7 +57,7 @@ export const RULES = {
   countdown: 3,
   shotClock: 75, // includes the drive to the ball
   flightTimeout: 14,
-  maxStrokes: 10,
+  maxStrokes: 15, // picked up after this many; the long mini golf holes are par 5 to 7
   betweenTurns: 0.9,
   soloBetweenShots: 0.35, // solo play: the pause between the ball stopping and it being live again
   chaosTimeLimit: 300,
