@@ -45,8 +45,11 @@ check(set.holes.reduce((a, i) => a + COURSES[i].par, 0) === 36, 'par 36');
 
 const mini = COURSE_SETS.find((s) => s.id === 'minigolf');
 check(mini && mini.holes.length > 0, `Mini Golf set has holes (${mini?.holes.length})`);
+// Name some holes on the command line to check only those: node scripts/course-test.js kitchen backyard
+const only = process.argv.slice(2);
 for (const i of [...set.holes, ...(mini?.holes || [])]) {
   const c = COURSES[i];
+  if (only.length && !only.includes(c.id)) continue;
   console.log(`${c.name} (par ${c.par}, ${c.length} m)`);
   if (set.holes.includes(i)) {
     const [lo, hi] = PAR_LEN[c.par];
