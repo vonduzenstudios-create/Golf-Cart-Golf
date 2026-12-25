@@ -60,9 +60,9 @@ export function puzzleHole(spec) {
     const own = surf?.(x, z, d);
     if (own !== undefined && own !== null) return own;
     if (d > 1.2) return typeof landSurf === 'function' ? landSurf(x, z, d) : landSurf;
-    if (d > 0.1 || inPit(x, z)) return SURF.ROCK;
+    if (d > 1 || inPit(x, z)) return SURF.ROCK;
     if (greens.some((g) => within(g, x, z))) return SURF.GREEN;
-    if (Math.abs(x - tee.x) < 11 && z > tee.z - 15 && z < tee.z + 5) return SURF.TEE;
+    if (Math.abs(x - tee.x) < 11 && z > tee.z - 14 && z < tee.z + 6) return SURF.TEE;
     return SURF.FAIRWAY;
   }
   const B = spec.bounds || (() => {

@@ -56,8 +56,8 @@ const THEMES = {
   pirate: {
     sky: ['#2c8fe8', '#a6e4ff', '#fff1d0'], fog: ['#cdeef6', 170, 640], sun: '#fff0cc', sunDir: [0.4, 0.8, 0.45], hemi: ['#e8f8ff', '#7aa35a', 1.1], sunI: 2.15,
     cliff: '#9a8466', clouds: { n: 14, y: [80, 130], color: '#ffffff' },
-    surf: { [SURF.ROUGH]: '#4fa84a', [SURF.FAIRWAY]: '#3ccf6a', [SURF.GREEN]: '#5fe08a', [SURF.SAND]: '#f6e2a8', [SURF.TEE]: '#4ad57a', [SURF.ROCK]: '#d9c79a', [SURF.PATH]: '#e8d6a6' },
-    flag: '#1d1d22',
+    surf: { [SURF.ROUGH]: '#4fa84a', [SURF.FAIRWAY]: '#3ccf6a', [SURF.GREEN]: '#5fe08a', [SURF.SAND]: '#f6e2a8', [SURF.TEE]: '#4ad57a', [SURF.ROCK]: '#d9c79a', [SURF.PATH]: '#e8d6a6', [SURF.BRIDGE]: '#a07043' },
+    flag: '#1d1d22', sea: true,
   },
   christmas: {
     sky: ['#0b1433', '#2b3f7a', '#6d6aa8'], fog: ['#3b4a85', 110, 520], sun: '#cfdcff', sunDir: [-0.35, 0.8, -0.45], hemi: ['#b9c8ff', '#5a6a9a', 1.25], sunI: 1.5,
@@ -75,7 +75,7 @@ const THEMES = {
   // Neon Nebula (mini golf in space): always night, an indigo carpet under a starfield.
   space: {
     sky: ['#04010e', '#140a33', '#2b0f52'], fog: ['#160a36', 280, 1000], sun: '#d8c8ff', sunDir: [0.4, 0.8, -0.3], hemi: ['#a493ff', '#3a1f6e', 1.25], sunI: 1.7,
-    cliff: '#3b2c66', clouds: { n: 0 }, night: true,
+    cliff: '#3b2c66', clouds: { n: 0 }, night: true, sea: true,
     surf: { [SURF.GREEN]: '#3a2c8f', [SURF.TEE]: '#4b3aa8', [SURF.PATH]: '#1c1446', [SURF.ROCK]: '#5a4a8c' },
     flag: '#ff3df2',
   },

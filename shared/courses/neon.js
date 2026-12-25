@@ -51,6 +51,7 @@ export default puzzleHole({
   lanes: [R(-11, 11, -21, 73), { x: WELL.x, z: WELL.z, r: WELL.r }, HUB, R(45, 67, 163, 219), R(45, 67, 233, 273), R(-11, 67, 251, 273), { ...GREEN }],
   corners: [{ x: 56, z: 262, nx: 1, nz: 1 }],
   pits: [{ x: WELL.x, z: WELL.z, r: WELL.hole }], greens: [GREEN],
+  wallStyle: (x, z) => ({ kind: 'neon', plat: x > 34 ? 2 : z < 74 || z > 214 ? 0 : 1 }),
   // The launch strip fires a ball across the gap in the long way round; that end of the ramp has no wall.
   wallSkip: (x, z) => x > 46 && x < 66 && ((z > 217 && z < 221) || (z > 231 && z < 235)),
   leap: { x: 56, z: 214, to: { x: 56, z: 240 } },
@@ -61,7 +62,7 @@ export default puzzleHole({
     pipe(15, 206.5, 0, { x: 56, z: 166, yaw: 0 }, '#9dff3a'),
     pipe(-15, 206.5, 0, { x: 0, z: 164, yaw: 0 }, '#ff3df2'),
   ],
-  surf: (x, z, d) => (d > 0.1 ? SURF.ROCK : Math.abs(x) < 11 && z > -15 && z < 5 ? SURF.TEE : x > 45 && z > 193 && z < 218 ? SURF.PATH : within(WELL, x, z) && Math.hypot(x - WELL.x, z - WELL.z) < WELL.pull ? SURF.PATH : SURF.GREEN),
+  surf: (x, z, d) => (d > 1 ? SURF.ROCK : Math.abs(x) < 11 && z > -14 && z < 6 ? SURF.TEE : x > 44 && z > 194 && z < 218 ? SURF.PATH : within(WELL, x, z) && Math.hypot(x - WELL.x, z - WELL.z) < WELL.pull ? SURF.PATH : SURF.GREEN),
   landSurf: SURF.ROCK, pitY: -30, killY: -16,
   path: [[0, 0], [0, 66], [0, 95], [13, 112], [8, 128], [0, 137], [0, 167], [10, 180], [15, 206], [36, 262], [hole.x, hole.z]],
   cartPath: [[0, 14], [0, 40], [0, 66], [0, 95], [14, 104], [18, 116], [12, 130], [0, 137], [0, 167], [12, 176], [15, 190], [15, 206.5], [56, 166], [61, 184], [58, 194], [56, 216], [56, 236], [54, 254], [44, 262], [10, 262], [-12, 262]],

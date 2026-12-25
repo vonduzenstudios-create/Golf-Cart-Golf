@@ -76,7 +76,7 @@ const course = puzzleHole({
   floor: (x, z) => (Math.hypot(x - ISLAND.x, z - ISLAND.z) < ISLAND.r + 14 ? 1 : x > 78 && z > 172 ? 2 * smoothstep(172, 178, z) * smoothstep(74, 80, x) : 0),
   pipes: [pipe(-6, 69.7, 0, { x: 0, z: 6, yaw: 0 }, '#5b3a22', { hatch: true })],
   pads: [{ x: CANNON.x + 3.5, z: CANNON.z, r: 4.6, to: { x: -36, z: 213 }, T: 2.7 }], lowG: 0.55,
-  surf: (x, z, d) => (d < 0 && z > 42 && z < 78 && Math.abs(x) < 11 ? SURF.BRIDGE : d < 0 && z > 88 && z < 104 && Math.abs(x) < 11 ? SURF.PATH : d < 0 && d > -2.2 ? SURF.SAND : null),
+  surf: (x, z, d) => (d < 1 && Math.abs(x) < 13 && z > 42 && z < 78 ? SURF.BRIDGE : d < 1 && Math.abs(x) < 13 && z > 88 && z < 104 ? SURF.PATH : null),
   path: [[0, 0], [3.5, 30], [5, 44], [5.5, 74], [1.5, 82], [-6, 90], [-6, 104], [0, 122], [92, 122], [92, 176], [94, 200], [92, 224], [33, 224], [-36, 213], [hole.x, hole.z]],
   cartPath: [[0, 12], [2.2, 20], [4.3, 30], [5, 44], [5.5, 72], [2, 81], [-5, 88], [-6, 104], [-2, 116], [8, 122], [84, 122], [92, 132], [92, 188], [92.5, 194], [96, 201], [96, 212], [86, 222], [60, 224], [33.5, 224], [-36, 213], [-40, 212.5]],
   aimNear: 24, seaY: SEA_Y, killY: -5, pitY: -9,

@@ -64,7 +64,7 @@ const course = puzzleHole({
     pipe(CAKE.chutes - 2.4, 120, Math.PI / 2, { x: 78, z: 256, yaw: -Math.PI / 2 }, '#ff4f6d'),
     pipe(CAKE.chutes - 2.4, 127.3, Math.PI / 2, { x: 92, z: 140, yaw: 0 }, '#3fa7ff'),
   ],
-  surf: (x, z, d) => (d < 0.1 && z > RIVER.z0 && z < RIVER.z1 && Math.abs(x) < 12 ? SURF.PATH : null),
+  surf: (x, z, d) => (d < 1 && z > RIVER.z0 && z < RIVER.z1 && Math.abs(x) < 12 ? SURF.PATH : null),
   path: [[0, 0], [3, 36], [0, 60], [0, 92], [0, 120], [30, 120], [80, 127], [92, 140], [98, 172], [98, 206], [86, 220], [98, 234], [92, 256], [30, 256], [hole.x, hole.z]],
   cartPath: [[0, 10], [0, 26], [4.7, 36], [0, 46], [0, 60], [-3, 77], [0, 96], [4, 112], [14, 120], [60, 120], [72, 127.3], [80, 127.3], [92, 140], [92, 156], [100.5, 172], [98, 190], [98, 207], [86, 219], [86, 224], [98, 233], [98, 240], [88, 254], [60, 256], [20, 256]],
   aimNear: 20, cliffs: { cake: CAKE, top: TOP }, river: RIVER, drops, donut: DONUT,

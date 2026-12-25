@@ -4,13 +4,13 @@ import * as THREE from 'three';
 import { GRAVITY, BALL } from '../../shared/constants.js';
 import { toonMat, vcolMat, paint, merge, mat4 } from './toon.js';
 
-const NEON = ['#29f3ff', '#ff3df2', '#9dff3a'];
+export const NEON = ['#29f3ff', '#ff3df2', '#9dff3a'];
 const glow = (color, opacity = 1) => new THREE.MeshBasicMaterial({ color, transparent: opacity < 1, opacity, depthWrite: opacity >= 1, blending: opacity < 1 ? THREE.AdditiveBlending : THREE.NormalBlending, fog: false });
 
 function hash(i, k) { const s = Math.sin(i * 127.1 + k * 311.7) * 43758.5453; return s - Math.floor(s); }
 
 // Instanced boxes scaled by each deck's half extents: a dark core, a bright strip on top and a soft additive halo.
-function neonBoxes(list, colorOf) {
+export function neonBoxes(list, colorOf) {
   const group = new THREE.Group();
   if (!list.length) return group;
   const layers = [
@@ -136,7 +136,7 @@ function buildAsteroids(course) {
 // Glowing exhaust under each floating platform, as if it were held up by thrusters.
 function buildThrusters(course) {
   const g = new THREE.Group();
-  course.islands.forEach((I, n) => {
+  (course.islands || []).forEach((I, n) => {
     const depth = 16 + Math.min(I.rx, I.rz) * 0.9;
     const cone = new THREE.Mesh(new THREE.ConeGeometry(4.5, 22, 20, 1, true), glow(NEON[n % NEON.length], 0.3));
     cone.material.side = THREE.DoubleSide;
