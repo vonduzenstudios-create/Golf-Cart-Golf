@@ -29,7 +29,7 @@ function driveCartPath(c) {
     g.step();
     for (const e of g.events) {
       if (e.t === 'respawn') respawns++;
-      // Out of a teleporter: carry on from where it came out.
+      // A wormhole or pipe drops the cart further along the route.
       if (e.t === 'portal' && e.k === 'cart') along = Math.max(along, pathDist(e.q[0], e.q[2], route).along);
     }
     g.events.length = 0;
