@@ -1,111 +1,117 @@
-// Robot Factory: a mini golf hole down an assembly line. Pistons punch across the tee lane, a bank wall turns the
-// ball onto two conveyor belts (one helps, one fights back), a second bank turns it past a spinning welding arm,
-// and a robot goalkeeper paces in front of the raised green. The whole factory floor is in bounds, so a ball that
-// hops a wall costs strokes, not a penalty; gates in the walls let carts out to it.
+// Robot Factory: mini golf along a whole production line. A sorting robot guards three pipes at the end of the tee lane,
+// and the pipes overhead show where each one leads. Then come two conveyor belts, a giant gear and a vat of molten
+// steel, a pair of sliding blast doors, a peg board that drops the ball into one of three slots, and a goalkeeper.
+// Walls have narrow doors that a cart fits through and a ball does not.
 // In game you look down +z, so +x is on your left.
 import { SURF } from '../constants.js';
-import { clamp, smoothstep } from '../math.js';
-import { boxKit, polyLen, funnel, BANK } from './boxkit.js';
+import { boxKit, polyLen, funnel } from './boxkit.js';
+import { RECT, DISC, inside, ground, outline, slope, windowGate, aimer, boundsOf, PLAIN, CART_GAP } from './track.js';
 
 const tee = { x: 0, z: 0 };
-const hole = { x: 59, z: 143.5 };
-const TOP = 3; // height of the green
-const RAMP = { z0: 120, z1: 131 };
+const hole = { x: 128, z: 97 };
+const TOP = 4; // height of the upper floor
+const GREEN = DISC(128, 103, 23, { surf: SURF.GREEN, y: (x, z) => funnel(hole, x, z, 0.6, 10) });
+const areas = [
+  GREEN,
+  RECT(-13, 13, -19, 71, { surf: SURF.FAIRWAY }),
+  RECT(-13, 71, 71, 97, { surf: SURF.FAIRWAY }),
+  RECT(45, 71, 97, 191, { surf: SURF.BRIDGE, y: slope('z', 99, 121, 0, TOP) }),
+  RECT(45, 141, 191, 217, { surf: SURF.BRIDGE, y: TOP }),
+  RECT(115, 141, 113, 191, { surf: SURF.PATH, y: slope('z', 133, 183, 0, TOP) }),
+];
+const vat = RECT(45, 57, 163, 175);
+const { at, heightAt, maskAt } = ground(areas, [vat]);
+const surfaceAt = (x, z) => (Math.abs(x) < 10 && z < 8 ? SURF.TEE : at(x, z)?.surf ?? SURF.ROCK);
 
-// The lane: down from the tee, across the belts, up to the green.
-const A = { x0: -12, x1: 12, z0: -18, z1: 62 }, B = { x0: -12, x1: 72, z0: 62, z1: 92 }, C = { x0: 46, x1: 72, z0: 92, z1: 154 };
-const inRect = (r, x, z) => x > r.x0 && x < r.x1 && z > r.z0 && z <= r.z1;
-const rectDist = (r, x, z) => Math.hypot(Math.max(r.x0 - x, 0, x - r.x1), Math.max(r.z0 - z, 0, z - r.z1));
-const onLane = (x, z) => inRect(A, x, z) || inRect(B, x, z) || inRect(C, x, z);
-const laneDist = (x, z) => Math.min(rectDist(A, x, z), rectDist(B, x, z), rectDist(C, x, z));
-
-function heightAt(x, z) {
-  const h = TOP * clamp((z - RAMP.z0) / (RAMP.z1 - RAMP.z0), 0, 1);
-  if (h === 0) return 0;
-  return h * (1 - smoothstep(1, 12, rectDist(C, x, z))) + (inRect(C, x, z) ? funnel(hole, x, z, 0.6, 9.5) : 0);
-}
-
-// Conveyor belts. The near one runs with you, the far one runs back towards the corner.
+// Conveyor belts. The near one runs on down the line, the far one runs back towards the corner. The peg board is a bed
+// of rollers, so a ball always works its way down it.
 const belts = [
-  { x0: 4, x1: 47, z0: 62.6, z1: 76.4, dir: [1, 0], speed: 7, a: 20, max: 9 },
-  { x0: 12, x1: 45, z0: 77.6, z1: 91.4, dir: [-1, 0], speed: 6, a: 13, max: 7 },
+  { x0: 5, x1: 47, z0: 71.8, z1: 83.4, dir: [1, 0], speed: 7, a: 20, max: 9 },
+  { x0: 11, x1: 45, z0: 84.6, z1: 96.2, dir: [-1, 0], speed: 6, a: 13, max: 7 },
 ];
 const beltAt = (x, z) => belts.find((b) => x > b.x0 && x < b.x1 && z > b.z0 && z < b.z1);
 const belt = (x, z) => { const b = beltAt(x, z); return b ? { x: b.dir[0] * b.speed, z: b.dir[1] * b.speed } : null; };
-const ballPush = (x, z) => { const b = beltAt(x, z); return b ? { x: b.dir[0], z: b.dir[1], a: b.a, max: b.max } : null; };
-
-function surfaceAt(x, z) {
-  if (!onLane(x, z)) return laneDist(x, z) < 4 ? SURF.PATH : SURF.ROCK;
-  if (Math.abs(x) < 10 && z < 8) return SURF.TEE;
-  if (inRect(C, x, z) && z > 132) return SURF.GREEN;
-  if (inRect(C, x, z) && z > RAMP.z0) return SURF.BRIDGE;
-  return SURF.FAIRWAY;
-}
-
-const bounds = { minX: -46, maxX: 108, minZ: -44, maxZ: 186 };
-const maskAt = (x, z) => x > bounds.minX && x < bounds.maxX && z > bounds.minZ && z < bounds.maxZ;
+const ROLLERS = RECT(115, 141, 134, 188);
+const ballPush = (x, z) => { if (inside(ROLLERS, x, z)) return { x: 0, z: -1, a: 14, max: 9 }; const b = beltAt(x, z); return b ? { x: b.dir[0], z: b.dir[1], a: b.a, max: b.max } : null; };
 
 // ------------------------------------------------------------------ walls
-const { decks, wall, box } = boxKit();
-const GATE = [[36, 43]];
-wall(-12, -18, 12, -18);
-wall(12, -18, 12, 62, { gaps: GATE });
-wall(-12, -18, -12, 92, { gaps: GATE });
-wall(12, 62, 72, 62, { gaps: [[20, 27]] });
-wall(-12, 92, 46, 92);
-wall(72, 62, 72, RAMP.z0);
-wall(46, 92, 46, RAMP.z0, { gaps: [[3, 10]] });
-for (const x of [46, 72]) {
-  wall(x, RAMP.z0, x, RAMP.z1, { y0: 0, y1: TOP });
-  wall(x, RAMP.z1, x, C.z1, { y0: TOP });
-}
-wall(46, C.z1, 72, C.z1, { y0: TOP, h: 3.6 });
-// Bank walls: aim at them to turn the corners.
-wall(-12, 72, 8, 92, BANK);
-wall(54, 62, 72, 80, BANK);
-wall(14, 77, 44, 77, { kind: 'divider', h: 1.5, t: 0.8 });
-// The factory's outer walls.
-const W = { h: 15, t: 1.5 };
-const bx = (bounds.minX + bounds.maxX) / 2, bz = (bounds.minZ + bounds.maxZ) / 2;
-for (const x of [bounds.minX + 1, bounds.maxX - 1]) box(x, W.h / 2, bz, W.t / 2, W.h / 2, (bounds.maxZ - bounds.minZ) / 2, 'hall');
-for (const z of [bounds.minZ + 1, bounds.maxZ - 1]) box(bx, W.h / 2, z, (bounds.maxX - bounds.minX) / 2, W.h / 2, W.t / 2, 'hall');
+const { decks, wall, box, post } = boxKit();
+outline(areas, heightAt, decks, { slick: true, bounce: 0.75 });
+const BANK = { kind: 'bank', h: 2.8, slick: true, bounce: 0.95 };
+wall(55, 71.4, 70.6, 87, BANK);
+wall(45.4, 199, 63, 216.6, { ...BANK, y0: TOP });
+wall(123, 216.6, 140.6, 199, { ...BANK, y0: TOP });
+wall(15, 84, 44, 84, { kind: 'divider', h: 1.6, t: 0.8, slick: true });
+// The sorting wall: three pipe mouths with a cart door between each pair.
+const SORT = { z: 71, mouths: [8.5, 0, -8.5], h: 5 };
+wall(-13, SORT.z, 13, SORT.z, { kind: 'sorter', h: SORT.h, gaps: [-4.25, 4.25].map((x) => [13 + x - CART_GAP / 2, 13 + x + CART_GAP / 2]) });
+// Barrels in front of the gold pipe make it a bank shot off the side wall.
+const drums = [[-7.6, 55, 1.5], [-4.2, 57.5, 1.3], [7.5, 17, 1.6]].map(([x, z, r]) => ({ x, z, r }));
+for (const d of drums) post(d.x, d.z, d.r, 3, 'drum');
+// Kerbs round the vat: high enough to stop a trickle, low enough to hop at speed.
+wall(45.6, 162.6, 57.3, 162.6, { kind: 'kerb', h: 0.7, t: 0.7, y0: TOP, slick: true });
+wall(57.3, 162.6, 57.3, 175.4, { kind: 'kerb', h: 0.7, t: 0.7, y0: TOP, slick: true });
 
-// Tall presses fill the space between the legs of the lane, so a big hit cannot just fly over the corners.
-const presses = [{ x0: 26, x1: 44, z0: 6, z1: 56, h: 17 }, { x0: 0, x1: 40, z0: 99, z1: 152, h: 17 }];
-for (const p of presses) box((p.x0 + p.x1) / 2, p.h / 2, (p.z0 + p.z1) / 2, (p.x1 - p.x0) / 2, p.h / 2, (p.z1 - p.z0) / 2, 'press');
-// Off-duty robots stand about the floor.
-const bots = [[-32, 22, 0.9, 1.25], [-32, 74, 1.8, 1.4], [-26, 128, 2.2, 1.6], [92, 34, -1.2, 1.4], [92, 104, -1.6, 1.6]].map(([x, z, yaw, s]) => ({ x, z, yaw, s }));
-for (const b of bots) box(b.x, 4 * b.s, b.z, 2 * b.s, 4 * b.s, 1.6 * b.s, 'bot', b.yaw);
+// The peg board: rows of posts on the slope, then three slots.
+const pegs = [];
+for (let r = 0; r < 4; r++) for (let i = 0; i < (r % 2 ? 2 : 3); i++) { const z = 178 - r * 10; pegs.push({ x: 128 + (i - (r % 2 ? 0.5 : 1)) * 8.6, z, r: 1.05, y: heightAt(128, z) }); }
+for (const p of pegs) post(p.x, p.z, p.r, 3, 'peg', p.y - 0.3);
+const SLOTS = [123.4, 132.6];
+for (const x of SLOTS) wall(x, 127, x, 141, { kind: 'slot', h: 2.4, t: 0.7, y0: 0, y1: heightAt(x, 141), slick: true });
+for (const [a, b] of [[115, SLOTS[0]], [SLOTS[1], 141]]) wall(a, 126.6, b, 126.6, { kind: 'slotend', h: 4.4, t: 0.8, gaps: a === 115 ? [[0.8, 3.6]] : [[4.8, 7.6]] });
+
+// ------------------------------------------------------------------ pipes: a ball that goes in one end comes out of the other
+const mouth = (x, z, yaw, y = 0) => ({ x, y, z, yaw });
+const pipe = (color, from, r, to, over) => ({ ...from, r, only: 'ball', color, to, over });
+const E = Math.PI / 2;
+const portals = [
+  pipe('#e5483a', mouth(SORT.mouths[0], 69.2, 0), 2.6, { ...mouth(45, 90.4, -E), y: 1.4, speed: 9 }, 13),
+  pipe('#3f8fe8', mouth(SORT.mouths[1], 69.2, 0), 2.6, { ...mouth(-6, 77.6, E), y: 1.4, speed: 10 }, 9),
+  pipe('#ffc531', mouth(SORT.mouths[2], 69.2, 0), 2.6, { ...mouth(58, 147.5, 0, TOP), y: TOP + 1.4, speed: 12 }, 17),
+  // The outer slots of the peg board send the ball back up for another go.
+  pipe('#a5d84a', mouth(119, 128.6, Math.PI), 3.6, { ...mouth(121, 189, Math.PI, TOP), y: TOP + 1.2, speed: 6 }, 9),
+  pipe('#a5d84a', mouth(137, 128.6, Math.PI), 3.6, { ...mouth(135, 189, Math.PI, TOP), y: TOP + 1.2, speed: 6 }, 9),
+];
 
 // ------------------------------------------------------------------ machines
 const movers = [];
 // Pistons shoot out of housings on alternate sides and reach just past the middle of the lane.
-[[30, 1, 0], [40, -1, 0.34], [50, 1, 0.67]].forEach(([z, side, offset], i) => {
-  movers.push({ id: 'piston' + i, part: 'piston', side, x: side * 18.4, y: 1.7, z, slide: { x: -side * 12.6, y: 0, z: 0 }, period: 3.6, offset, piston: true, boxes: [{ x: 0, y: 0, z: 0, hx: 5.6, hy: 1.4, hz: 1.9 }] });
-  box(side * 19, 2.6, z, 6, 2.6, 3, 'housing');
+[[27, 1, 0], [39, -1, 0.5]].forEach(([z, side, offset], i) => {
+  movers.push({ id: 'piston' + i, part: 'piston', side, x: side * 18.8, y: 1.7, z, slide: { x: -side * 12.6, y: 0, z: 0 }, period: 3.6, offset, piston: true, boxes: [{ x: 0, y: 0, z: 0, hx: 5.6, hy: 1.4, hz: 1.9 }] });
+  box(side * 19.6, 2.6, z, 6, 2.6, 3, 'housing');
 });
-// The welding arm spins low over the lane with room to slip past at the tips.
-const ARM = { x: 59, z: 105, len: 8.4 };
-movers.push({ id: 'arm', part: 'arm', x: ARM.x, y: 1.5, z: ARM.z, axis: { x: 0, y: 1, z: 0 }, spin: 1.05, len: ARM.len, boxes: [{ x: 0, y: 0, z: 0, hx: ARM.len, hy: 0.9, hz: 0.7 }] });
-box(ARM.x, 1.5, ARM.z, 1.5, 1.5, 1.5, 'hub');
-// The goalkeeper robot slides from side to side at the mouth of the green.
-movers.push({ id: 'keeper', part: 'keeper', x: 53, y: TOP + 2.2, z: 134, slide: { x: 12, y: 0, z: 0 }, period: 4.6, boxes: [{ x: 0, y: 0, z: 0, hx: 2, hy: 2.2, hz: 0.9 }] });
+movers.push({ id: 'sorter', part: 'sorter', x: -8.5, y: 2.3, z: 65, slide: { x: 17, y: 0, z: 0 }, period: 8, boxes: [{ x: 0, y: 0, z: 0, hx: 2.3, hy: 2, hz: 0.8 }] });
+// A gear with eight teeth fills the middle of the ramp's landing. It turns with you on one side and against you on the other.
+const GEAR = { x: 58, z: 135, r: 6.2, teeth: 8, tooth: 1.7 };
+const teeth = [];
+for (let k = 0; k < GEAR.teeth; k++) { const a = (k / GEAR.teeth) * Math.PI * 2, c = GEAR.r + GEAR.tooth / 2 - 0.2; teeth.push({ x: Math.sin(a) * c, y: 0, z: Math.cos(a) * c, hx: 1.05, hy: 1.1, hz: GEAR.tooth / 2 + 0.2, q: { x: 0, y: Math.sin(a / 2), z: 0, w: Math.cos(a / 2) } }); }
+for (let k = 0; k < 4; k++) { const a = (k / 4) * Math.PI; teeth.push({ x: 0, y: 0, z: 0, hx: GEAR.r * 0.96, hy: 1.1, hz: GEAR.r * 0.4, q: { x: 0, y: Math.sin(a / 2), z: 0, w: Math.cos(a / 2) } }); }
+movers.push({ id: 'gear', part: 'gear', x: GEAR.x, y: TOP + 1.25, z: GEAR.z, axis: { x: 0, y: 1, z: 0 }, spin: 0.7, boxes: teeth });
+movers.push(windowGate('door0', { axis: 'z', a: 191, b: 217, c: 83, y: TOP, gap: 8, travel: 7, period: 7, part: 'door' }));
+movers.push(windowGate('door1', { axis: 'z', a: 191, b: 217, c: 103, y: TOP, gap: 8, travel: 7, period: 5.6, offset: 0.4, part: 'door' }));
+// The goalkeeper robot slides from side to side in front of the cup.
+movers.push({ id: 'keeper', part: 'keeper', x: 121, y: 2.2, z: 111, slide: { x: 14, y: 0, z: 0 }, period: 5, boxes: [{ x: 0, y: 0, z: 0, hx: 2, hy: 2.1, hz: 0.9 }] });
 
-const path = [[0, -10], [0, 76], [59, 76], [59, 143.5]];
-const cartPath = [[0, 20], [0, 56], [7, 69], [16, 70], [44, 70], [53, 76], [52, 90], [48.8, 98], [48.8, 112], [56, 122], [57, 138]];
+const path = [[0, -10], [0, 84], [58, 84], [58, 204], [128, 204], [128, 97]];
+const cartPath = [[0, 18], [0, 48], [4.25, 62], [4.25, 77], [14, 78], [44, 78], [54, 88], [62, 100], [68, 122], [68.5, 140], [64, 160], [64, 180], [64, 196], [76, 205], [94, 204], [112, 204], [124, 196], [123.7, 180], [123.7, 177], [128, 168], [123.7, 158], [128, 148], [128, 124], [124, 106]];
 const look = {
-  sky: ['#7f9fcf', '#f0c49c', '#ffe8bd'], fog: ['#c79a78', 150, 620], sun: '#ffe2b8', sunDir: [-0.45, 0.8, -0.35], hemi: ['#ffeeda', '#59657a', 1.15], sunI: 2.0,
-  cliff: '#4a5568', clouds: { n: 12, y: [80, 130], color: '#8d7f80' }, sea: true,
-  surf: { [SURF.ROCK]: '#69748a', [SURF.PATH]: '#566076', [SURF.FAIRWAY]: '#3f9fb0', [SURF.GREEN]: '#62d08c', [SURF.TEE]: '#e8b23a', [SURF.BRIDGE]: '#4d8fa8' },
+  sky: ['#7f9fcf', '#f0c49c', '#ffe8bd'], fog: ['#c79a78', 190, 760], sun: '#ffe2b8', sunDir: [-0.45, 0.8, -0.35], hemi: ['#ffeeda', '#59657a', 1.15], sunI: 2.0,
+  cliff: '#4a5568', clouds: { n: 12, y: [90, 140], color: '#8d7f80' }, sea: true,
+  surf: { [SURF.ROCK]: '#69748a', [SURF.PATH]: '#c98f4a', [SURF.FAIRWAY]: '#3f9fb0', [SURF.GREEN]: '#62d08c', [SURF.TEE]: '#e8b23a', [SURF.BRIDGE]: '#5a7fc0' },
   flag: '#ff5a2e', swatch: 'linear-gradient(#c98f62 40%, #ffc531 40% 50%, #3f9fb0 50% 80%, #566076 80%)',
 };
+const aimAt = aimer([
+  [RECT(-13, 13, -30, 71), [0, 69]], [RECT(-13, 50, 71, 97), [60, 78]], [RECT(50, 71, 71, 128), [66, 134]], [RECT(45, 71, 128, 185), [63, 206]],
+  [RECT(45, 71, 185, 217), [83, 204]], [RECT(71, 103, 191, 217), [103, 204]], [RECT(103, 141, 191, 217), [128, 186]], [RECT(115, 141, 127, 191), [128, 126]],
+], hole);
 
 export default {
-  id: 'factory', name: 'Robot Factory', par: 4, theme: 'factory', music: 'green', look, decor: 'factory',
-  describe: 'Dodge the pistons, bank onto the right conveyor belt, slip past the welding arm and beat the robot goalkeeper.',
-  length: Math.round(polyLen(path) - 10), bounds, cell: 2,
-  tee, hole: { ...hole, y: heightAt(hole.x, hole.z) },
-  killY: -30, waterY: null, waters: [], ponds: [], lakes: [], path, cartPath,
-  heightAt, surfaceAt, maskAt, terrainMaskAt: maskAt, inWater: () => false,
-  props: [], decks, movers, belts, belt, ballPush, arm: ARM, presses, bots, onLane,
+  ...PLAIN,
+  id: 'factory', name: 'Robot Factory', par: 7, theme: 'factory', music: 'green', look, decor: 'factory', loft: 0.2,
+  describe: 'Follow the pipes to pick the right one, ride the belts, slip past the great gear, time the blast doors, drop through the peg board and beat the goalkeeper.',
+  length: Math.round(polyLen(path) - 10), bounds: boundsOf(areas),
+  tee, hole: { ...hole, y: heightAt(hole.x, hole.z) }, killY: -7, path, cartPath, aimAt,
+  heightAt, surfaceAt, maskAt, terrainMaskAt: maskAt,
+  decks, movers, belts, belt, ballPush, portals, areas, vat, gear: GEAR, drums, pegs, sorting: SORT, top: TOP, rollers: ROLLERS, slots: SLOTS,
+  onLane: (x, z) => areas.some((a) => inside(a, x, z)),
 };
