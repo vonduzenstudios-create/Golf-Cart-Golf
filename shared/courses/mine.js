@@ -1,136 +1,174 @@
-// Wild West Mine: roll out of a frontier town, down through a working gold mine where an ore cart keeps crossing the
-// tunnel, and out onto a cliff. A powder-charged ramp fires a ball that hits it squarely over the canyon; the rickety
-// trestle beside it is the safe way over for slow balls and for carts. Anything short goes into the river far below.
+// Wild West Mine: down the main street of a frontier town behind the noon stagecoach, through the roundhouse and its
+// turning locomotive table, along a mine gallery crossed by ore carts, down the sluice past the water wheel, and out on
+// a ledge over the canyon. A powder ramp fires a ball across; the trestle is the way over for carts and careful golfers.
+// The cup is at the bottom of a giant gold pan on the far mesa, guarded by kegs of TNT that throw balls about.
+// Shoot straight through the turntable when it lines up and you drop down the ore chute, right to the ramp.
 // In game you look down +z, so +x is on your left.
 import { SURF } from '../constants.js';
-import { fbm, smoothstep, lerp, pathDist, mulberry32 } from '../math.js';
-import { collector, cupDish, polyLen, rectDist } from './adventure-kit.js';
+import { fbm, smoothstep, lerp, mulberry32 } from '../math.js';
+import { PUTT_LOFT, collector, floorPlan, polyLen, rectDist } from './adventure-kit.js';
 
 const tee = { x: 0, z: 0 };
-const hole = { x: 20, z: 201 };
-const MX = 24; // centre line of the tunnel and ramp
-const TOWN = { x0: -14, x1: 14, z0: -24, z1: 44 };
-const TUNNEL = { x0: MX - 9, x1: MX + 9, z0: 80, z1: 126, h: 11 };
-const SIDING = { x0: MX - 17, x1: MX + 17, z0: 98, z1: 106 }; // where the ore cart crosses
-const LEDGE = { x0: 5, x1: 51, z0: 126, z1: 148 };
-const FAR = { x0: -4, x1: 58, z0: 180, z1: 220 };
-const KICKER = { x0: MX - 4, x1: MX + 4, z0: 136, z1: 148, h: 3.4 };
-const TRESTLE = { x: 43, hw: 4.2, z0: 145.5, z1: 182.5 };
-const GULCH = [[0, 38], [0, 48], [MX, 74], [MX, 84]];
+const hole = { x: 30, z: 270 };
+const PAN = { r: 15, depth: 1.7 };
+const Y = { town: 10, yard: 6, gallery: 3 };
 
-// Floor height along the hole: town, a drop, the level siding, another drop, the ledge.
-const floorZ = (z) => (z < 82 ? 7 : z < SIDING.z0 ? lerp(7, 3.5, smoothstep(82, SIDING.z0, z)) : z < SIDING.z1 ? 3.5 : lerp(3.5, 0, smoothstep(SIDING.z1, 126, z)));
-const gulchHW = (z) => lerp(14, 9, smoothstep(50, 76, z));
-/** Metres outside the playable floor on the near side of the canyon. */
-function outDist(x, z) {
-  return Math.min(rectDist(x, z, TOWN), Math.max(0, pathDist(x, z, GULCH).d - gulchHW(z)), rectDist(x, z, TUNNEL), rectDist(x, z, SIDING), rectDist(x, z, LEDGE));
-}
+const TOWN = { x0: -13, x1: 13, z0: -21, z1: 71, y: Y.town };
+const GULCH = { x0: -13, x1: 13, z0: 71, z1: 95, y: (x, z) => lerp(Y.town, Y.yard, smoothstep(71, 94, z)) };
+const ROUND = { x0: -13, x1: 13, z0: 107, z1: 133, y: Y.yard };
+const GALLERY = { x0: 31, x1: 111, z0: 109, z1: 131, y: (x) => lerp(Y.yard, Y.gallery, smoothstep(34, 88, x)) };
+const SLUICE = { x0: 89, x1: 111, z0: 109, z1: 191, y: (x, z) => (z < 131 ? GALLERY.y(x) : lerp(Y.gallery, 0, smoothstep(133, 176, z))) };
+const LEDGE = { x0: 67, x1: 111, z0: 189, z1: 212, y: 0 };
+const FAR = { x0: 13, x1: 117, z0: 244, z1: 293 };
+const CART_X = [54, 80]; // where ore carts cross the gallery
+const alcoves = CART_X.map((x) => ({ x0: x - 3, x1: x + 3, z0: 99, z1: 141, y: GALLERY.y(x) }));
+const KICKER = { x0: 74, x1: 82, z0: 200, z1: 212, h: 3.4 };
+const TRESTLE = { x: 104, hw: 4, z0: 209.5, z1: 246.5 };
+
+const plan = floorPlan([TOWN, GULCH, { x0: -5, x1: 5, z0: 95, z1: 107, y: Y.yard }, ROUND, { x0: -5, x1: 5, z0: 133, z1: 147, y: Y.yard }, { x0: 13, x1: 31, z0: 114, z1: 126, y: Y.yard }, SLUICE, GALLERY, ...alcoves, LEDGE]);
+const inRect = (x, z, r) => x > r.x0 && x < r.x1 && z > r.z0 && z < r.z1;
+const panY = (x, z) => { const d = Math.hypot(x - hole.x, z - hole.z); return -PAN.depth * (1 - smoothstep(3.5, PAN.r, d)); };
+
 function heightAt(x, z) {
-  if (z > 160) {
-    const out = rectDist(x, z, FAR);
-    return cupDish(x, z, hole) + (fbm(x / 14, z / 14, 12) * 0.5 + 0.2) * smoothstep(16, 24, Math.hypot(x - hole.x, z - hole.z)) * smoothstep(181, 188, z) * (1 - smoothstep(0, 1, out));
-  }
-  const out = outDist(x, z);
+  if (z > 224) return panY(x, z);
   if (x > KICKER.x0 - 0.1 && x < KICKER.x1 + 0.1 && z > KICKER.z0) { const t = (z - KICKER.z0) / (KICKER.z1 - KICKER.z0); return KICKER.h * t * (0.4 + 0.6 * t); }
-  if (out <= 0.6) return floorZ(z);
-  // Red rock walls the hole in: steep cliffs with ledges, too high to fly over.
-  return floorZ(z) + 25 * smoothstep(0.4, 8, out) + (fbm(x / 9, z / 9, 40) * 4 + 3) * smoothstep(5, 14, out);
+  const out = plan.dist(x, z), y = plan.floorAt(x, z);
+  if (out < 1.1) return y;
+  // Red rock walls the hole in: steep cliffs with ledges. The town gets level ground behind its buildings first.
+  const back = z < 74 ? 7 : 0.6;
+  return y + 24 * smoothstep(back, back + 8, out) + (fbm(x / 9, z / 9, 40) * 4 + 3) * smoothstep(back + 4, back + 13, out);
 }
 function surfaceAt(x, z) {
-  if (z > 160) return Math.hypot(x - hole.x, z - hole.z) < 15 ? SURF.GREEN : rectDist(x, z, FAR) > 0 ? SURF.ROCK : SURF.FAIRWAY;
-  if (outDist(x, z) > 0.5) return SURF.ROCK;
+  if (z > 224) return Math.hypot(x - hole.x, z - hole.z) < PAN.r || rectDist(x, z, FAR) === 0 ? SURF.GREEN : SURF.ROCK;
+  if (plan.dist(x, z) > 1) return z < 74 && plan.dist(x, z) < 8 ? SURF.ROUGH : SURF.ROCK;
   if (Math.abs(x) < 10 && z > -16 && z < 6) return SURF.TEE;
-  if (x > KICKER.x0 && x < KICKER.x1 && z > KICKER.z0) return SURF.BRIDGE;
-  if (z > 78 && z < TUNNEL.z1) return SURF.PATH;
-  return SURF.FAIRWAY;
+  if (inRect(x, z, KICKER)) return SURF.BRIDGE;
+  return SURF.GREEN;
 }
 const maskAt = (x, z) => {
-  if (z > 160) return z >= FAR.z0 + fbm(x / 6, 3, 9) * 0.8 && rectDist(x, z, FAR) < 3;
-  return z <= LEDGE.z1 && z > -44 && x > -36 && x < 74 && outDist(x, z) < 22;
+  if (z > 224) return z >= FAR.z0 + fbm(x / 6, 3, 9) * 0.8 && rectDist(x, z, FAR) < 3;
+  return z <= LEDGE.z1 && plan.dist(x, z) < 20 && x < 134;
 };
 
 // ------------------------------------------------------------------ colliders
-const { decks, solids, box, wall, plank, post, hull } = collector();
-// Main street: a row of false-front buildings either side, with sloping roofs behind them so no ball gets stuck up there.
-const buildings = [[-1, -24, -8, 'BANK'], [-1, -8, 8, 'SALOON'], [-1, 8, 22, 'GENERAL STORE'], [-1, 22, 40, 'HOTEL'], [1, -24, -10, 'JAIL'], [1, -10, 6, 'BARBER'], [1, 6, 24, 'ASSAYER'], [1, 24, 40, 'LIVERY']]
-  .map(([s, z0, z1, sign], i) => ({ s, z0, z1, sign, i, h: 7 + (i * 37 % 3) * 0.9, x0: 13, x1: 19, y: 7 }));
+const { decks, solids, box, wall, plank, post, hull, planWalls, bank } = collector();
+// Timber kerbs along every lane except the open edge of the ledge. Main street's kerbs are its boardwalks.
+const walls = planWalls(plan, (e) => (e.z0 === LEDGE.z1 && e.z1 === LEDGE.z1 ? null : { h: 2.6, t: 1, cap: 0.8, foot: 2, kind: 'kerb' }));
+// A row of false-front buildings either side, with sloping roofs behind them.
+const buildings = [[-1, -22, -6, 'BANK'], [-1, -5, 12, 'SALOON'], [-1, 13, 28, 'GENERAL STORE'], [-1, 29, 48, 'HOTEL'], [-1, 49, 64, 'UNDERTAKER'], [1, -22, -8, 'JAIL'], [1, -7, 8, 'BARBER'], [1, 9, 26, 'ASSAYER'], [1, 27, 44, 'LIVERY'], [1, 45, 64, 'OPERA HOUSE']]
+  .map(([s, z0, z1, sign], i) => ({ s, z0, z1, sign, i, h: 8.8 + ((i * 37) % 3) * 0.9, x0: 14.2, x1: 20, y: Y.town }));
 for (const b of buildings) {
   const pts = [];
-  for (const z of [b.z0, b.z1]) pts.push([b.s * b.x0, b.y - 1, z], [b.s * b.x1, b.y - 1, z], [b.s * b.x0, b.y + b.h, z], [b.s * b.x1, b.y + b.h + 8, z]);
-  hull(pts, 'building');
+  for (const z of [b.z0, b.z1]) pts.push([b.s * b.x0, b.y - 1, z], [b.s * b.x1, b.y - 1, z], [b.s * b.x0, b.y + b.h, z], [b.s * b.x1, b.y + b.h + 6, z]);
+  hull(pts, 'building', { hx: 0, hz: 0 });
 }
-wall(-13, -23, 13, -23, 'fence', { y: 7, h: 2.4 });
-hull([-14, 14].flatMap((x) => [[x, 6, -23], [x, 6, -29], [x, 9.4, -23], [x, 19, -29]]), 'slope'); // the bank behind it
-// A stagecoach parked across the street.
-box(-7.5, -1.5, 7, 10.6, 26, 29.4, 'coach');
+// Water troughs and a hay wagon to steer round in the street.
+box(-13, -5, Y.town, Y.town + 1.7, 24, 26.4, 'trough', { bounce: 0.6 });
+box(5, 13, Y.town, Y.town + 1.7, 24, 26.4, 'trough', { bounce: 0.6 });
+box(-4.4, 4.4, Y.town, Y.town + 3.4, 57, 61, 'haywagon', { bounce: 0.5 });
+// Banks: a funnel into the roundhouse and the turns out of the gallery.
+bank(-13, 95, 1, -1, 7, Y.yard, 2.6, 'timberbank', { bounce: 0.9 });
+bank(13, 95, -1, -1, 7, Y.yard, 2.6, 'timberbank', { bounce: 0.9 });
+bank(111, 109, -1, 1, 13, Y.gallery, 3, 'timberbank');
 
-// The mine: rock walls either side of the tunnel, open at the siding, and the mountain on top.
-const T = TUNNEL;
-for (const [z0, z1] of [[T.z0 - 2, SIDING.z0], [SIDING.z1, T.z1]]) for (const x of [T.x0 - 3, T.x1]) box(x, x + 3, -1, 20, z0, z1, 'rockwall');
-for (const x of [SIDING.x0 - 2, SIDING.x1]) box(x, x + 2, 2, 16, SIDING.z0 - 1, SIDING.z1 + 1, 'rockwall');
-box(T.x0 - 7, T.x1 + 7, 7 + T.h, 40, T.z0 - 2, SIDING.z0, 'rockroof');
-box(T.x0 - 11, T.x1 + 11, 3.5 + T.h, 40, SIDING.z0, SIDING.z1, 'rockroof');
-box(T.x0 - 7, T.x1 + 7, 3.5 + T.h, 40, SIDING.z1, T.z1, 'rockroof');
+// Canvas flaps where the ore cart tracks leave the gallery: they stop golf balls, not ore carts.
+for (const a of alcoves) for (const z of [109, 131]) box(a.x0, a.x1, a.y, a.y + 2.8, z - 0.25, z + 0.25, 'flap', { bounce: 0.6, friction: 0.2 });
 
-// The ledge: funnel fences feed the ramp, a rail runs along the drop, and the way to the trestle is open on the left.
+// The ledge: fences feed the ramp, a rail runs along the drop, and the way to the trestle is open on the left.
 const L = LEDGE, K = KICKER;
-wall(9, 129, K.x0 - 0.5, 138, 'fence', { h: 2 });
-wall(K.x0 - 0.5, 138, K.x0 - 0.5, L.z1 - 0.6, 'fence', { h: 4.6 });
-wall(K.x1 + 0.5, 138, K.x1 + 0.5, L.z1 - 0.6, 'fence', { h: 4.6 });
-wall(L.x0, L.z1 - 0.7, K.x0 - 0.5, L.z1 - 0.7, 'fence', { h: 2.2 });
-wall(K.x1 + 0.5, L.z1 - 0.7, TRESTLE.x - TRESTLE.hw - 0.4, L.z1 - 0.7, 'fence', { h: 2.2 });
-wall(TRESTLE.x + TRESTLE.hw + 0.4, L.z1 - 0.7, L.x1, L.z1 - 0.7, 'fence', { h: 2.2 });
-// The trestle.
+wall(68, 194.5, K.x0 - 0.5, 201, 'fence', { h: 2.2 });
+wall(K.x0 - 0.5, 201, K.x0 - 0.5, L.z1 - 0.6, 'fence', { h: 4.6 });
+wall(K.x1 + 0.5, 201, K.x1 + 0.5, L.z1 - 0.6, 'fence', { h: 4.6 });
+wall(L.x0, L.z1 - 0.7, K.x0 - 0.5, L.z1 - 0.7, 'fence', { h: 2.4 });
+wall(K.x1 + 0.5, L.z1 - 0.7, TRESTLE.x - TRESTLE.hw - 0.4, L.z1 - 0.7, 'fence', { h: 2.4 });
+wall(TRESTLE.x + TRESTLE.hw + 0.4, L.z1 - 0.7, L.x1, L.z1 - 0.7, 'fence', { h: 2.4 });
 for (let z = TRESTLE.z0; z < TRESTLE.z1 - 0.1; z += 3.7) {
   plank({ x: TRESTLE.x, y: 0.12, z }, { x: TRESTLE.x, y: 0.12, z: z + 3.7 }, TRESTLE.hw, 'trestle');
-  for (const s of [-1, 1]) plank({ x: TRESTLE.x, y: 0, z }, { x: TRESTLE.x, y: 0, z: z + 3.7 }, 0.25, 'trestlerail', { t: 2, up: 2, side: s * (TRESTLE.hw + 0.25) });
+  for (const s of [-1, 1]) plank({ x: TRESTLE.x, y: 0, z }, { x: TRESTLE.x, y: 0, z: z + 3.7 }, 0.25, 'trestlerail', { t: 2, up: 2, side: s * (TRESTLE.hw + 0.25), friction: 0.2 });
 }
-// The far mesa is fenced all round except where shots land.
+// The far mesa is fenced all round except where shots land, with a second fence and one wide gap before the gold pan.
 const F = FAR;
-wall(F.x0, F.z0 + 2, F.x0, F.z1, 'fence', { h: 2.8 });
-wall(F.x1, F.z0 + 2, F.x1, F.z1, 'fence', { h: 2.8 });
-wall(F.x0, F.z1, F.x1, F.z1, 'fence', { h: 5 });
-const tower = { x: 41, z: 204 };
+wall(F.x0, F.z0 + 2, F.x0, F.z1, 'fence', { h: 2.8, bounce: 0.7 });
+wall(F.x1, F.z0 + 2, F.x1, F.z1, 'fence', { h: 2.8, bounce: 0.7 });
+wall(F.x0, F.z1, F.x1, F.z1, 'fence', { h: 5, bounce: 0.7 });
+wall(F.x0, F.z0 + 1.2, 58, F.z0 + 1.2, 'fence', { h: 2.8, bounce: 0.7 });
+const GAP = { x: 54, z0: 263, z1: 277 };
+wall(GAP.x, F.z0 + 1.2, GAP.x, GAP.z0, 'fence', { h: 2.8, bounce: 0.7 });
+wall(GAP.x, GAP.z1, GAP.x, F.z1, 'fence', { h: 2.8, bounce: 0.7 });
+const tower = { x: 74, z: 280 };
 for (const dx of [-3, 3]) for (const dz of [-3, 3]) post(tower.x + dx, tower.z + dz, 0.45, 0, 10, 'towerleg');
 post(tower.x, tower.z, 5, 10, 7, 'tank');
-hull([...Array(8)].map((_, i) => [tower.x + Math.cos(i * Math.PI / 4) * 5.6, 17, tower.z + Math.sin(i * Math.PI / 4) * 5.6]).concat([[tower.x, 22, tower.z]]), 'tankroof');
-const cacti = [[9, 190, 1], [32, 193, 1.1], [6, 212, 0.9], [33, 213, 1.1], [52, 188, 1], [52, 213, 0.9]];
-for (const [x, z, s] of cacti) post(x, z, 0.8 * s, 0, 6 * s, 'cactus');
+hull([...Array(8)].map((_, i) => [tower.x + Math.cos((i * Math.PI) / 4) * 5.6, 17, tower.z + Math.sin((i * Math.PI) / 4) * 5.6]).concat([[tower.x, 22, tower.z]]), 'tankroof');
+const cacti = [[92, 262, 1.1], [83, 270, 0.9], [66, 256, 1], [64, 270, 1.1], [106, 284, 1], [20, 288, 0.9]];
+for (const [x, z, s] of cacti) post(x, z, 0.8 * s, 0, 6 * s, 'cactus', { bounce: 0.8 });
+// TNT round the pan: touch a keg and it throws the ball away.
+const kegs = [[44, 259], [44, 281], [29, 253.5], [17.5, 262]];
+const posts = kegs.map(([x, z]) => ({ x, z, y: 0, r: 1.5, h: 2.8, kick: 20 }));
+
+// ------------------------------------------------------------------ the ore chute
+const portals = [{ x: 0, z: 145, y: Y.yard, yaw: 0, r: 2.6, to: { x: 78, z: 191, y: 0, yaw: 0 } }];
 
 // ------------------------------------------------------------------ moving parts
+const TABLE = { x: 0, z: 120, half: 5.4, gap: 4.2 };
+const WHEEL = { x: 100, z: 160, r: 7, hw: 4, n: 8 };
+WHEEL.y = SLUICE.y(WHEEL.x, WHEEL.z) + WHEEL.r + 1;
+const turn = (a) => ({ x: Math.sin(a / 2), y: 0, z: 0, w: Math.cos(a / 2) });
 const movers = [
-  { id: 'orecart', x: MX - 13.5, y: 3.5 + 1.9, z: 102, slide: { x: 27, y: 0, z: 0 }, period: 9, boxes: [{ x: 0, y: 0, z: 0, hx: 2.4, hy: 1.5, hz: 1.7 }] },
+  { id: 'coach', x: -9, y: Y.town + 2, z: 42, slide: { x: 18, y: 0, z: 0 }, period: 7, boxes: [{ x: 0, y: 0, z: 0, hx: 3.2, hy: 1.8, hz: 1.7 }] },
+  { id: 'turntable', x: TABLE.x, y: Y.yard, z: TABLE.z, axis: { x: 0, y: 1, z: 0 }, spin: 0.32, boxes: [-1, 1].map((s) => ({ x: s * TABLE.gap, y: 1.2, z: 0, hx: 0.4, hy: 1.2, hz: TABLE.half })) },
+  ...CART_X.map((x, i) => ({ id: 'orecart', x, y: GALLERY.y(x) + 1.7, z: 103.5, slide: { x: 0, y: 0, z: 33 }, period: 8, offset: i * 0.3, boxes: [{ x: 0, y: 0, z: 0, hx: 1.7, hy: 1.4, hz: 2.4 }] })),
+  // Turns with the water, so its paddles help a ball along if it catches one.
+  { id: 'waterwheel', x: WHEEL.x, y: WHEEL.y, z: WHEEL.z, axis: { x: 1, y: 0, z: 0 }, spin: -0.85,
+    boxes: Array.from({ length: WHEEL.n }, (_, i) => { const a = (i / WHEEL.n) * Math.PI * 2, r = WHEEL.r - 1.1; return { x: 0, y: -Math.cos(a) * r, z: -Math.sin(a) * r, hx: WHEEL.hw, hy: 1.1, hz: 0.18, q: turn(a) }; }) },
 ];
-// Powder charge: shoves a ball along the ramp fast enough to clear the canyon.
-const STRIP = { x0: K.x0, x1: K.x1, z0: 131, z1: 147.4 };
-const ballPush = (x, z) => (x > STRIP.x0 && x < STRIP.x1 && z > STRIP.z0 && z < STRIP.z1 ? { x: 0, z: 1, a: 110, max: 35 } : null);
+// Sluice water runs down the middle of the lane, and black powder on the ramp shoves a ball over the canyon.
+const FLUME = { x0: 96, x1: 104, z0: 135, z1: 178 };
+const STRIP = { x0: K.x0, x1: K.x1, z0: 196, z1: 211.4 };
+const ballPush = (x, z) => (inRect(x, z, STRIP) ? { x: 0, z: 1, a: 110, max: 35 } : inRect(x, z, FLUME) ? { x: 0, z: 1, a: 26, max: 17 } : null);
 
 // ------------------------------------------------------------------ scenery
 const props = [];
 const rng = mulberry32(1849);
-for (let i = 0; i < 40; i++) {
-  const x = lerp(-2, 56, rng()), z = lerp(184, 218, rng());
-  if (Math.hypot(x - hole.x, z - hole.z) < 13 || Math.abs(x - TRESTLE.x) < 5 || cacti.some((c) => Math.hypot(c[0] - x, c[1] - z) < 3)) continue;
+for (let i = 0; i < 70; i++) {
+  const x = lerp(F.x0 + 2, F.x1 - 2, rng()), z = lerp(F.z0 + 4, F.z1 - 2, rng());
+  if (Math.hypot(x - hole.x, z - hole.z) < PAN.r + 1 || Math.abs(x - TRESTLE.x) < 5 || cacti.some((c) => Math.hypot(c[0] - x, c[1] - z) < 3)) continue;
   props.push({ kind: 'grass', x, z, y: heightAt(x, z), s: 0.7 + rng() * 0.4, rot: rng() * 6, v: Math.floor(rng() * 1000) });
 }
 
-const path = [[0, 0], [0, 48], [MX, 76], [MX, 182], [hole.x, hole.z]];
-const cartPath = [[4, 14], [5, 40], [2, 50], [MX - 2, 74], [MX, 84], [MX, 126], [31, 132], [40, 138], [TRESTLE.x, 146], [TRESTLE.x, 184], [32, 198], [22, 201]];
+const path = [[0, 0], [0, 120], [100, 120], [100, 200], [TRESTLE.x, 248], [66, 266], [hole.x, hole.z]];
+const cartPath = [[0, 12], [0, 28], [-9, 52], [-9, 62], [0, 88], [0, 104], [0, 120], [20, 120], [44, 120], [92, 120], [101, 130], [93, 148], [93, 172], [103, 190], [TRESTLE.x, 206], [TRESTLE.x, 248], [96, 268], [76, 266], [56, 268], [34, 270]];
+function aimAt(x, z) {
+  const to = (a, b) => ({ x: a, z: b });
+  if (z > 224) return x > GAP.x + 1 ? to(GAP.x - 1, 270) : to(hole.x, hole.z);
+  if (x < 14) return z < 54 ? to(z < 22 ? 0 : 8.5, z < 22 ? 26 : 60) : z < 105 ? to(0, 108) : to(z < 134 ? 28 : 0, z < 134 ? 120 : 150);
+  if (z < 133 && x < 92) return to(103, 119);
+  if (z < 186) return to(z < 131 ? 100 : x, 190);
+  return x < 86 && z > 190 ? to(78, 212) : to(TRESTLE.x, 214);
+}
 
 export default {
-  id: 'mine', name: 'Wild West Mine', par: 4, theme: 'mine', music: 'green', decor: 'mine',
-  describe: 'Out of town, down the gold mine past the ore cart, then hit the powder ramp square to leap the canyon. Or play safe over the trestle.',
+  id: 'mine', name: 'Wild West Mine', par: 7, theme: 'mine', music: 'green', decor: 'mine',
+  describe: 'Dodge the stagecoach, time the locomotive turntable and the ore carts, then leap the canyon and roll into a giant gold pan. Watch out for the TNT.',
   look: {
     swatch: 'linear-gradient(#ffd3a1 40%, #c4552f 40% 66%, #8a4a2c 66% 74%, #d99a5b 74%)',
-    sky: ['#3b86cf', '#ffe0b5', '#ffb877'], fog: ['#f2c79c', 190, 700], sun: '#ffe2ae', sunDir: [0.5, 0.7, 0.42], hemi: ['#fff0d8', '#b0714a', 1.1], sunI: 2.1,
+    sky: ['#3b86cf', '#ffe0b5', '#ffb877'], fog: ['#f2c79c', 210, 760], sun: '#ffe2ae', sunDir: [0.4, 0.8, 0.34], hemi: ['#fff0d8', '#b0714a', 1.1], sunI: 2.1,
     cliff: '#c25a34', clouds: { n: 10, y: [90, 130], color: '#fff3df' }, sea: true,
-    surf: { [SURF.ROUGH]: '#d39a5e', [SURF.FAIRWAY]: '#dca467', [SURF.GREEN]: '#8fc257', [SURF.TEE]: '#b8432f', [SURF.PATH]: '#8a6a50', [SURF.ROCK]: '#cc6a3e', [SURF.BRIDGE]: '#a8713f' },
+    surf: { [SURF.ROUGH]: '#d39a5e', [SURF.FAIRWAY]: '#dca467', [SURF.GREEN]: '#dca467', [SURF.TEE]: '#b8432f', [SURF.PATH]: '#8a6a50', [SURF.ROCK]: '#cc6a3e', [SURF.BRIDGE]: '#a8713f' },
+    // Packed dirt in town, planks in the roundhouse, dark earth underground, water in the flume and gold in the pan.
+    tint(x, z, s) {
+      if (s !== SURF.GREEN) return null;
+      if (z > 224) { const d = Math.hypot(x - hole.x, z - hole.z); return d > PAN.r ? null : d > 9 ? '#c9952e' : d > 5 ? '#e0ad3a' : '#f2c750'; }
+      if (inRect(x, z, FLUME)) return '#3fa9c9';
+      if (z > 94 && z < 148 && x < 31) return Math.floor(x / 2) & 1 ? '#a9784a' : '#9c6d42';
+      if (z > 98 && z < 192 && x > 30) return (Math.floor(x / 4) + Math.floor(z / 4)) & 1 ? '#8f6a4c' : '#866246';
+      return null;
+    },
     flag: '#c8102e',
   },
-  length: Math.round(polyLen(path)), bounds: { minX: -44, maxX: 80, minZ: -50, maxZ: 226 }, cell: 2,
-  tee, hole: { ...hole, y: heightAt(hole.x, hole.z) }, aimNear: 60, aimAhead: 45,
+  length: Math.round(polyLen(path)), bounds: { minX: -40, maxX: 138, minZ: -44, maxZ: 300 }, cell: 2, loft: PUTT_LOFT,
+  tee, hole: { ...hole, y: heightAt(hole.x, hole.z) }, aimAt,
   killY: -16, waterY: null, waters: [], ponds: [], lakes: [], path, cartPath,
   heightAt, surfaceAt, maskAt, terrainMaskAt: maskAt, inWater: () => false,
-  props, decks, solids, movers, ballPush,
-  tunnel: TUNNEL, siding: SIDING, kicker: KICKER, trestle: TRESTLE, strip: STRIP, buildings, waterTower: tower, cacti, far: FAR, floorZ,
+  props, decks, solids, movers, ballPush, portals, posts,
+  walls, alcoves, kicker: KICKER, trestle: TRESTLE, strip: STRIP, flume: FLUME, buildings, waterTower: tower, cacti, kegs, far: FAR, table: TABLE, wheel: WHEEL, pan: PAN, floorAt: plan.floorAt, levels: Y,
 };

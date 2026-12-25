@@ -1,6 +1,7 @@
 // Drawing helpers shared by the adventure mini golf decor modules (castle, tomb, mine, dojo).
 import * as THREE from 'three';
 import { ConvexGeometry } from 'three/addons/geometries/ConvexGeometry.js';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { vcolMat, paint, merge, mat4, addOutline } from './toon.js';
 import { terrainFor, moverAngle, moverPos } from '../../shared/sim.js';
 import { qMul, qYaw, qFromAxisAngle } from '../../shared/math.js';
@@ -12,10 +13,39 @@ export const cyl = (rt, rb, h, seg = 8) => new THREE.CylinderGeometry(rt, rb, h,
 export const cone = (r, h, seg = 8) => new THREE.ConeGeometry(r, h, seg);
 export const ball = (r, d = 1) => new THREE.IcosahedronGeometry(r, d);
 
+// Rounder shapes, meant for Bag.soft(), which keeps their smooth shading.
+export const rbox = (w, h, d, r = 0.15) => new RoundedBoxGeometry(w, h, d, 1, Math.min(r, w / 2, h / 2, d / 2));
+export const orb = (r, seg = 12) => new THREE.SphereGeometry(r, seg, Math.round(seg * 0.7));
+export const pill = (r, len, seg = 10) => new THREE.CapsuleGeometry(r, len, 4, seg);
+export const ringGeo = (r, t, arc = Math.PI * 2, seg = 24) => new THREE.TorusGeometry(r, t, 8, seg, arc);
+/** A turned shape from [radius, height] pairs, bottom to top. */
+export const lathe = (pts, seg = 16) => new THREE.LatheGeometry(pts.map(([r, h]) => new THREE.Vector2(r, h)), seg);
+/** A bent pipe or limb through [x, y, z] points. */
+export const tube = (pts, r, sides = 7, seg = pts.length * 4) => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map((p) => new THREE.Vector3(...p))), seg, r, sides, false);
+/** A flat outline [[x, y], ...] cut out `depth` thick with a small bevel, centred on z = 0. */
+export function cutout(pts, depth, bevel = 0.06) {
+  const s = new THREE.Shape(pts.map(([x, y]) => new THREE.Vector2(x, y)));
+  return new THREE.ExtrudeGeometry(s, { depth, bevelEnabled: bevel > 0, bevelSize: bevel, bevelThickness: bevel, bevelSegments: 1, curveSegments: 8 }).translate(0, 0, -depth / 2);
+}
+
 /** Collects painted parts and turns them into one mesh. */
 export class Bag {
-  constructor() { this.parts = []; }
-  add(geo, color, ...at) { this.parts.push(paint(geo, color, at[0]?.isMatrix4 ? at[0] : mat4(...at))); return this; }
+  constructor() { this.parts = []; this.base = null; }
+  place(at) { const m = at[0]?.isMatrix4 ? at[0] : mat4(...at); return this.base ? this.base.clone().multiply(m) : m; }
+  /** Flat-shaded part. `color` is a colour or a function of the face centre. */
+  add(geo, color, ...at) { this.parts.push(paint(geo, color, this.place(at))); return this; }
+  /** Smooth-shaded part in one colour: turned, bent and rounded shapes. */
+  soft(geo, color, ...at) {
+    const g = geo.index ? geo.toNonIndexed() : geo.clone(), c = new THREE.Color(color), n = g.attributes.position.count, col = new Float32Array(n * 3);
+    g.applyMatrix4(this.place(at));
+    g.deleteAttribute('uv');
+    for (let i = 0; i < n; i++) c.toArray(col, i * 3);
+    g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    this.parts.push(g);
+    return this;
+  }
+  /** Everything added inside fn is placed by this matrix (or x, y, z, rx, ry, rz, s). */
+  within(at, fn) { const old = this.base; this.base = this.place(Array.isArray(at) ? at : [at]); fn(this); this.base = old; return this; }
   mesh(outline = 0) {
     const m = new THREE.Mesh(merge(this.parts), vcolMat());
     m.castShadow = m.receiveShadow = true;
@@ -42,6 +72,48 @@ export function blocks(bag, d, colors, bw = 3, bh = 1.5) {
 export const byKind = (course, kind) => course.decks.filter((d) => d.kind === kind);
 export const solidsOf = (course, kind) => course.solids.filter((s) => s.kind === kind);
 export const hullGeo = (s) => new ConvexGeometry(s.points.map((p) => new THREE.Vector3(...p))).translate(s.x, s.y, s.z);
+
+/** Matrix for a wall from planWalls(): x runs along it, y up from the lane floor at `y`, z out of the lane from its face. */
+export const onWall = (w, along, y, out = 0) => new THREE.Matrix4().makeTranslation(w.x0 + w.dx * along + w.nx * out, y, w.z0 + w.dz * along + w.nz * out).multiply(new THREE.Matrix4().makeRotationY(Math.atan2(w.nx, w.nz)));
+/**
+ * Walls from planWalls() as courses of blocks with a sloping coping, plus a scatter of stones standing proud of the
+ * face. Options: colors, cap (colour), bw / bh (block size), relief (0..1, how many proud stones).
+ */
+export function masonry(bag, walls, { colors, cap, bw = 3, bh = 1.5, relief = 0.12 }) {
+  for (const w of walls) {
+    const L = w.b - w.a, H = w.y1 - w.y0, nx = Math.max(1, Math.round(L / bw)), ny = Math.max(1, Math.round(H / bh)), mid = (w.a + w.b) / 2;
+    const m = onWall(w, mid, (w.y0 + w.y1) / 2, w.t / 2), seed = w.x0 * 3.1 + w.z0 * 7.7 + w.nx;
+    const shade = (i, j) => colors[Math.floor(hash(i + seed, j) * colors.length)];
+    const geo = paint(box(L, H, w.t, nx, ny, 1), (x, y) => shade(Math.floor((x / L + 0.5) * nx + (Math.floor((y / H + 0.5) * ny) % 2) * 0.5), Math.floor((y / H + 0.5) * ny)));
+    geo.applyMatrix4(m); bag.parts.push(geo);
+    // Coping: a wedge that sheds balls back into the lane.
+    const prism = cutout([[0, -0.15], [w.t + 0.12, -0.15], [w.t + 0.12, w.cap], [-0.14, 0.05]], L + 0.02, 0).rotateY(-Math.PI / 2);
+    bag.add(prism, cap, onWall(w, mid, w.y1, 0));
+    for (let i = 0; i < nx * ny * relief; i++) {
+      const y = w.y0 + (Math.floor(hash(i, seed) * ny) + 0.5) * (H / ny);
+      if (y < w.y1 - w.h - 0.2) continue;
+      bag.add(box((L / nx) * 0.82, (H / ny) * 0.8, 0.22), shade(i, 91), onWall(w, w.a + (Math.floor(hash(seed, i) * nx) + 0.5) * (L / nx), y, -0.02));
+    }
+  }
+}
+/** A rounded patch laid on a level floor: sand traps, rugs, pools. Hides the terrain grid's ragged colour edges. */
+export function patch(r, y, color, rad = 3, wob = 0) {
+  const pts = [], n = 10;
+  for (const [cx, cz, a0] of [[r.x1 - rad, r.z1 - rad, 0], [r.x0 + rad, r.z1 - rad, 1], [r.x0 + rad, r.z0 + rad, 2], [r.x1 - rad, r.z0 + rad, 3]]) {
+    for (let i = 0; i <= n; i++) { const a = (a0 + i / n) * Math.PI / 2, k = rad + (wob ? (hash(i + a0 * 20, r.x0) - 0.5) * wob : 0); pts.push(new THREE.Vector2(cx + Math.cos(a) * k, -(cz + Math.sin(a) * k))); }
+  }
+  const m = new THREE.Mesh(new THREE.ShapeGeometry(new THREE.Shape(pts)), new THREE.MeshToonMaterial({ color, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+  m.rotation.x = -Math.PI / 2; m.position.y = y + 0.05; m.receiveShadow = true;
+  return m;
+}
+/** The dark mouth of a tunnel (a course portal), with an arch of `n` stones round it. */
+export function tunnelMouth(bag, p, { stone, key, n = 11, r = 3.1, dark = '#120d18' }) {
+  bag.within([p.x, p.y, p.z + 1.9, 0, p.yaw, 0], (b) => {
+    b.add(new THREE.CircleGeometry(r, 24, 0, Math.PI), dark, 0, 1.4, -0.12, 0, Math.PI, 0).add(box(r * 2, 1.6, 0.1), dark, 0, 0.7, -0.08);
+    for (let i = 0; i < n; i++) { const a = ((i + 0.5) / n) * Math.PI; b.soft(rbox(1.15, (Math.PI * (r + 0.5)) / n - 0.06, 1, 0.14), i === (n - 1) / 2 ? key : stone[i % stone.length], Math.cos(a) * (r + 0.5), 1.4 + Math.sin(a) * (r + 0.5), -0.35, 0, 0, a); }
+    for (const s of [-1, 1]) b.soft(rbox(1.15, 1.45, 1.05, 0.14), stone[0], s * (r + 0.5), 0.7, -0.35);
+  });
+}
 
 /** Rock or earth hanging below the edge of the terrain, following its outline exactly. */
 export function skirt(course, colors, depth = 12, inset = 0.12) {
