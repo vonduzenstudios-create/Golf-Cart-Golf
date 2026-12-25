@@ -1,6 +1,7 @@
 // Checks the generic course hooks on a small flat test course: sliding and swinging movers, conveyor belts, low
 // gravity and teleporters.
 import { initPhysics, Game, moverPos, moverAngle } from '../shared/sim.js';
+import { aimPoint } from '../shared/math.js';
 import { SURF } from '../shared/constants.js';
 
 await initPhysics();
@@ -66,13 +67,23 @@ const start = (extra) => {
   }
 }
 {
-  // Mini golf hooks: low shots, true banks off slick walls, a wider stroke limit and out of play ground.
+  // Long mini golf holes: low shots and their own aim points.
+  const rise = (loft) => {
+    const g = new Game(flat({ loft }), { mode: 'solo' }), p = g.addPlayer('a', 1);
+    g.rules.phase = 'play'; g.rules.turn = 'a'; g.rules.turnPhase = 'aim';
+    g.applyHit(p.cart, p.ball, { x: 0, y: 0, z: 1 }, { x: 0, y: 0, z: 20 }, 20, { x: 0, y: 1, z: 0 });
+    const v = p.ball.body.linvel();
+    g.free();
+    return v.y / v.z;
+  };
+  check(rise(0.25) < rise(undefined) * 0.3, `a course can keep shots low (${rise(undefined).toFixed(2)} down to ${rise(0.25).toFixed(2)})`);
+  check(aimPoint({ hole: { x: 0, z: 0 }, aimAt: () => ({ x: 3, z: 4 }) }, 1, 1).z === 4, 'a course can choose its own aim points');
+}
+{
+  // True banks off slick walls, and out of play ground.
   const ram = (g, p, vx, vz) => g.applyHit(p.cart, p.ball, { x: vx, y: 0, z: vz }, { x: vx, y: 0, z: vz }, 30 / 1.95, p.ball.body.translation());
-  const solo = (extra) => { const g = new Game(flat(extra), { mode: 'solo' }), p = g.addPlayer('a', 1); for (let t = 0; t < 230; t++) g.step(); g.events.length = 0; return { g, p }; };
-  const top = (loft) => { const { g, p } = solo({ loft }); ram(g, p, 0, 1); let y = 0; for (let t = 0; t < 90; t++) { g.step(); y = Math.max(y, p.ball.body.translation().y); } g.free(); return y - 1.8; };
-  const high = top(undefined), low = top(0.2);
-  check(high > 1.5 && low < 0.6, `course.loft keeps a firm shot on the ground (${high.toFixed(1)} m to ${low.toFixed(1)} m)`);
-  const { g, p } = solo({ loft: 0.2, decks: [{ x: 0, y: 1, z: 20, yaw: 0, pitch: 0, hx: 40, hy: 1.4, hz: 0.5, slick: true, bounce: 1 }] });
+  const solo = (extra) => { const g = new Game(flat({ loft: 0.2, ...extra }), { mode: 'solo' }), p = g.addPlayer('a', 1); for (let t = 0; t < 230; t++) g.step(); g.events.length = 0; return { g, p }; };
+  const { g, p } = solo({ decks: [{ x: 0, y: 1, z: 20, yaw: 0, pitch: 0, hx: 40, hy: 1.4, hz: 0.5, slick: true, bounce: 1 }] });
   ram(g, p, Math.SQRT1_2, Math.SQRT1_2);
   let v = null, y = 0;
   for (let t = 0; t < 120; t++) { g.step(); y = Math.max(y, p.ball.body.translation().y); if (!v && p.ball.body.linvel().z < -1) v = { ...p.ball.body.linvel() }; }
