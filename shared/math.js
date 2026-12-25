@@ -93,6 +93,8 @@ export function pointAlong(pts, dist) {
 /** Where to aim from (x, z): the hole when it is close, otherwise a point further along the course's route. */
 export function aimPoint(course, x, z) {
   const h = course.hole;
+  // A hole with puzzles in it can point at the next bend or gap itself.
+  if (course.aimAt) return course.aimAt(x, z);
   // `aimNear` / `aimAhead`: twisting holes keep pointing along the route instead of through the walls.
   if (Math.hypot(h.x - x, h.z - z) < (course.aimNear ?? 85)) return { x: h.x, z: h.z };
   const pd = pathDist(x, z, course.path);
