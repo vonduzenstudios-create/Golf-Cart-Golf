@@ -1,6 +1,7 @@
 // Checks the generic course hooks on a small flat test course: sliding and swinging movers, conveyor belts, low
 // gravity and teleporters.
 import { initPhysics, Game, moverPos, moverAngle } from '../shared/sim.js';
+import { aimPoint } from '../shared/math.js';
 import { SURF } from '../shared/constants.js';
 
 await initPhysics();
@@ -64,6 +65,19 @@ const start = (extra) => {
     check(!!ev && Math.abs(v.x - was) < 1.5 && Math.abs(v.z) < 1, `a ball at ${speed} m/s went through the teleporter and came out sideways (${v.x.toFixed(1)} m/s)`);
     g.free();
   }
+}
+{
+  // Long mini golf holes: low shots and their own aim points.
+  const rise = (loft) => {
+    const g = new Game(flat({ loft }), { mode: 'solo' }), p = g.addPlayer('a', 1);
+    g.rules.phase = 'play'; g.rules.turn = 'a'; g.rules.turnPhase = 'aim';
+    g.applyHit(p.cart, p.ball, { x: 0, y: 0, z: 1 }, { x: 0, y: 0, z: 20 }, 20, { x: 0, y: 1, z: 0 });
+    const v = p.ball.body.linvel();
+    g.free();
+    return v.y / v.z;
+  };
+  check(rise(0.25) < rise(undefined) * 0.3, `a course can keep shots low (${rise(undefined).toFixed(2)} down to ${rise(0.25).toFixed(2)})`);
+  check(aimPoint({ hole: { x: 0, z: 0 }, aimAt: () => ({ x: 3, z: 4 }) }, 1, 1).z === 4, 'a course can choose its own aim points');
 }
 console.log(failed ? `${failed} check(s) failed` : 'All course hook checks passed');
 process.exit(failed ? 1 : 0);
