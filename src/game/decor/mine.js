@@ -65,8 +65,8 @@ function town(course, group) {
   bag.soft(rbox(14.6, 2.9, 0.4, 0.1), PALE, 0, y + 11.3, 68.9);
   for (const s of [-1, 1]) bag.within([s * 8.4, y + 11.2, 68.7, 0, 0, s * 0.8], (q) => { q.soft(cyl(0.12, 0.12, 4, 7), PALE).soft(tube([[-1.3, 1.5, 0], [0, 2.1, 0], [1.3, 1.5, 0]], 0.2, 6), IRON); });
   for (const z of [10, 38, 54]) {
-    bag.soft(tube([[-14, y + 8.6, z], [0, y + 6.9, z], [14, y + 8.6, z]], 0.05, 4, 14), DARKWOOD);
-    for (let k = 0; k < 15; k++) { const x = -13 + k * 1.86; bag.add(cutout([[-0.55, 0], [0.55, 0], [0, -1.1]], 0.05, 0), [RED, CREAM, '#2f66b0'][k % 3], x, y + 6.85 + 1.7 * (x / 14) ** 2, z); }
+    bag.soft(tube([[-14, y + 11.6, z], [0, y + 9.9, z], [14, y + 11.6, z]], 0.05, 4, 14), DARKWOOD);
+    for (let k = 0; k < 15; k++) { const x = -13 + k * 1.86; bag.add(cutout([[-0.55, 0], [0.55, 0], [0, -1.1]], 0.05, 0), [RED, CREAM, '#2f66b0'][k % 3], x, y + 9.85 + 1.7 * (x / 14) ** 2, z); }
   }
   for (const d of byKind(course, 'trough')) bag.within([d.x, y, d.z], (q) => {
     const w = d.hx * 2, D = d.hz * 2;
