@@ -424,15 +424,10 @@ export class CourseView {
         l.position.set(p.x, p.y + 6, p.z);
         scene.add(l);
       }
-      // Jack-o'-lanterns in play glow orange; the haunted manor is lit from inside.
+      // Jack-o'-lanterns in play glow orange.
       for (const p of course.props.filter((q) => q.kind === 'pumpkin' && (q.s || 1) >= 0.9).slice(0, 4)) {
         const l = new THREE.PointLight(0xff8a2a, 40, 22, 1.6);
         l.position.set(p.x, p.y + 2.4 * p.s, p.z + 3.5 * p.s);
-        scene.add(l);
-      }
-      for (const p of course.props.filter((q) => q.kind === 'manor')) for (const dz of [-12, 12]) {
-        const l = new THREE.PointLight(0xffc26a, 55, 30, 1.6);
-        l.position.set(p.x, p.y + 6, p.z + dz);
         scene.add(l);
       }
     }

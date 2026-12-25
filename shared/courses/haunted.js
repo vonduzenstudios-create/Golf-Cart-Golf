@@ -72,14 +72,14 @@ const course = puzzleHole({
   landSurf: (x, z, d) => (d < 3 ? SURF.PATH : SURF.ROUGH),
   lanes: [R(-11, 11, -21, 105), R(-105, 11, 83, 105), R(-105, -83, 83, 125), R(M.x0, M.x1, M.z0 - 1, M.z1 + 1), R(-105, -83, 211, 250), R(-105, 2, 228, 250), { x: hole.x, z: hole.z, r: 20 }],
   corners: [{ x: 0, z: 94, nx: 1, nz: 1 }, { x: -94, z: 94, nx: -1, nz: -1 }, { x: -94, z: 239, nx: -1, nz: 1 }],
-  greens: [{ x: hole.x, z: hole.z, r: 20 }],
+  greens: [{ x: hole.x, z: hole.z, r: 23 }],
   // The manor's own walls are drawn as the house.
   wallStyle: (x, z) => (inManor(x, z) ? { kind: 'manorwall', h: M.h } : null),
   pipes: [
     pipe(0, CRYPT.z0 - 1.9, 0, { x: -73, z: 94, yaw: -Math.PI / 2 }, '#6b3fd0', { crypt: true }),
     pipe(-108, M.b - 2.6, 0, { x: -84, z: 239, yaw: Math.PI / 2 }, '#ff8a1c', { fire: true }),
   ],
-  surf: (x, z, d) => (d < 1 && x < M.x1 && z > 110 && z < M.z1 + 12 ? SURF.BRIDGE : d < 1 && x > -72 && x < -54 && z < 108 ? SURF.BRIDGE : null),
+  surf: (x, z, d) => (d < 1 && x < M.x1 + 2 && z > 110 && z < M.z1 + 12 ? SURF.BRIDGE : d < 1 && x > -72 && x < -54 && z < 108 ? SURF.BRIDGE : null),
   path: [[0, 0], [7, 32], [7, 48], [0, 60], [4, 70], [-5, 78], [0, 94], [-30, 93], [-50, 93], [-94, 94], [-94, 124], [-105.5, 152], [-94, 212], [-94, 239], [-52, 246], [-36, 233], [-20, 239], [hole.x, hole.z]],
   cartPath: [[0, 12], [1, 22], [7.5, 32], [7.6, 47], [0, 56], [2, 70], [-3, 76], [-3, 84], [-10, 94], [-24, 94], [-34, 89], [-42, 94], [-74, 93], [-88, 96], [-94, 106], [-94, 134], [-84, 146], [-82.5, 153], [-85, 163], [-85, 174], [-80, 185], [-79, 198], [-88, 209], [-94, 218], [-94, 230], [-86, 239], [-60, 245], [-52, 245.5], [-44, 239], [-36, 233], [-26, 237], [-12, 239]],
   aimNear: 20, killY: -3.5, pitY: -14, manor: M, crypt: CRYPT, swamp: SWAMP, fence: FENCE, hedges, graves, pumpkins,

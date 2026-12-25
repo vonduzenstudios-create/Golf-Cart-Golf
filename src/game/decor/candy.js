@@ -9,7 +9,7 @@ const GUM = ['#ff4f6d', '#ff9a3c', '#ffd23f', '#5fd36b', '#a66bff', '#ff7ad1', '
 const CHOC = '#6b3d22', CREAM = '#fff6fb', PINK = '#ffb3dc', BISCUIT = '#d99a55';
 
 /** A cane or stick with a spiral stripe. */
-const twist = (r, len, a, b, turns = 0.9, seg = 12) => paint(new THREE.CylinderGeometry(r, r, len, seg, Math.max(2, Math.round(len * 2.4))), (x, y, z) => (Math.floor((y * turns + (Math.atan2(z, x) / (Math.PI * 2)) * 2) + 200) % 2 ? a : b));
+const twist = (r, len, a, b, turns = 0.9, seg = 9) => paint(new THREE.CylinderGeometry(r, r, len, seg, Math.max(2, Math.round(len * 1.6))), (x, y, z) => (Math.floor((y * turns + (Math.atan2(z, x) / (Math.PI * 2)) * 2) + 200) % 2 ? a : b));
 const drips = (k, x, y, z, w, n, color, yaw = 0) => k.within(mat4(x, y, z, 0, yaw, 0), () => { for (let i = 0; i < n; i++) { const u = -w / 2 + ((i + 0.5) * w) / n, h = 0.7 + hash(i, x + z) * 1.5; k.cyl(u, -h / 2, 0, (w / n) * 0.52, (w / n) * 0.48, h, color, 10).ball(u, -h, 0, (w / n) * 0.48, color); } });
 
 function river(course) {
@@ -60,7 +60,7 @@ function gingerbread(k, v) {
   k.add(new THREE.ExtrudeGeometry(tri, { depth: d, bevelEnabled: false }), BISCUIT, mat4(0, h, -d / 2));
   const s = Math.atan2(5.4, w / 2), L = Math.hypot(5.4, w / 2) + 1.3;
   for (const e of [-1, 1]) {
-    k.within(mat4(e * (w / 4 + 0.35), h + 2.55, 0, 0, 0, -e * s), () => { k.round(0, 0.3, 0, L, 0.7, d + 1.8, 0.25, CREAM); for (let i = 0; i < 4; i++) for (let j = 0; j < 5; j++) k.add(new THREE.IcosahedronGeometry(0.44, 1), GUM[(i + j * 2 + v) % GUM.length], mat4(-L / 2 + 0.9 + i * (L / 4), 0.7, -d / 2 + 0.3 + j * 1.85)); });
+    k.within(mat4(e * (w / 4 + 0.35), h + 2.55, 0, 0, 0, -e * s), () => { k.round(0, 0.3, 0, L, 0.7, d + 1.8, 0.25, CREAM); for (let i = 0; i < 4; i++) for (let j = 0; j < 5; j++) k.add(new THREE.SphereGeometry(0.44, 7, 4), GUM[(i + j * 2 + v) % GUM.length], mat4(-L / 2 + 0.9 + i * (L / 4), 0.7, -d / 2 + 0.3 + j * 1.85)); });
     k.within(mat4(e * 2.7, 3.2, d / 2 + 0.05), () => k.round(0, 0, 0, 1.9, 1.9, 0.3, 0.1, '#bfe9ff').box(0, 0, 0.18, 0.2, 1.9, 0.12, CREAM).box(0, 0, 0.18, 1.9, 0.2, 0.12, CREAM));
     for (const z of [-1, 1]) k.add(twist(0.42, h + 0.6, '#ff3d5a', '#ffffff'), (x, y, zz) => (Math.floor(y * 0.9 + Math.atan2(zz - z * d / 2, x - e * w / 2) * 0.32 + 200) % 2 ? '#ff3d5a' : '#ffffff'), mat4(e * w / 2, h / 2, z * d / 2));
   }
@@ -68,15 +68,15 @@ function gingerbread(k, v) {
   k.round(2.6, h + 5.6, -1.6, 1.4, 3.4, 1.4, 0.15, '#ff8fb8').ball(2.6, h + 7.5, -1.6, 0.95, CREAM, 0.55);
   drips(k, 0, h + 0.1, d / 2 + 0.6, w + 0.6, 9, CREAM);
 }
-function castle(k) {
+function castle(k, y0) {
   // Ice cream cone towers round a cake keep.
-  k.lathe(0, 0, 0, [[13, 0], [13, 7], [12.4, 7.8], [10, 7.8], [10, 14], [9.4, 14.8], [6.6, 14.8], [6.6, 20], [6, 20.8], [0, 20.8]], (x, y) => (y > 7 && y < 8 ? CREAM : y > 14 && y < 15 ? CREAM : y > 19.8 ? CREAM : y < 7 ? '#ff9ac8' : y < 14 ? '#ffd6ea' : '#c9a6ff'), 32);
+  k.lathe(0, 0, 0, [[13, 0], [13, 7], [12.4, 7.8], [10, 7.8], [10, 14], [9.4, 14.8], [6.6, 14.8], [6.6, 20], [6, 20.8], [0, 20.8]], (x, wy) => { const y = wy - y0; return (y > 7 && y < 8) || (y > 14 && y < 15) || y > 19.8 ? CREAM : y < 7 ? '#ff9ac8' : y < 14 ? '#ffd6ea' : '#c9a6ff'; }, 32);
   for (const [r, y, n] of [[13, 7.4, 24], [10, 14.4, 18], [6.6, 20.4, 12]]) for (let i = 0; i < n; i++) k.ball(Math.cos((i / n) * 6.283) * r, y, Math.sin((i / n) * 6.283) * r, 0.95, i % 2 ? CREAM : '#e8203f');
   for (let i = 0; i < 6; i++) {
     const a = (i / 6) * 6.283 + 0.3, x = Math.cos(a) * 14.6, z = Math.sin(a) * 14.6, c = GUM[i % GUM.length];
     k.cyl(x, 6.4, z, 2.4, 2.8, 12.8, '#ffe3f1', 18).cyl(x, 12.8, z, 3, 3, 1, CREAM, 18).add(new THREE.ConeGeometry(3.3, 7, 18), (px, y, pz) => (Math.floor(y * 0.8 + Math.atan2(pz - z, px - x) * 0.95 + 50) % 2 ? c : '#ffffff'), mat4(x, 16.8, z)).ball(x, 20.6, z, 0.75, '#ffd23f').round(x + Math.cos(a) * 2.4, 7, z + Math.sin(a) * 2.4, 1.3, 2.4, 1.3, 0.3, '#8a5230', -a);
   }
-  k.lathe(0, 20.8, 0, [[0, 0], [4.6, 0.4], [5.4, 3], [4.4, 4.6], [0, 11]], (x, y) => (y > 25 ? BISCUIT : '#ff7fa8'), 24).ball(0, 32, 0, 1.2, '#e8203f');
+  k.lathe(0, 20.8, 0, [[0, 0], [4.6, 0.4], [5.4, 3], [4.4, 4.6], [0, 11]], (x, y) => (y - y0 > 25 ? BISCUIT : '#ff7fa8'), 24).ball(0, 32, 0, 1.2, '#e8203f');
 }
 
 export default function buildCandy(course) {
@@ -84,7 +84,7 @@ export default function buildCandy(course) {
   // Walls: a biscuit kerb with a fat candy cane laid along the top.
   const cane = merge([
     paint(new THREE.BoxGeometry(1.7, 1.55, 2), (x, y) => (y > 0 ? '#fff6fb' : '#f2c27a'), mat4(0, -0.3, 0)),
-    paint(new THREE.CylinderGeometry(1.08, 1.08, 2.02, 12, 8), (x, y, z) => (Math.floor((z + 1.01) * 1.98) % 2 ? '#ff3d5a' : '#ffffff'), mat4(0, 0.62, 0, Math.PI / 2, 0, 0, 1, 1, 0.36)),
+    paint(new THREE.CylinderGeometry(1.08, 1.08, 2.02, 8, 4, true), (x, y, z) => (Math.floor((z + 1.01) * 1.98) % 2 ? '#ff3d5a' : '#ffffff'), mat4(0, 0.62, 0, Math.PI / 2, 0, 0, 1, 1, 0.36)),
   ]);
   group.add(walls(course, ['lanewall'], cane));
   group.add(banks(course, { body: '#a66bff', stripe: '#ffd23f' }));
@@ -125,7 +125,9 @@ export default function buildCandy(course) {
   // Landmarks out beyond the lanes.
   const homes = [[-32, 30, 1.2], [34, 28, -1], [30, 60, -1.7], [48, 156, 2.4], [60, 196, 1.3], [122, 160, -1.4], [124, 214, -1.8], [-44, 108, 1.1], [8, 292, 3.2]];
   group.add(build((k) => homes.forEach(([x, z, r], i) => k.within(mat4(x, course.heightAt(x, z) - 0.6, z, 0, r, 0, 1.15), () => gingerbread(k, i)))));
-  const C = [44, 232 - 8]; group.add(build((k) => k.within(mat4(C[0] - 4, course.heightAt(C[0] - 4, C[1] - 6) - 1, C[1] - 6), () => castle(k))));
+  const C = [44, 224];
+  const cy = course.heightAt(C[0] - 4, C[1] - 6) - 1;
+  group.add(build((k) => k.within(mat4(C[0] - 4, cy, C[1] - 6), () => castle(k, cy))));
   group.add(build((k) => { for (const s of [-1, 1]) k.within(mat4(s * 13.5, 0.6, 12, 0, s < 0 ? 0 : Math.PI, 0), () => k.add(twist(0.8, 11, '#ff3d5a', '#ffffff', 0.6), (x, y, z) => (Math.floor(y * 0.6 + Math.atan2(z - 12, x - s * 13.5) * 0.32 + 200) % 2 ? '#ff3d5a' : '#ffffff'), mat4(0, 5.5, 0)).tube([[0, 10.8, 0], [0.5, 13.2, 0], [2.6, 14.2, 0], [4.6, 13, 0], [5, 11.4, 0]], 0.8, '#ff3d5a', 20, 10)); }));
   return {
     group,

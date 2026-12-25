@@ -1,12 +1,19 @@
 // Drawing helpers for the long putt-putt holes (Windmill Wharf, Pirate Cove, Neon Nebula, Candy Land, Haunted Manor).
 import * as THREE from 'three';
-import { paint, merge, mat4, vcolMat, addOutline } from './toon.js';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { paint, merge, mat4, vcolMat } from './toon.js';
 import { instances, deckQ } from './wild-kit.js';
-import { Kit, deckMat } from './household-kit.js';
+import { Kit as BaseKit, deckMat } from './household-kit.js';
 
-export { Kit, deckMat, deckQ, mat4, paint, merge, vcolMat };
+export { deckMat, deckQ, mat4, paint, merge, vcolMat };
 export { drawMovers, flames, hash, chevrons, sheet, skirt } from './adventure-decor-kit.js';
 export { specks, glowMat, limb, loft, instances, drawProps } from './wild-kit.js';
+/** The household modeller, spending fewer triangles on small parts: these holes are long and hold a lot of them. */
+export class Kit extends BaseKit {
+  ball(x, y, z, r, color, sy = 1, sz = 1, sx = 1) { const n = r < 0.55 ? 7 : r < 1.3 ? 10 : r < 5 ? 14 : 22; return this.add(new THREE.SphereGeometry(r, n, Math.round(n * 0.7)), color, mat4(x, y, z, 0, 0, 0, sx, sy, sz)); }
+  round(x, y, z, w, h, d, r, color, ry = 0) { return this.add(new RoundedBoxGeometry(w, h, d, r < 0.7 ? 1 : 2, r), color, mat4(x, y, z, 0, ry, 0)); }
+  torus(x, y, z, r, t, color, rx = Math.PI / 2, ry = 0, rz = 0, arc = Math.PI * 2) { return this.add(new THREE.TorusGeometry(r, t, t < 0.25 ? 5 : 8, r < 0.8 ? 10 : r < 1.8 ? 16 : 24, arc), color, mat4(x, y, z, rx, ry, rz)); }
+}
 export const of = (course, kind) => course.decks.filter((d) => d.kind === kind);
 export const solidsOf = (course, kind) => course.solids.filter((s) => s.kind === kind);
 
@@ -17,8 +24,6 @@ export const slab = (y0, y1, w, color, l = 1) => paint(new THREE.BoxGeometry(w *
 export function walls(course, kinds, geo, mat = vcolMat()) {
   return instances(course.decks.filter((d) => kinds.includes(d.kind)), geo, mat, (d) => ({ x: d.x, y: d.y, z: d.z, q: deckQ(d), s: [d.hx, d.hy, d.hz] }));
 }
-/** The top of a wall piece in the world: { x, y, z, yaw, len }. */
-export const wallTop = (d) => ({ x: d.x, y: d.y + d.hy, z: d.z, yaw: d.yaw || 0, len: d.hz * 2 });
 
 /** Bank corners: a bold wall with chevrons that show which way the ball comes off. */
 export function banks(course, { body, stripe }) {
@@ -103,9 +108,7 @@ export function liquid(r, y, { color, fleck, flow = [0, 0], opacity = 1, n = 26 
 /** A mesh from a Kit, built in place. */
 export const build = (fn, opts) => { const k = new Kit(); fn(k); return k.mesh(opts); };
 /** The same model at many places [x, y, z, yaw, scale]. */
-export function many(spots, fn, { outline = true, ...opts } = {}) {
+export function many(spots, fn, opts) {
   const k = new Kit(); fn(k);
-  const geo = merge(k.parts), group = instances(spots, geo, vcolMat(), ([x, y, z, rot = 0, s = 1]) => ({ x, y, z, rot, s }), opts);
-  void outline; void addOutline;
-  return group;
+  return instances(spots, merge(k.parts), vcolMat(), ([x, y, z, rot = 0, s = 1]) => ({ x, y, z, rot, s }), opts);
 }

@@ -25,6 +25,8 @@ for (const s of [-1, 1]) o.wall(s * 11, 58, s * 5.4, 62, 'neonwall', { h: 2 });
 // 3. A diamond in the hub that hides the middle wormhole from the landing spot.
 o.decks.push({ kind: 'neonblock', x: 0, y: Y.hub + 1.3, z: 178, yaw: Math.PI / 4, pitch: 0, hx: 2.6, hy: 1.3, hz: 2.6, slick: true, bounce: 0.95 });
 for (const x of [-7, 7]) o.wall(x, 197, x, 208.6, 'neonwall', { y: Y.hub, h: 2 });
+// Each wormhole has a funnel, so a ball that just misses it does not get lost beside the mouth.
+for (const x of [-15, 0, 15]) for (const s of [-1, 1]) { const w = Math.abs(x + s * 7.5) > 22 ? 8 : 7; o.wall(x + s * w, 201, x + s * 3, 207, 'neonwall', { y: Y.hub, h: 2 }); }
 // 4. The long way: a chicane to reach the launch strip.
 o.wall(45, 184, 57.5, 184, 'neonwall', { y: Y.far, h: 2 });
 for (const [x, z] of [[34, 257], [34, 267]]) o.decks.push({ kind: 'neonblock', x, y: Y.far + 1.3, z, yaw: Math.PI / 4, pitch: 0, hx: 1.3, hy: 1.3, hz: 1.3, slick: true, bounce: 0.95 });

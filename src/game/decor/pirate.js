@@ -1,7 +1,7 @@
 // Pirate Cove scenery: the wreck the lane runs through, the creek and its bridges, the cannon battery, Skull Cave, the big
 // cannon, the kraken and Treasure Island. Colliders live in shared/courses/pirate.js; this only draws.
 import * as THREE from 'three';
-import { Kit, build, many, banks, pipes, walls, slab, merge, mat4, of, solidsOf, sheet, limb, loft, drawMovers, flames, hash, liquid, glowMat, vcolMat, deckMat } from '../puzzle-kit.js';
+import { Kit, build, many, banks, pipes, walls, slab, merge, mat4, of, solidsOf, sheet, limb, loft, drawMovers, flames, hash, liquid } from '../puzzle-kit.js';
 
 const PLANK = ['#9c6b3f', '#8a5a34', '#a97848', '#7f5230'], DARK = '#5b3a22', BONE = '#efe6cf', ROPE = '#d9c18a', IRON = '#34363f';
 const barrel = (k, c = 0) => {
@@ -159,7 +159,7 @@ function island(course) {
   group.add(build((k) => k.within(mat4(I.x - 25.5, 1.4, I.z + 4, 0, Math.PI / 2 - 0.2, 0), () => {
     // The hoard behind the green.
     k.lathe(0, -0.6, 0, [[5.4, 0], [4.2, 0.9], [2.4, 1.9], [0, 2.6]], '#ffd23f', 16);
-    for (let i = 0; i < 40; i++) { const a = i * 2.4, r = 1 + hash(i) * 4.4, y = 2 - r * 0.42; k.cyl(Math.cos(a) * r, y, Math.sin(a) * r, 0.42, 0.42, 0.12, i % 3 ? '#ffe680' : '#f2b81e', 10, hash(i, 1), 0, hash(i, 2)); }
+    for (let i = 0; i < 40; i++) { const a = i * 2.4, r = 1 + hash(i) * 4.4, y = 2 - r * 0.42; k.cyl(Math.cos(a) * r, y, Math.sin(a) * r, 0.42, 0.42, 0.12, i % 3 ? '#ffe680' : '#f2b81e', 7, hash(i, 1), 0, hash(i, 2)); }
     for (let i = 0; i < 9; i++) k.add(new THREE.OctahedronGeometry(0.42), ['#ff4b6e', '#3fd0ff', '#7be36b'][i % 3], mat4(Math.cos(i * 1.9) * 2.6, 1.5, Math.sin(i * 1.9) * 2.6, i, i, 0));
     k.within(mat4(0, 1.6, 0, 0, 0, 0, 1.5), () => {
       k.round(0, 0.8, 0, 3.4, 1.6, 2.2, 0.12, PLANK[0]);
@@ -230,6 +230,5 @@ export default function build_(course) {
     k.add(new THREE.ConeGeometry(3.6, 7, 3), '#f3e9cc', mat4(0, 6.6, -1.4, 0, Math.PI / 2, 0, 0.12, 1, 1));
   });
   boat.scale.set(1, 1, 1.6); boat.position.set(L.x + 20, course.seaY, L.z - 4); group.add(boat);
-  void glowMat; void vcolMat; void deckMat;
   return { group, update(time, tick) { const t = tick ?? time * 60; pose(time, t); tubes.update(time); for (const p of parts) p.update(time); boat.position.y = course.seaY + 0.2 + Math.sin(time) * 0.2; boat.rotation.z = Math.sin(time * 0.8) * 0.05; } };
 }

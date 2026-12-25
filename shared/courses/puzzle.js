@@ -5,7 +5,7 @@
 // Shots stay low (`loft`), so the way round is along the lanes. In game you look down +z, so +x is on your left.
 // Lane edges sit on odd metres and pits on even ones, which lines them up with the 2 m terrain grid.
 import { SURF } from '../constants.js';
-import { lerp, smoothstep, pathDist, pointAlong } from '../math.js';
+import { lerp, smoothstep, pathDist } from '../math.js';
 import { rect, disc, pathLen, contourWalls } from './wild.js';
 import { collector } from './adventure-kit.js';
 
@@ -62,7 +62,7 @@ export function puzzleHole(spec) {
     if (d > 1.2) return typeof landSurf === 'function' ? landSurf(x, z, d) : landSurf;
     if (d > 1 || inPit(x, z)) return SURF.ROCK;
     if (greens.some((g) => within(g, x, z))) return SURF.GREEN;
-    if (Math.abs(x - tee.x) < 11 && z > tee.z - 14 && z < tee.z + 6) return SURF.TEE;
+    if (Math.abs(x - tee.x) < 13 && z > tee.z - 14 && z < tee.z + 6) return SURF.TEE;
     return SURF.FAIRWAY;
   }
   const B = spec.bounds || (() => {
@@ -101,7 +101,6 @@ export function puzzleHole(spec) {
         acc += Math.hypot(path[i][0] - path[i - 1][0], path[i][1] - path[i - 1][1]);
         if (acc > a + 7) return { x: path[i][0], z: path[i][1] };
       }
-      void L; void pointAlong;
       return { x: hole.x, z: hole.z };
     },
   };
