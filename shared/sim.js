@@ -543,7 +543,7 @@ export class Game {
     if ((b.grounded || sub > 0.3) && c.ballPush) {
       // Speed strips (e.g. the run-up to a loop) and currents under a floating ball: push the ball along up to a target
       // speed. The tick lets a push move about (a turning sprinkler) while every side still agrees on it.
-      const push = c.ballPush(p.x, p.z, this.tick);
+      const push = c.ballPush(p.x, p.z, this.tick, p.y);
       if (push) {
         const along = v.x * push.x + v.z * push.z;
         if (along < push.max) { pushed = true; v.x += push.x * push.a * DT; v.z += push.z * push.a * DT; }
