@@ -27,7 +27,11 @@ function driveCartPath(c) {
     let d = want - have; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI;
     g.setInput('a', { throttle: Math.abs(d) > 0.8 ? 0.4 : 0.85, steer: Math.max(-1, Math.min(1, -d * 2.5)), pitch: 0, roll: 0, jump: false, boost: false, brake: false, reset: false, horn: false });
     g.step();
-    for (const e of g.events) if (e.t === 'respawn') respawns++;
+    for (const e of g.events) {
+      if (e.t === 'respawn') respawns++;
+      // Through a tunnel: pick the route up again from where it comes out.
+      if (e.t === 'portal' && e.k === 'cart') for (let a = along; a < L; a += 2) { const w = pointAlong(route, a); if (Math.hypot(w.x - e.q[0], w.z - e.q[2]) < 8) { along = a; break; } }
+    }
     g.events.length = 0;
     if (along >= L - 1 && Math.hypot(pos.x - route.at(-1)[0], pos.z - route.at(-1)[1]) < 10) reached = true;
   }
@@ -41,8 +45,10 @@ check(set.holes.reduce((a, i) => a + COURSES[i].par, 0) === 36, 'par 36');
 
 const mini = COURSE_SETS.find((s) => s.id === 'minigolf');
 check(mini && mini.holes.length > 0, `Mini Golf set has holes (${mini?.holes.length})`);
+const only = process.argv.slice(2); // course ids to check, or everything
 for (const i of [...set.holes, ...(mini?.holes || [])]) {
   const c = COURSES[i];
+  if (only.length && !only.includes(c.id)) continue;
   console.log(`${c.name} (par ${c.par}, ${c.length} m)`);
   if (set.holes.includes(i)) {
     const [lo, hi] = PAR_LEN[c.par];
