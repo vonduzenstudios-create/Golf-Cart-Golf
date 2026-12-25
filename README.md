@@ -52,6 +52,7 @@ npm start        # serves the game and the WebSocket on http://localhost:3000
 | Jump, double jump, flip | Space or right click (again in the air, with a direction to flip) | A |
 | Drift, air roll | C (hold with A/D in the air), or Q/E | X or LB |
 | Ball cam: switch the camera between your ball and your cart, also while the ball is flying | V | Y |
+| Line up your shot: near your ball, swings the cart round behind it, facing the aim arrows (needs room behind the ball) | G, or click the button | D-pad left |
 | Reset cart | R | D-pad down |
 | Horn | H | D-pad up |
 | Scorecard | Tab | Back |

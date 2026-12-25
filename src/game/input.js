@@ -10,10 +10,12 @@ export class Input {
     this.enabled = true;
     this.padPrev = [];
     this.usingPad = false;
+    this.lineUntil = 0;
     const actions = { KeyV: 'cam', Escape: 'menu', KeyP: 'menu' };
     window.addEventListener('keydown', (e) => {
       if (e.target instanceof HTMLInputElement) return;
       if (['Space', 'Tab', 'AltLeft', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
+      if (!e.repeat && e.code === 'KeyG') this.lineUp();
       if (!e.repeat && actions[e.code]) this.pressed.add(actions[e.code]);
       this.keys.add(e.code);
       this.usingPad = false;
@@ -25,6 +27,8 @@ export class Input {
     target.addEventListener('contextmenu', (e) => e.preventDefault());
   }
   take(action) { const had = this.pressed.has(action); this.pressed.delete(action); return had; }
+  /** Press the line-up button. It stays down for a few ticks, so a quick tap always reaches the simulation. */
+  lineUp() { this.lineUntil = performance.now() + 120; }
   get scoreboard() { return this.keys.has('Tab') || this.padHeld(8); }
   padHeld(i) { const p = this.pad(); return !!(p && p.buttons[i] && p.buttons[i].pressed); }
   pad() {
@@ -60,6 +64,7 @@ export class Input {
       brake: down('KeyC', 'AltLeft') || m.has(1),
       horn: down('KeyH'),
       reset: down('KeyR'),
+      lineup: false,
     };
     out.pitch = out.throttle;
     const p = this.pad();
@@ -76,9 +81,12 @@ export class Input {
         out.horn ||= b(12) > 0.5 || b(10) > 0.5; out.reset ||= b(13) > 0.5;
       }
       const edge = (i, action) => { const now = b(i) > 0.5; if (now && !this.padPrev[i]) this.pressed.add(action); this.padPrev[i] = now; };
+      if (b(14) > 0.5 && !this.padPrev[14]) this.lineUp();
+      this.padPrev[14] = b(14) > 0.5;
       edge(3, 'cam'); edge(9, 'menu');
     }
-    if (!this.enabled) return (this.last = { throttle: 0, steer: 0, pitch: 0, roll: 0, jump: false, boost: false, brake: false, horn: false, reset: false });
+    if (!this.enabled) return (this.last = { throttle: 0, steer: 0, pitch: 0, roll: 0, jump: false, boost: false, brake: false, horn: false, reset: false, lineup: false });
+    out.lineup = performance.now() < this.lineUntil;
     return (this.last = out);
   }
 }
