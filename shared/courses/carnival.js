@@ -118,7 +118,7 @@ const portals = [
 
 // Trees round the rim.
 const rng = mulberry32(7171), props = [];
-for (let i = 0; i < 900 && props.length < 80; i++) {
+for (let i = 0; i < 900 && props.length < 50; i++) {
   const x = bounds.minX + rng() * (bounds.maxX - bounds.minX), z = bounds.minZ + rng() * (bounds.maxZ - bounds.minZ);
   if (edge(x, z) > 20 || edge(x, z) < 3 || props.some((p) => Math.hypot(p.x - x, p.z - z) < 8)) continue;
   props.push({ kind: 'tree', x, z, y: heightAt(x, z), s: 0.9 + rng() * 0.6, rot: rng() * 6.28, v: Math.floor(rng() * 1000) });
@@ -144,7 +144,7 @@ export default {
   id: 'carnival', name: 'Carnival Midway', par: 8, theme: 'carnival', music: 'green', decor: 'carnival', look,
   describe: 'Ducks, a carousel, a hall of mirrors and whack-a-mole. Then pick a clown: one mouth leads straight to the big top.',
   length: Math.round(polyLen(path) - polyLen(path.slice(-3, -1)) - 12), bounds, cell: 2, loft: 0.25,
-  tee, hole: { ...hole, y: heightAt(hole.x, hole.z) }, killY: -30, ...DRY,
+  tee, hole: { ...hole, y: heightAt(hole.x, hole.z) }, cupLift: 0.12, killY: -30, ...DRY,
   path, aimAt: routeAim(hole, [lead, last, alleyWay, ...sides]), cartPath: path.slice(1),
   heightAt, surfaceAt, maskAt, terrainMaskAt: maskAt, outOfPlay: (x, z) => out(x, z) > 1.5,
   props, decks, posts, movers, portals,

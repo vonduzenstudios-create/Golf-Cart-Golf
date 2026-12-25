@@ -172,7 +172,7 @@ export default {
   id: 'waterpark', name: 'Water Park', par: 7, theme: 'waterpark', music: 'green', decor: 'waterpark', look,
   describe: 'Pick a slide, float the pool, time the jets, then drift round the lazy river or find the Black Hole. The green is an island.',
   length: Math.round(polyLen(path) - 12), bounds, cell: 2, loft: 0.35,
-  tee, hole: { ...hole, y: heightAt(hole.x, hole.z) }, killY: -30, ...DRY,
+  tee, hole: { ...hole, y: heightAt(hole.x, hole.z) }, cupLift: 0.12, killY: -30, ...DRY,
   waters, waterAt, inWater: (x, z) => waterAt(x, z) !== null,
   path, aimAt: routeAim(hole, [start, lazy, twist]), cartPath: [[9, 10], ...speed.pts.slice(1), [10, 118], [0, 140], [3, 156], [12, 164], ...river.slice(1), [hole.x, hole.z]],
   heightAt, surfaceAt, maskAt, terrainMaskAt: maskAt, ballPush,

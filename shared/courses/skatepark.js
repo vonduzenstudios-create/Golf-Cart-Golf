@@ -126,7 +126,7 @@ export default {
   id: 'skatepark', name: 'Skate Park', par: 7, theme: 'skatepark', music: 'menu', decor: 'skatepark', look,
   describe: 'Dodge the giant skateboards, carve the snake run or thread the full pipe, slip past the spines and drop into the double bowl.',
   length: Math.round(polyLen(path) - 12), bounds, cell: 1.5, loft: 0.3,
-  tee, hole: { ...hole, y: heightAt(hole.x, hole.z) }, killY: -30, ...DRY,
+  tee, hole: { ...hole, y: heightAt(hole.x, hole.z) }, cupLift: 0.12, killY: -30, ...DRY,
   path, aimAt: routeAim(hole, [[...street, ...run, ...hall, ...tail]], 9), cartPath: [[0, 30], [8.5, 44], [8.5, 70], [0, 82], ...snake.filter((p) => p[1] > 84), ...hall, [118, 162], [118, 144], [109, 128], [107, 116], [110, 100], [118, 86], [118, 44]],
   heightAt, surfaceAt, maskAt, terrainMaskAt: maskAt, ballPush,
   props, decks, posts, movers, portals, lip: LIP, bowl: BOWL, pocket: POCKET, street: STREET, drop: DROP, wax: WAX, hall: HALL, plaza: PLAZA, pipe: PIPE, spines: SPINES, funbox: BOX, snake, link, rise,

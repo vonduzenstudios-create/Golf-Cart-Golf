@@ -153,7 +153,7 @@ export default {
   id: 'pinball', name: 'Pinball Machine', par: 6, theme: 'pinball', music: 'sky', decor: 'pinball', look,
   describe: 'Plunge up the lane into the bumpers, then work down three decks. Shoot the jackpot scoop to skip one. For once you want to drain.',
   length: Math.round(polyLen(path) - 12 - 29), bounds: { minX: X0 - 3, maxX: X1 + 3, minZ: TABLE.z0 - 4, maxZ: TABLE.zc + TABLE.r + 4 }, cell: 2,
-  tee, hole: { ...hole, y: heightAt(hole.x, hole.z) }, killY: -25, ...DRY, loft: 0.4,
+  tee, hole: { ...hole, y: heightAt(hole.x, hole.z) }, cupLift: 0.12, killY: -25, ...DRY, loft: 0.4,
   path, aimAt: routeAim(hole, [up, down, drain, ...round, fast]), cartPath: [...up.slice(1), ...down.slice(0, 5), ...round[1]],
   heightAt, surfaceAt, maskAt, terrainMaskAt: maskAt, ballPush,
   props: [], decks, posts, movers, portals,
