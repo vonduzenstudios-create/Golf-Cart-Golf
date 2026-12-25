@@ -5,7 +5,7 @@ import { Match, encodeInput } from '../../shared/match.js';
 import { courseById } from '../../shared/courses/index.js';
 import { DT } from '../../shared/constants.js';
 
-const ZERO = { throttle: 0, steer: 0, pitch: 0, roll: 0, jump: false, boost: false, brake: false, horn: false, reset: false };
+const ZERO = { throttle: 0, steer: 0, pitch: 0, roll: 0, jump: false, boost: false, brake: false, horn: false, reset: false, lineup: false };
 
 /** Game server address: ?server= override, then the build-time VITE_SERVER_URL, then the page's own host. */
 export function serverUrl() {
@@ -130,7 +130,7 @@ export class NetSession extends Base {
       case 'ev':
         for (const e of m.e) {
           // Our own cart's moment-to-moment events were already played from the prediction.
-          if (e.id === this.myId && (e.t === 'jump' || e.t === 'flip' || e.t === 'land')) continue;
+          if (e.id === this.myId && (e.t === 'jump' || e.t === 'flip' || e.t === 'land' || e.t === 'lineup')) continue;
           if (e.t === 'hit' && e.id === this.myId && performance.now() - this.localHitAt < 700) { this.fire('event', { ...e, quiet: true }); continue; }
           this.fire('event', e);
         }
@@ -170,7 +170,7 @@ export class NetSession extends Base {
       for (const e of g.events) {
         if (e.id !== this.myId) continue;
         if (e.t === 'hit') { this.localHitAt = performance.now(); this.fire('event', { ...e, predicted: true }); }
-        else if (e.t === 'jump' || e.t === 'flip' || e.t === 'land') this.fire('event', e);
+        else if (e.t === 'jump' || e.t === 'flip' || e.t === 'land' || e.t === 'lineup') this.fire('event', e);
       }
       g.events.length = 0;
       this.fire('tick');

@@ -120,3 +120,10 @@ select.text:disabled { opacity: 0.75; cursor: default; }
 .gfx-row input[type=color] { width: 52px; height: 30px; border: 3px solid var(--ink); border-radius: 8px; padding: 0; background: none; cursor: pointer; }
 .panel.gfx input[type=range] { width: 100%; margin: 2px 0; accent-color: var(--green-d); }
 .panel.gfx input:disabled { opacity: 0.45; }
+
+/* Line-up button: sits on top of the shot status while the cart is near its ball. */
+.hud .lineup { position: absolute; left: 50%; bottom: 122px; transform: translateX(-50%); pointer-events: auto; cursor: pointer; font: inherit; font-size: 18px; white-space: nowrap; padding: 7px 18px 7px 12px; border-radius: 999px; border: 3px solid var(--ink); background: var(--yellow); color: var(--ink); text-shadow: none; box-shadow: 0 3px 0 var(--ink); }
+.hud .lineup[hidden] { display: none; }
+.hud .lineup:active { transform: translate(-50%, 3px); box-shadow: none; }
+.hud .lineup.no { cursor: default; padding: 7px 18px; background: rgba(26, 26, 34, 0.6); color: #fff; border-color: transparent; box-shadow: none; }
+@media (max-width: 700px) { .hud .lineup { bottom: 140px; font-size: 16px; } }
