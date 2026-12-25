@@ -314,9 +314,9 @@ function buildHole(course, theme) {
   const h = course.hole;
   g.position.set(h.x, h.y, h.z);
   const cup = new THREE.Mesh(new THREE.CircleGeometry(BALL.cupRadius, 28), new THREE.MeshBasicMaterial({ color: 0x0c0f14, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }));
-  cup.rotation.x = -Math.PI / 2; cup.position.y = 0.06;
+  cup.rotation.x = -Math.PI / 2; cup.position.y = 0.06 + (course.cupLift || 0);
   const rim = new THREE.Mesh(new THREE.RingGeometry(BALL.cupRadius, BALL.cupRadius + 0.28, 28), new THREE.MeshBasicMaterial({ color: 0xffffff, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }));
-  rim.rotation.x = -Math.PI / 2; rim.position.y = 0.07;
+  rim.rotation.x = -Math.PI / 2; rim.position.y = 0.07 + (course.cupLift || 0);
   const poleParts = [];
   if (theme.night) for (let i = 0; i < 14; i++) poleParts.push(paint(new THREE.CylinderGeometry(0.14, 0.14, 1, 6), i % 2 ? '#e53935' : '#ffffff', mat4(0, 0.5 + i, 0)));
   else poleParts.push(paint(new THREE.CylinderGeometry(0.12, 0.12, 14, 6), '#f4f4f4', mat4(0, 7, 0)));

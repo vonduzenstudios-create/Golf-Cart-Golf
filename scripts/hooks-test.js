@@ -67,6 +67,22 @@ const start = (extra) => {
   }
 }
 {
+  // Pipes: balls only, a set exit speed, and exits that take turns.
+  const A = { x: 60, y: 0, z: 0, yaw: Math.PI / 2, speed: 9 }, B = { x: -60, y: 0, z: 0, yaw: -Math.PI / 2, speed: 9 };
+  const portals = [{ x: 0, y: 0, z: 20, yaw: 0, r: 3, only: 'ball', to: A, cycle: { period: 10, to: [A, B] } }];
+  for (const wait of [0, 600]) {
+    const { g, p } = start({ portals });
+    for (let t = 0; t < wait; t++) g.step();
+    g.events.length = 0;
+    p.ball.body.setTranslation({ x: 0, y: 1.85, z: 12 }, true); p.ball.body.setLinvel({ x: 0, y: 0, z: 25 }, true);
+    g.teleportCart(p.cart, 0, 1, 19, 0); p.cart.body.setLinvel({ x: 0, y: 0, z: 10 }, true);
+    let ball = null, cart = false;
+    for (let t = 0; t < 120; t++) { g.step(); for (const e of g.events) if (e.t === 'portal') { if (e.k === 'ball') ball = ball || { x: e.q[0], v: p.ball.body.linvel().x }; else cart = true; } g.events.length = 0; }
+    check(ball && Math.sign(ball.x) === (wait ? -1 : 1) && Math.abs(Math.abs(ball.v) - 9) < 1 && !cart, `a pipe takes the ball (not the cart) to exit ${wait ? 'two' : 'one'} at its own speed (${ball && ball.v.toFixed(1)} m/s)`);
+    g.free();
+  }
+}
+{
   // Long mini golf holes: low shots and their own aim points.
   const rise = (loft) => {
     const g = new Game(flat({ loft }), { mode: 'solo' }), p = g.addPlayer('a', 1);
