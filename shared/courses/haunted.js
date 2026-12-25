@@ -1,215 +1,94 @@
-// Haunted Manor: a spooky mini golf hole. A walled carpet lane winds through a foggy graveyard, past a
-// patch of giant pumpkins, up a ramp in through the manor's front door, along the creaking hall and out
-// the back, down to the green. Bumpers are box colliders; the manor's walls and roof are box colliders
-// too, and the client draws the manor itself as one code-built prop ('manor').
+// Haunted Manor: a long putt-putt hole by moonlight. Weave through the graves, where a slab that slides over the crypt door
+// hides a secret passage, round the open graves and into the pumpkin patch, over the swamp bridge past the ghosts, then
+// up the steps and through the manor's rooms: a revolving bookcase, swinging axes and a fireplace that leads somewhere.
 import { SURF } from '../constants.js';
-import { fbm, pathDist, pointAlong, smoothstep, mulberry32 } from '../math.js';
+import { fbm, mulberry32, smoothstep } from '../math.js';
+import { scatter } from './wild.js';
+import { obstacles, pipe, puzzleHole, R } from './puzzle.js';
 
 const seed = 66;
-
-// Centre line of the lane, smoothed so the bumper walls bend in curves instead of corners.
-function chaikin(pts, n) {
-  for (let k = 0; k < n; k++) {
-    const out = [pts[0]];
-    for (let i = 0; i < pts.length - 1; i++) {
-      const [ax, az] = pts[i], [bx, bz] = pts[i + 1];
-      out.push([ax * 0.75 + bx * 0.25, az * 0.75 + bz * 0.25], [ax * 0.25 + bx * 0.75, az * 0.25 + bz * 0.75]);
-    }
-    out.push(pts.at(-1));
-    pts = out;
-  }
-  return pts;
-}
-// The manor hall is the straight run at x = 48; Chaikin keeps straight runs straight.
-const MANOR = { x: 48, z0: 98, z1: 138, floor: 5, halfW: 10, wallH: 9 };
-const RAMP_UP = [MANOR.z0 - 15, MANOR.z0], RAMP_DOWN = [MANOR.z1, MANOR.z1 + 15];
-const path = chaikin([[0, -14], [0, 26], [-4, 42], [16, 60], [40, 70], [48, 82], [48, 160], [40, 172], [28, 180]], 3);
-const tee = { x: 0, z: 0 };
-const hole = { x: 28, z: 180 };
-const greenR = 17;
-const segLen = (pts) => pts.slice(1).reduce((s, p, i) => s + Math.hypot(p[0] - pts[i][0], p[1] - pts[i][1]), 0);
-const length = Math.round(segLen(path) - 14);
-
-// Lane half-width: 14 in the open, narrowing to the manor's hall.
-const inManorZ = (x, z) => Math.abs(x - MANOR.x) < MANOR.halfW + 8 && z > RAMP_UP[0] - 10 && z < RAMP_DOWN[1] + 10;
-function laneHalfW(x, z) {
-  if (Math.abs(x - MANOR.x) > 30) return 14;
-  // Funnel in over the 14 m before the ramp, and back out after it.
-  const k = Math.min(smoothstep(RAMP_UP[0] - 16, RAMP_UP[0] - 2, z), 1 - smoothstep(RAMP_DOWN[1] + 2, RAMP_DOWN[1] + 16, z));
-  return 14 - (14 - (MANOR.halfW - 0.6)) * k;
-}
-// Floor height of the lane: flat, with the ramp up into the manor and back down.
-function floorAt(x, z) {
-  if (Math.abs(x - MANOR.x) > MANOR.halfW + 14) return 0;
-  const up = smoothstep(RAMP_UP[0], RAMP_UP[1], z), down = 1 - smoothstep(RAMP_DOWN[0], RAMP_DOWN[1], z);
-  return MANOR.floor * Math.min(up, down) * (Math.abs(x - MANOR.x) > MANOR.halfW + 4 ? 1 - smoothstep(MANOR.halfW + 4, MANOR.halfW + 14, Math.abs(x - MANOR.x)) : 1);
-}
-function laneDist(x, z) {
-  const pd = pathDist(x, z, path);
-  return { d: pd.d - laneHalfW(x, z), along: pd.along };
-}
-const inGreen = (x, z) => Math.hypot(x - hole.x, z - hole.z) < greenR;
-const inLane = (x, z, pad = 0) => laneDist(x, z).d < -pad || Math.hypot(x - hole.x, z - hole.z) < greenR - pad;
-
-function heightAt(x, z) {
-  const ld = laneDist(x, z);
-  const dg = Math.hypot(x - hole.x, z - hole.z) - greenR;
-  const out = Math.min(ld.d, dg); // metres outside the lane (negative inside)
-  const base = floorAt(x, z);
-  const dTee = Math.hypot(x - tee.x, z - tee.z), dHole = Math.hypot(x - hole.x, z - hole.z);
-  if (out < 0) {
-    // Carpet: gentle rolls in the graveyard, flat at the tee, in the manor and on the green.
-    const flat = Math.max(1 - smoothstep(10, 22, dTee), 1 - smoothstep(greenR - 2, greenR + 10, dHole), inManorZ(x, z) ? 1 : 0);
-    return base + fbm(x / 22, z / 22, seed) * 1.1 * (1 - flat) + (1 - smoothstep(greenR - 6, greenR + 4, dHole)) * 0.4;
-  }
-  // Graveyard ground behind the bumpers: a step up, then lumpy, then the bowl that keeps balls in.
-  const over = Math.max(0, out - 26);
-  return base + 1 + smoothstep(0, 3, out) * 0.4 + fbm(x / 14, z / 14, seed + 4) * 1.6 * smoothstep(3, 10, out) + Math.min(34, (over / 8) * (over / 8) * 2);
-}
-
-function surfaceAt(x, z) {
-  if (inGreen(x, z)) return SURF.GREEN;
-  if (Math.hypot(x - tee.x, z - tee.z) < 12) return SURF.TEE;
-  const ld = laneDist(x, z);
-  if (ld.d < 0) return inManorZ(x, z) && z > RAMP_UP[0] && z < RAMP_DOWN[1] ? SURF.BRIDGE : SURF.FAIRWAY;
-  if (ld.d < 2.2) return SURF.PATH;
-  return SURF.ROUGH;
-}
-
-const bounds = { minX: -90, maxX: 128, minZ: -84, maxZ: 256 };
-const maskAt = (x, z) => x > bounds.minX && x < bounds.maxX && z > bounds.minZ && z < bounds.maxZ && pathDist(x, z, path).d < 72;
-
-// ------------------------------------------------------------------ colliders and props
-const decks = [];
+const FLOOR = 4; // the manor's floor
+const o = obstacles();
 const props = [];
-const solidBox = (x, y, z, hx, hy, hz, yaw = 0, pitch = 0, extra = {}) => decks.push({ x, y, z, hx, hy, hz, yaw, pitch, kind: 'solid', ...extra });
 
-// Bumper walls: short wall pieces along both sides of the lane, round the tee end and round the green.
-const BUMP_H = 1.3, BUMP_W = 0.45;
-const manorWalls = (x, z) => Math.abs(x - MANOR.x) < MANOR.halfW + 2 && z > MANOR.z0 - 0.5 && z < MANOR.z1 + 0.5;
-function bumperAt(x, z, dirX, dirZ, len) {
-  if (inLane(x, z, 0.9) || manorWalls(x, z)) return;
-  if (!inLane(x - dirZ * 1.4, z + dirX * 1.4) && !inLane(x + dirZ * 1.4, z - dirX * 1.4)) return;
-  const y0 = floorAt(x - dirX * len / 2, z - dirZ * len / 2), y1 = floorAt(x + dirX * len / 2, z + dirZ * len / 2);
-  const pitch = -Math.atan2(y1 - y0, len);
-  decks.push({ x, y: (y0 + y1) / 2 + BUMP_H / 2 - 0.25, z, yaw: Math.atan2(dirX, dirZ), pitch, hx: BUMP_W, hy: BUMP_H / 2 + 0.35, hz: len / 2 + 0.12, kind: 'wall', color: '#5b4a7a' });
-}
-{
-  const L = segLen(path), step = 2;
-  for (let a = step / 2; a < L; a += step) {
-    const p = pointAlong(path, a), q = pointAlong(path, Math.min(L, a + 0.5)), r = pointAlong(path, Math.max(0, a - 0.5));
-    let tx = q.x - r.x, tz = q.z - r.z;
-    const tl = Math.hypot(tx, tz); tx /= tl; tz /= tl;
-    const hw = laneHalfW(p.x, p.z) + BUMP_W;
-    for (const side of [-1, 1]) bumperAt(p.x + tz * side * hw, p.z - tx * side * hw, tx, tz, step);
-  }
-  // Round the tee end.
-  const s = path[0], hw = 14 + BUMP_W;
-  for (let a = 0; a < Math.PI; a += step / hw) {
-    const ang = Math.PI + a; // behind the tee (-z half)
-    const x = s[0] + Math.cos(ang) * hw, z = s[1] + Math.sin(ang) * hw;
-    bumperAt(x, z, -Math.sin(ang), Math.cos(ang), step);
-  }
-  // Round the green.
-  const gr = greenR + BUMP_W;
-  for (let a = 0; a < Math.PI * 2; a += step / gr) {
-    const x = hole.x + Math.cos(a) * gr, z = hole.z + Math.sin(a) * gr;
-    bumperAt(x, z, -Math.sin(a), Math.cos(a), step);
-  }
-}
+// 1. The graveyard. Headstones to weave between, and the crypt with its door facing the tee.
+const graves = [[-7, 19, 0.2, 0], [6.5, 22, -0.15, 1], [-6.5, 56, -0.1, 2], [7.5, 55, 0.2, 0]];
+for (const [x, z, yaw, v] of graves) o.decks.push({ x, y: 1.4, z, yaw, pitch: 0, hx: 1.7, hy: 1.7, hz: 0.5, kind: 'grave', v, slick: true, bounce: 0.7 });
+const CRYPT = { x: 0, z0: 36, z1: 45, hw: 4.2, h: 6 };
+o.box(-CRYPT.hw, CRYPT.hw, 0, CRYPT.h, CRYPT.z0, CRYPT.z1, 'crypt');
+// Two open graves: fall in and you are a lost soul.
+const pits = [R(-8, -2, 64, 72, { grave: true }), R(2, 8, 74, 82, { grave: true })];
 
-// The manor: side walls, front and back walls either side of the doors, a lintel over each door, and a
-// gable roof. One 'manor' prop draws all of it.
-{
-  const M = MANOR, cx = M.x, zm = (M.z0 + M.z1) / 2, hl = (M.z1 - M.z0) / 2, y0 = M.floor;
-  for (const side of [-1, 1]) {
-    solidBox(cx + side * (M.halfW + 0.5), y0 + M.wallH / 2 - 1, zm, 0.5, M.wallH / 2 + 1, hl + 0.5);
-    // Flank walls beside each door, wider than the hall so the facade reads as a house.
-    for (const zz of [M.z0, M.z1]) solidBox(cx + side * (M.halfW + 4.5), y0 + M.wallH / 2 - 2, zz, 3.5, M.wallH / 2 + 2, 0.5);
-  }
-  for (const zz of [M.z0, M.z1]) solidBox(cx, y0 + M.wallH - 1, zz, M.halfW, 1.5, 0.5);
-  // Gable roof: two slabs, tilted about the hall's long axis.
-  const span = M.halfW + 6, rise = 7, slope = Math.atan2(rise, span);
-  for (const side of [-1, 1]) {
-    const w = Math.hypot(span, rise) / 2;
-    decks.push({ x: cx + side * span / 2, y: y0 + M.wallH + 1 + rise / 2, z: zm, hx: hl + 3, hy: 0.4, hz: w, yaw: Math.PI / 2, pitch: side * slope, kind: 'solid' });
-  }
-  props.push({ kind: 'manor', x: cx, y: y0, z: zm, s: 1, rot: 0, v: 0 });
-}
+// 2. The pumpkin patch: springy jack-o'-lanterns.
+const pumpkins = [[-24, 88], [-24, 100], [-34, 94], [-43, 87.5], [-43, 100.5]];
+const posts = pumpkins.map(([x, z], i) => ({ x, y: 0, z, r: 2, h: 3, kick: 13, v: i }));
 
-// Gravestones in the graveyard run and a crypt in the middle of the fairway; giant pumpkins in the bend.
-const lanePt = (along, off) => {
-  const p = pointAlong(path, along), q = pointAlong(path, along + 1);
-  const tx = q.x - p.x, tz = q.z - p.z, tl = Math.hypot(tx, tz);
-  return { x: p.x + (tz / tl) * off, z: p.z - (tx / tl) * off, yaw: Math.atan2(tx, tz) };
-};
-const graves = [[22, 9, 1], [50, -9, 2], [56, 8, 0], [66, 9, 1], [72, -8.5, 2]];
-graves.forEach(([a, off, v], i) => {
-  const p = lanePt(a, off);
-  const y = heightAt(p.x, p.z);
-  const rot = p.yaw + (i % 2 ? 0.12 : -0.1);
-  props.push({ kind: 'grave', x: p.x, y, z: p.z, s: 1, rot, v });
-  solidBox(p.x, y + 1.6, p.z, 1.6, 2.0, 0.45, rot);
-});
-{
-  // The crypt sits on the centre line; play left or right of it.
-  const p = lanePt(36, 0), y = heightAt(p.x, p.z);
-  props.push({ kind: 'crypt', x: p.x, y, z: p.z, s: 1, rot: p.yaw, v: 0 });
-  solidBox(p.x, y + 2.4, p.z, 3.2, 2.8, 3.8, p.yaw);
+// 3. The swamp and its bridge.
+const SWAMP = R(-70, -56, 80, 108, { keep: [R(-72, -54, 89, 97)] });
+pits.push(SWAMP);
+
+// 4. The manor. Three rooms, open to the sky where the roof has fallen in.
+const M = { x: -94, x0: -115, x1: -73, z0: 124, a: 152, b: 184, z1: 212, h: 9 };
+const inner = (x0, z0, x1, z1) => o.wall(x0, z0, x1, z1, 'panel', { y: FLOOR, h: 5, t: 1 });
+// Library: the way on is at either side, or through the revolving bookcase in the middle.
+inner(M.x0, M.a, -109, M.a); inner(-102, M.a, -98.6, M.a); inner(-89.4, M.a, -86, M.a); inner(-79, M.a, M.x1, M.a);
+// Gallery: the right-hand room (-x) is a dead end with the fireplace in it, the middle is guarded by axes, the left has the dining table.
+inner(-101, M.a, -101, M.b); inner(-87, M.a, -87, M.b);
+inner(M.x0, M.b, -98, M.b); inner(-90, M.b, -84, M.b); inner(-76, M.b, M.x1, M.b);
+o.box(-82.5, -77.5, FLOOR, FLOOR + 2.6, 164, 172, 'table');
+// Ballroom: pillars.
+for (const x of [-104, -84]) for (const z of [191, 204]) o.post(x, z, 1.1, FLOOR, 7, 'pillar', { bounce: 0.8 });
+
+// 5. The cemetery wall behind the house: an iron fence round the cup with three ways in.
+const hole = { x: 2, z: 239 };
+const FENCE = { r: 11 };
+for (let k = 0; k < 24; k++) {
+  if (k % 8 === 3 || k % 8 === 4) continue;
+  const a0 = (k / 24) * Math.PI * 2, a1 = ((k + 1) / 24) * Math.PI * 2, p = (a) => [hole.x + Math.cos(a) * FENCE.r, hole.z + Math.sin(a) * FENCE.r];
+  o.wall(...p(a0), ...p(a1), 'ironfence', { t: 0.6, h: 2.4 });
 }
-const pumpkins = [[82, -7, 1.2], [90, 7, 1.0], [100, -7.5, 1.2], [106, 7.5, 1.0]];
-pumpkins.forEach(([a, off, s], i) => {
-  const p = lanePt(a, off);
-  props.push({ kind: 'pumpkin', x: p.x, y: heightAt(p.x, p.z), z: p.z, s, rot: i * 1.3, v: i });
+const hedges = [[-52, 228, -52, 240.5], [-36, 250, -36, 237.5]];
+for (const h of hedges) o.wall(...h, 'hedge', { t: 2, h: 3.4 });
+
+const ghost = (x, z, dx, dz, offset) => ({ id: 'ghost', x, y: 1.9, z, slide: { x: dx, y: 0, z: dz }, period: 5, offset, boxes: [{ x: 0, y: 0, z: 0, r: 1.8 }] });
+const axe = (z, offset) => ({ id: 'axe', x: M.x, y: FLOOR + 12, z, axis: { x: 0, y: 0, z: 1 }, swing: 0.62, period: 3.8, offset, boxes: [{ x: 0, y: -9.6, z: 0, hx: 1.7, hy: 1.5, hz: 0.35 }] });
+const movers = [
+  { id: 'slab', x: 0, y: 2, z: CRYPT.z0 - 4.6, slide: { x: 5.4, y: 0, z: 0 }, period: 6, piston: true, offset: 0.3, boxes: [{ x: 0, y: 0, z: 0, hx: 2.6, hy: 2, hz: 0.35 }] },
+  ghost(-60, 84, 0, 18, 0), ghost(-66, 102, 0, -18, 0.2),
+  { id: 'bookcase', x: M.x, y: FLOOR + 2.4, z: M.a, axis: { x: 0, y: 1, z: 0 }, spin: 0.7, phase: 0, boxes: [{ x: 0, y: 0, z: 0, hx: 4.2, hy: 2.3, hz: 0.7 }] },
+  axe(162, 0), axe(174, 0.5),
+  { id: 'dancers', x: M.x, y: FLOOR + 1.7, z: 198, axis: { x: 0, y: 1, z: 0 }, spin: 0.8, phase: 0, boxes: [0, 1, 2].map((k) => ({ x: Math.cos(k * 2.094) * 5.4, y: 0, z: Math.sin(k * 2.094) * 5.4, r: 1.5 })) },
+  ghost(-20, 231, 0, 16, 0.5),
+];
+
+const inManor = (x, z) => x > M.x0 - 6 && x < M.x1 + 6 && z > M.z0 - 1 && z < M.z1 + 1;
+const floor = (x, z) => (x < M.x1 + 12 ? FLOOR * smoothstep(110, 122, z) * (1 - smoothstep(M.z1 + 1, M.z1 + 13, z)) : 0);
+const land = (x, z, d) => floor(x, z) * (1 - smoothstep(4, 16, d)) + 0.9 + fbm(x / 14, z / 14, seed + 4) * 2.4 * smoothstep(3, 10, d) + smoothstep(14, 34, d) * 5 + Math.max(0, d - 30) ** 2 * 0.09;
+
+const course = puzzleHole({
+  id: 'haunted', name: 'Haunted Manor', par: 8, theme: 'haunted', music: 'haunted', decor: 'haunted',
+  describe: 'Graveyard, pumpkin patch, swamp bridge and a manor full of moving parts. Look for the two secret passages: one in the crypt, one in the fireplace.',
+  tee: { x: 0, z: 0 }, hole, o, movers, posts, pits, floor, land, props,
+  landSurf: (x, z, d) => (d < 3 ? SURF.PATH : SURF.ROUGH),
+  lanes: [R(-11, 11, -21, 105), R(-105, 11, 83, 105), R(-105, -83, 83, 125), R(M.x0, M.x1, M.z0 - 1, M.z1 + 1), R(-105, -83, 211, 250), R(-105, 2, 228, 250), { x: hole.x, z: hole.z, r: 20 }],
+  corners: [{ x: 0, z: 94, nx: 1, nz: 1 }, { x: -94, z: 94, nx: -1, nz: -1 }, { x: -94, z: 239, nx: -1, nz: 1 }],
+  greens: [{ x: hole.x, z: hole.z, r: 20 }],
+  // The manor's own walls are drawn as the house.
+  wallStyle: (x, z) => (inManor(x, z) ? { kind: 'manorwall', h: M.h } : null),
+  pipes: [
+    pipe(0, CRYPT.z0 - 1.9, 0, { x: -73, z: 94, yaw: -Math.PI / 2 }, '#6b3fd0', { crypt: true }),
+    pipe(-108, M.b - 2.6, 0, { x: -84, z: 239, yaw: Math.PI / 2 }, '#ff8a1c', { fire: true }),
+  ],
+  surf: (x, z, d) => (d < 0.1 && x < M.x1 && z > 110 && z < M.z1 + 12 ? SURF.BRIDGE : d < 0.1 && x > -72 && x < -54 && z < 108 ? SURF.BRIDGE : null),
+  path: [[0, 0], [7, 32], [7, 48], [0, 60], [4, 70], [-5, 78], [0, 94], [-30, 93], [-50, 93], [-94, 94], [-94, 124], [-105.5, 152], [-94, 212], [-94, 239], [-52, 246], [-36, 233], [-20, 239], [hole.x, hole.z]],
+  cartPath: [[0, 12], [1, 22], [7.5, 32], [7.6, 47], [0, 56], [2, 70], [-3, 76], [-3, 84], [-10, 94], [-24, 94], [-34, 89], [-42, 94], [-74, 93], [-88, 96], [-94, 106], [-94, 134], [-84, 146], [-82.5, 153], [-85, 163], [-85, 174], [-80, 185], [-79, 198], [-88, 209], [-94, 218], [-94, 230], [-86, 239], [-60, 245], [-52, 245.5], [-44, 239], [-36, 233], [-26, 237], [-12, 239]],
+  aimNear: 20, killY: -3.5, pitY: -14, manor: M, crypt: CRYPT, swamp: SWAMP, fence: FENCE, hedges, graves, pumpkins,
 });
 
-// Scenery behind the bumpers: graves, dead trees, iron fence, pumpkins, lamps and the odd ghost.
 const rng = mulberry32(seed * 977);
-const scatter = (kind, count, min, max, pad, s0, s1, extra) => {
-  let placed = 0;
-  for (let i = 0; i < count * 30 && placed < count; i++) {
-    const x = bounds.minX + rng() * (bounds.maxX - bounds.minX), z = bounds.minZ + rng() * (bounds.maxZ - bounds.minZ);
-    const ld = laneDist(x, z), dg = Math.hypot(x - hole.x, z - hole.z) - greenR, out = Math.min(ld.d, dg);
-    if (out < min || out > max || Math.hypot(x - tee.x, z - tee.z) < 22) continue;
-    if (Math.abs(x - MANOR.x) < MANOR.halfW + 12 && z > MANOR.z0 - 8 && z < MANOR.z1 + 8) continue;
-    if (props.some((p) => Math.hypot(p.x - x, p.z - z) < pad)) continue;
-    props.push({ kind, x, z, y: heightAt(x, z) + (extra || 0), s: s0 + rng() * (s1 - s0), rot: rng() * Math.PI * 2, v: Math.floor(rng() * 1000) });
-    placed++;
-  }
-};
-scatter('grave', 46, 3, 24, 4, 0.55, 0.85);
-scatter('deadtree', 34, 6, 52, 8, 1.0, 1.6);
-scatter('pumpkin', 18, 3, 20, 4, 0.35, 0.6);
-scatter('ghost', 6, 6, 30, 14, 0.9, 1.3, 3);
-scatter('rock', 10, 8, 40, 8, 0.7, 1.3);
-scatter('grass', 80, 3, 30, 2, 0.7, 1.2);
-// Lamps along the lane so night has warm pools of light (the night theme lights every 'lamp' prop).
-for (const a of [8, 60, 112, 200]) for (const side of [-1, 1]) {
-  if (a === 112 && side === 1) continue;
-  const p = lanePt(a, side * 17.5);
-  props.push({ kind: 'lamp', x: p.x, y: heightAt(p.x, p.z), z: p.z, s: 1, rot: 0, v: 0 });
-}
-// A crooked iron fence along the graveyard run.
-for (let a = 6; a < 76; a += 4.2) for (const side of [-1, 1]) {
-  const p = lanePt(a, side * 20);
-  if (props.some((q) => q.kind !== 'fence' && Math.hypot(q.x - p.x, q.z - p.z) < 2.5)) continue;
-  props.push({ kind: 'fence', x: p.x, y: heightAt(p.x, p.z), z: p.z, s: 1, rot: p.yaw + (rng() - 0.5) * 0.12, v: Math.floor(rng() * 4) });
-}
-
-// Cart route for tests and AI: the centre line, swinging left round the crypt.
-const cartPath = [];
-for (let a = 0; a <= segLen(path); a += 4) {
-  const off = a > 18 && a < 54 ? -8 * Math.sin(((a - 18) / 36) * Math.PI) : 0;
-  const p = lanePt(Math.min(a, segLen(path) - 1.01), off);
-  cartPath.push([p.x, p.z]);
-}
-
-export default {
-  id: 'haunted', name: 'Haunted Manor', par: 3, theme: 'haunted', music: 'haunted',
-  describe: 'Mini golf by moonlight. Thread the graveyard, dodge the pumpkins, then up the ramp and through the manor.',
-  bounds, cell: 2,
-  tee, hole: { ...hole, y: heightAt(hole.x, hole.z) },
-  killY: -30, waterY: null, ponds: [], lakes: [], waters: [], path, cartPath, length,
-  heightAt, surfaceAt, maskAt, terrainMaskAt: maskAt, inWater: () => false,
-  props, decks, manor: MANOR,
-};
+const ok = (min, max) => (x, z) => { const d = course.out(x, z); return d > min && d < max && course.maskAt(x, z) && !(inManor(x, z)) && !(x < M.x1 + 10 && z > M.z0 - 10 && z < M.z1 + 10 && d < 12); };
+const put = (kind, count, pad, s0, s1, min, max, y = 0) => scatter(course.props, rng, course.bounds, course.heightAt, { kind, count, pad, s0, s1, y, ok: ok(min, max) });
+put('grave', 70, 4.5, 0.6, 1, 3.6, 20); put('deadtree', 56, 8, 1, 1.9, 6, 40); put('pumpkin', 30, 5, 0.35, 0.8, 3.6, 24); put('rock', 14, 8, 0.7, 1.4, 6, 36); put('grass', 90, 2.4, 0.7, 1.2, 3.4, 30);
+// Lamps on the bends, so there are warm pools of light along the way.
+for (const [x, z] of [[13.6, 4], [-13.6, 60], [13.6, 106], [-52, 107.6], [-108, 82], [-71, 122], [-108, 250.5], [-50, 225.4]]) props.push({ kind: 'lamp', x, z, y: course.heightAt(x, z), s: 1, rot: 0, v: 0 });
+export default course;
