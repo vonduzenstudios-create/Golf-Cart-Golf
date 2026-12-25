@@ -73,8 +73,8 @@ function millBody(course) {
     parts.push(paint(new THREE.BoxGeometry(2, 2.4, 0.35), '#3a6ea8', mat4(x, y, M.z0 - 0.2)));
   }
   // The tower: a tapered eight-sided cap that the sails hang from, and a red roof.
-  parts.push(paint(new THREE.CylinderGeometry(7, 11, 10, 8), (x, y) => (Math.floor(y / 1.4) % 2 ? '#f6f1e6' : '#ece4d4'), mat4(0, M.top + 5.4, cz, 0, Math.PI / 8)));
-  parts.push(paint(new THREE.ConeGeometry(8.6, 7, 8), '#d4463a', mat4(0, M.top + 13.9, cz, 0, Math.PI / 8)));
+  parts.push(paint(new THREE.CylinderGeometry(5.6, 7.4, 10, 8), (x, y) => (Math.floor(y / 1.4) % 2 ? '#f6f1e6' : '#ece4d4'), mat4(0, M.top + 5.4, cz, 0, Math.PI / 8)));
+  parts.push(paint(new THREE.ConeGeometry(6.8, 6.4, 8), '#d4463a', mat4(0, M.top + 13.6, cz, 0, Math.PI / 8)));
   parts.push(paint(new THREE.CylinderGeometry(0.25, 0.25, 3, 6), '#5a3a22', mat4(0, M.top + 18.5, cz)));
   parts.push(paint(new THREE.ConeGeometry(0.9, 1.6, 4), '#ffd23f', mat4(0, M.top + 20.5, cz)));
   // The axle housing the sails turn on.
