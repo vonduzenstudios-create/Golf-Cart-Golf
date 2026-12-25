@@ -90,7 +90,7 @@ scatter(props, rng, bounds, heightAt, { kind: 'glowcap', count: 90, pad: 3, s0: 
 
 const path = [[0, 0], [0, 64], [60, 64], [60, 128], [-26, 128], [-26, 164], [10, 164], [10, 202], [hole.x, hole.z]];
 export default {
-  id: 'crystal', name: 'Crystal Cavern', par: 6, theme: 'crystal', music: 'christmas', decor: 'crystal',
+  id: 'crystal', name: 'Crystal Cavern', par: 7, theme: 'crystal', music: 'christmas', decor: 'crystal',
   describe: 'Bank shots underground. Ricochet off six crystal mirrors, time the turning prism and the runaway mine cart over the chasm, and finish inside a giant geode.',
   length: Math.round(pathLen(path)), bounds, cell: 2, loft: 0.25, roll: 0.3,
   tee, hole: { ...hole, y: heightAt(hole.x, hole.z) },
