@@ -38,7 +38,7 @@ export function rounded(pts, n = 3) {
 }
 
 /** The outline out(x, z) = level as polylines (marching squares on a 1 m grid). */
-function contours(out, B, level) {
+export function contours(out, B, level) {
   const nx = Math.ceil(B.maxX - B.minX), nz = Math.ceil(B.maxZ - B.minZ), W = nx + 1;
   const f = new Float64Array(W * (nz + 1));
   for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) f[j * W + i] = out(B.minX + i, B.minZ + j) - level || 1e-9;
@@ -73,9 +73,13 @@ function contours(out, B, level) {
 /**
  * Bumper walls along the outline of the lanes, as deck colliders. They follow the ground just inside the lane.
  * skip(x, z) leaves gaps (gates for carts, open edges); style(x, z) can override any deck field per piece.
+ * Pass a `rails` array to also get the walls as smooth runs { kind, closed, pts: [[x, top y, z, nx, nz]] } for drawing,
+ * where (nx, nz) points away from the lane.
  */
-export function contourWalls({ out, bounds, heightAt, h = 2.2, t = 0.45, step = 2.6, skip = () => false, style = () => null }) {
+export function contourWalls({ out, bounds, heightAt, h = 2.2, t = 0.45, step = 2.6, skip = () => false, style = () => null, rails = null }) {
   const walls = [];
+  let run = null;
+  const endRun = () => { if (run && run.pts.length > 1) rails.push(run); run = null; };
   for (const line of contours(out, bounds, t + 0.05)) {
     // Resample by arc length into even pieces.
     const L = pathLen(line), n = Math.round(L / step);
@@ -89,18 +93,26 @@ export function contourWalls({ out, bounds, heightAt, h = 2.2, t = 0.45, step = 
       const u = l ? Math.min(1, (want - acc) / l) : 0;
       at.push([line[i][0] + (line[i + 1][0] - line[i][0]) * u, line[i][1] + (line[i + 1][1] - line[i][1]) * u]);
     }
-    const ground = (x, z) => {
+    const away = (x, z) => {
       const gx = out(x + 0.5, z) - out(x - 0.5, z), gz = out(x, z + 0.5) - out(x, z - 0.5), g = Math.hypot(gx, gz) || 1;
-      return heightAt(x - (gx / g) * 1.4, z - (gz / g) * 1.4);
+      return [gx / g, gz / g];
     };
+    const ground = (x, z) => { const [gx, gz] = away(x, z); return heightAt(x - gx * 1.4, z - gz * 1.4); };
     for (let k = 0; k < n; k++) {
       const [ax, az] = at[k], [bx, bz] = at[k + 1], x = (ax + bx) / 2, z = (az + bz) / 2;
-      if (skip(x, z)) continue;
+      if (skip(x, z)) { if (rails) endRun(); continue; }
       const st = { h, ...style(x, z) };
       const ya = ground(ax, az), yb = ground(bx, bz), len = Math.hypot(bx - ax, bz - az);
       const { h: high, ...rest } = st;
       walls.push({ kind: 'bumperwall', x, y: (ya + yb) / 2 + high / 2 - 0.3, z, yaw: Math.atan2(bx - ax, bz - az), pitch: -Math.atan2(yb - ya, len), hx: t, hy: high / 2 + 0.3, hz: Math.hypot(len, yb - ya) / 2 + 0.15, bounce: 0.6, friction: 0.3, ...rest });
+      if (!rails) continue;
+      const w = walls.at(-1);
+      if (run && run.kind !== w.kind) endRun();
+      if (!run) run = { kind: w.kind, closed: false, high, style: st, pts: [[ax, ya + high, az, ...away(ax, az)]] };
+      run.pts.push([bx, yb + high, bz, ...away(bx, bz)]);
+      if (k === n - 1 && run.pts.length === n + 1 && Math.hypot(at[0][0] - bx, at[0][1] - bz) < 0.1) run.closed = true;
     }
+    if (rails) endRun();
   }
   return walls;
 }
@@ -123,6 +135,23 @@ export function post(kind, x, z, y, r, { high = 0, ...rest } = {}) {
   const solid = high ? { shape: 'cyl', x, y: y + high / 2 - 0.5, z, r, hh: high / 2 + 0.5 } : { shape: 'ball', x, y: y + r * 0.75, z, r };
   return { kind, x, z, y, s: 1, r, high, rot: 0, v: 0, solid, ...rest };
 }
+
+/**
+ * Cuts the outside of a right-angled corner off at 45 degrees. c = { x, z, nx, nz }: where the centre lines cross and
+ * which way the corner points. The cut stands one ball radius back from the centre lines, so a ball played down the
+ * middle of one lane banks off it and comes out down the middle of the next.
+ */
+export const cutDist = (c, x, z) => ((x - c.x) * c.nx + (z - c.z) * c.nz) * Math.SQRT1_2 - 1.8;
+export function cutCorners(d, corners, W, x, z) {
+  for (const c of corners) {
+    const near = Math.max(Math.abs(x - c.x), Math.abs(z - c.z));
+    // Fades out beyond the corner, so the ground there has no step in it.
+    if (near < W + 12) d = Math.max(d, cutDist(c, x, z) * Math.min(1, (W + 12 - near) / 9));
+  }
+  return d;
+}
+/** Which corner's cut the wall at (x, z) belongs to, or -1. */
+export const onCut = (corners, W, x, z) => corners.findIndex((c) => Math.abs(x - c.x) < W + 2 && Math.abs(z - c.z) < W + 2 && Math.abs(cutDist(c, x, z) - 0.5) < 0.35);
 
 /** Is (x, z) inside any gate { x, z, r }? */
 export const inGate = (gates, x, z) => gates.some((g) => Math.hypot(g.x - x, g.z - z) < g.r);

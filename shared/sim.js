@@ -426,7 +426,7 @@ export class Game {
     const wet = surf.sub > 0.3;
     if (wet && !c.wet && sp > 3) this.events.push({ t: 'splash', id: c.id, k: 'cart', v: r3(sp), p: [r3(p.x), r3(waterLevel(course, p.x, p.z) ?? course.waterY), r3(p.z)] });
     if (wet || surf.sub === 0) c.wet = wet;
-    if (p.y < course.killY || (resetPressed && c.resetCd <= 0 && !frozen)) {
+    if (p.y < course.killY || course.lost?.(p.x, p.y, p.z, 'cart') || (resetPressed && c.resetCd <= 0 && !frozen)) {
       c.resetCd = 2;
       this.respawnCart(c);
     }
@@ -532,8 +532,11 @@ export class Game {
     const onLand = c.maskAt(p.x, p.z);
     b.grounded = onLand && p.y - BALL.radius - c.heightAt(p.x, p.z) < 0.35;
     const drag = b.grounded ? (SURF_INFO[c.surfaceAt(p.x, p.z)] || SURF_INFO[SURF.ROUGH]).ballDrag : 0;
+    // `course.roll` below 1 is a fast carpet: balls keep their speed for longer on smooth ground (not in sand
+    // or rough) and off the walls.
+    const carpet = drag < 1 ? drag * (c.roll ?? 1) : drag;
     const v = { ...body.linvel() };
-    let { sub, spin } = ballFluid(this.wx, c, p, v, b.grounded, drag, this.wind);
+    let { sub, spin } = ballFluid(this.wx, c, p, v, b.grounded, carpet, this.wind);
     b.sub = sub;
     if (!b.grounded && !sub && !this.wind.s && !this.wx.ball.air) return;
     let pushed = false;
@@ -557,7 +560,9 @@ export class Game {
       }
     }
     body.setLinvel(v, false);
-    if (spin !== 1) { const w = body.angvel(); body.setAngvel({ x: w.x * spin, y: w.y * spin, z: w.z * spin }, false); }
+    // On a fast carpet the spin always matches the roll, so a ball keeps its pace off the cushions, like a snooker ball.
+    if (c.roll && b.grounded) body.setAngvel({ x: v.z / BALL.radius, y: body.angvel().y, z: -v.x / BALL.radius }, false);
+    else if (spin !== 1) { const w = body.angvel(); body.setAngvel({ x: w.x * spin, y: w.y * spin, z: w.z * spin }, false); }
   }
 
   postBall(b) {
@@ -614,7 +619,8 @@ export class Game {
       if (wet || !b.sub) b.wet = wet;
       // Out of bounds?
       // Fell off the course, or came down outside the walls of a hole that keeps play inside them (`course.outOfPlay`).
-      if (p.y < c.killY || (c.outOfPlay?.(p.x, p.z) && (b.grounded || sp < 0.5))) {
+      // `course.lost(x, y, z, 'ball' | 'cart')` marks a hazard at any height, such as the lava in a crater.
+      if (p.y < c.killY || (!b.pad && c.lost?.(p.x, p.y, p.z, 'ball')) || (c.outOfPlay?.(p.x, p.z) && (b.grounded || sp < 0.5))) {
         this.events.push({ t: 'oob', id: pl.id, water: 0, p: [r3(p.x), r3(p.y), r3(p.z)] });
         if (this.turnBased) {
           // Only the shooter pays a stroke. A ball knocked off the course by someone else just goes back where it was.

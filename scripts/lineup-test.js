@@ -143,9 +143,9 @@ const walled = (dist, angle, walls) => {
 }
 {
   // On a slope the ground behind the ball is well below it.
-  const volcano = courseById('volcano');
-  const { g, p } = setup(volcano, 6, 0.5);
-  p.ball.body.setTranslation({ x: 1, y: volcano.heightAt(1, 108) + 1.8, z: 108 }, true);
+  const valley = courseById('dino'), x = 4, z = 82;
+  const { g, p } = setup(valley, 6, 0.5);
+  p.ball.body.setTranslation({ x, y: g.course.heightAt(x, z) + 1.8, z }, true);
   place(g, p, 6, 2.6);
   check(good(press(g, p)), 'works on a ramp');
   g.free();
