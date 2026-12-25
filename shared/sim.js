@@ -725,7 +725,7 @@ export class Game {
 
   pickupIfMaxed(id) {
     const r = this.rules;
-    if (id !== null && !r.done[id] && (r.strokes[id] || 0) >= (this.course.maxStrokes ?? RULES.maxStrokes) && this.players.has(id)) {
+    if (id !== null && !r.done[id] && (r.strokes[id] || 0) >= RULES.maxStrokes && this.players.has(id)) {
       r.done[id] = 2; // picked up at the stroke limit
       const b = this.players.get(id).ball;
       b.holed = true; b.body.setEnabled(false);

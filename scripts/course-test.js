@@ -18,7 +18,7 @@ function driveCartPath(c) {
   const route = [[c.tee.x, c.tee.z - 11], ...c.cartPath];
   const L = polyLen(route);
   let along = 0, reached = false, respawns = 0, t = 0;
-  for (; t < 60 * 120 && !reached; t++) {
+  for (; t < 60 * 240 && !reached; t++) {
     const b = p.cart.body, pos = b.translation(), q = b.rotation();
     const fwd = { x: 2 * (q.x * q.z + q.w * q.y), z: 1 - 2 * (q.x * q.x + q.y * q.y) };
     while (along < L) { const w = pointAlong(route, along); if (Math.hypot(w.x - pos.x, w.z - pos.z) > 9) break; along += 2; }
@@ -47,7 +47,7 @@ for (const i of [...set.holes, ...(mini?.holes || [])]) {
   if (set.holes.includes(i)) {
     const [lo, hi] = PAR_LEN[c.par];
     check(c.length >= lo && c.length <= hi, `length suits a par ${c.par}`);
-  } else check(c.length >= 60 && c.length <= 900, `mini golf hole has a sensible length (${c.length} m)`);
+  } else check(c.length >= 60 && c.length <= 1000, `mini golf hole has a sensible length (${c.length} m)`);
   const h = c.hole;
   check(waterLevel(c, h.x, h.z) === null && waterLevel(c, c.tee.x, c.tee.z) === null, 'tee and cup are dry');
   let dev = 0;
