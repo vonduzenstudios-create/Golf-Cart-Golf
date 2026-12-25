@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { courseById, COURSES } from '../../shared/courses/index.js';
 import { BALL, CART, PLAYER_COLORS, RULES } from '../../shared/constants.js';
-import { planLineUp, liningUp, lineUpHeld } from '../../shared/lineup.js';
+import { planLineUp, alreadyThere, liningUp, lineUpHeld } from '../../shared/lineup.js';
 import { aimPoint } from '../../shared/math.js';
 import { CourseView } from './world.js';
 import { CartView, BallView, nameTag } from './entities.js';
@@ -455,7 +455,7 @@ export class GameView {
       this.lineCheckT = 0.2;
       const { line, why } = planLineUp(g, this.session.myId);
       // In the air for a moment (a jump, a bump): leave the button as it was.
-      if (why !== 'cart') this.lineState = line ? 'yes' : why === 'room' ? 'no' : 'none';
+      if (why !== 'cart') this.lineState = line ? (alreadyThere(line) ? 'none' : 'yes') : why === 'room' ? 'no' : 'none';
     }
     this.hud.setLineUp(this.lineState, pad ? 'D-pad ◀' : 'G');
     if (state !== this.shotState) {

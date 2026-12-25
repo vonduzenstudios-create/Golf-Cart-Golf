@@ -48,9 +48,9 @@ function press(g, p, held = {}) {
 }
 const good = (r) => r.ev?.ok && r.offBall < 0.03 && r.offYaw < 0.04 && r.dist > 4.5 && r.dist < 9.5;
 
-console.log('From in front of the ball on the first tee of every hole');
+console.log('From beside the tee line on every hole');
 for (const course of COURSES) {
-  const { g, p } = setup(course, 6, 2.4);
+  const { g, p } = setup(course, 6, 2.8);
   const r = press(g, p);
   let hit = null;
   if (r.ev?.ok) for (let i = 0; i < 180 && !hit; i++) { g.setInput('a', input({ throttle: 1 })); g.step(); hit = take(g, 'hit')[0]; }
@@ -131,6 +131,23 @@ const walled = (dist, angle, walls) => {
   g.step = () => { step(); const t = p.cart.body.translation(), b = p.ball.body.translation(); if (Math.hypot(t.x - b.x, t.z - b.z) < 1) top = t.y - y0; };
   const r = press(g, p);
   check(good(r) && hop === 1 && top > 1.8 + 0.3, `narrow lane: hops over the ball (${top.toFixed(1)} m above its middle)`);
+  g.free();
+}
+{
+  // A lane wide enough to turn in close to the ball, but not at the cart's distance from it.
+  const { g, p } = walled(9, 0, [[0, 6.6, 0.4, 20], [0, -6.6, 0.4, 20]]);
+  const line = planLineUp(g, 'a').line;
+  const r = press(g, p);
+  check(good(r) && line[2] === 0 && line[14] > 0, 'wider lane: drives round close to the ball');
+  g.free();
+}
+{
+  // On a slope the ground behind the ball is well below it.
+  const volcano = courseById('volcano');
+  const { g, p } = setup(volcano, 6, 0.5);
+  p.ball.body.setTranslation({ x: 1, y: volcano.heightAt(1, 108) + 1.8, z: 108 }, true);
+  place(g, p, 6, 2.6);
+  check(good(press(g, p)), 'works on a ramp');
   g.free();
 }
 {

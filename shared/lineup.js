@@ -13,6 +13,7 @@ export const LINEUP = {
   runUps: [9, 7.5, 6, 5], // how far behind the ball to stop: the longest that fits
   contact: BALL.radius + CART.half.z, // cart centre to ball centre when they touch
   speed: 13, minTime: 0.45, maxTime: 1.6, // of the glide
+  tuck: 3.6, // how close to the ball's centre a tight turn passes
   hopTime: 0.9, hopHeight: 4.6,
 };
 
@@ -25,7 +26,7 @@ const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const r3 = (n) => Math.round(n * 1000) / 1000;
 
 // Fields of cart.line.
-const T = 0, DUR = 1, HOP = 2, BX = 3, BZ = 4, A0 = 5, DA = 6, R0 = 7, R1 = 8, YAW0 = 9, DYAW = 10, G0 = 11, G1 = 12, HELD = 13;
+const T = 0, DUR = 1, HOP = 2, BX = 3, BZ = 4, A0 = 5, DA = 6, R0 = 7, R1 = 8, YAW0 = 9, DYAW = 10, G0 = 11, G1 = 12, HELD = 13, TUCK = 14;
 
 /** The ground under a point, looking down from height y. Gives { y, n } or null. */
 function groundAt(game, x, y, z, reach) {
@@ -71,7 +72,7 @@ function poseAt(L, u) {
     return { x: L[BX] + x0 + (Math.sin(a1) * L[R1] - x0) * k, z: L[BZ] + z0 + (Math.cos(a1) * L[R1] - z0) * k, yaw,
       y: L[G0] + (L[G1] - L[G0]) * k + LINEUP.hopHeight * 4 * k * (1 - k) };
   }
-  const a = L[A0] + L[DA] * k, r = L[R0] + (L[R1] - L[R0]) * k;
+  const a = L[A0] + L[DA] * k, r = L[R0] + (L[R1] - L[R0]) * k - L[TUCK] * 4 * k * (1 - k);
   return { x: L[BX] + Math.sin(a) * r, z: L[BZ] + Math.cos(a) * r, yaw };
 }
 
@@ -114,7 +115,9 @@ export function planLineUp(game, id) {
   // Start where the cart would touch the ball and walk backwards: that finds the ground behind the ball and proves
   // the run-up is clear at the same time.
   const from = LINEUP.contact;
-  const under = groundAt(game, bp.x, bp.y, bp.z, wetOk ? 12 : BALL.radius + 1.5);
+  let under = groundAt(game, bp.x, bp.y, bp.z, wetOk ? 12 : BALL.radius + 1.5);
+  // Follow the slope out from under the ball a little at a time.
+  for (let r = STEP; r < from && under; r += STEP) under = groundAt(game, bp.x + bx * r, under.y + 0.9, bp.z + bz * r, 1.8);
   if (!under) return { why: 'room' };
   let r1 = 0, end = null;
   for (const r of LINEUP.runUps) {
@@ -126,15 +129,18 @@ export function planLineUp(game, id) {
   const fwd = qRotate(q, { x: 0, y: 0, z: 1 }), yaw0 = Math.atan2(fwd.x, fwd.z);
   const a0 = r0 > 0.05 ? Math.atan2(dx, dz) : back;
   const near = wrap(back - a0), other = near - Math.sign(near || 1) * Math.PI * 2;
-  const make = (da, hop) => {
+  const make = (da, hop, tuck = 0) => {
     const way = Math.hypot(r1 - r0, da * (r0 + r1) / 2);
     const dur = hop ? LINEUP.hopTime : clamp(way / LINEUP.speed, LINEUP.minTime, LINEUP.maxTime);
-    return [0, dur, hop, bp.x, bp.z, a0, da, r0, r1, yaw0, wrap(aim - yaw0), here.y, end.y, 1].map(r3);
+    return [0, dur, hop, bp.x, bp.z, a0, da, r0, r1, yaw0, wrap(aim - yaw0), here.y, end.y, 1, tuck].map(r3);
   };
-  // Round the ball the short way, then the long way.
+  // Round the ball the short way, then the long way. In a lane, a tight turn close to the ball may fit where a wide one won't.
+  const tuck = Math.max(0, (r0 + r1) / 2 - LINEUP.tuck);
   for (const da of Math.abs(near) < 0.5 ? [near] : [near, other]) {
-    const line = make(da, 0);
-    if (pathClear(game, line, wetOk)) return { line };
+    for (const t of tuck > 0.5 ? [0, tuck] : [0]) {
+      const line = make(da, 0, t);
+      if (pathClear(game, line, wetOk)) return { line };
+    }
   }
   // Over the top, but only from a spot that could drive straight at the ball: never over a wall into another lane.
   const k = from / Math.max(r0, from);
@@ -144,6 +150,9 @@ export function planLineUp(game, id) {
   }
   return { why: 'room' };
 }
+
+/** Is the cart already where this line-up would put it, or further back on the same line? */
+export const alreadyThere = (L) => Math.abs(L[DA]) < 0.05 && Math.abs(L[DYAW]) < 0.05 && L[R0] > L[R1] - 0.5;
 
 /** True while a line-up is moving the cart. */
 export const liningUp = (cart) => !!cart.line && cart.line[T] < cart.line[DUR];
