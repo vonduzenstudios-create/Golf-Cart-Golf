@@ -79,5 +79,22 @@ const start = (extra) => {
   check(rise(0.25) < rise(undefined) * 0.3, `a course can keep shots low (${rise(undefined).toFixed(2)} down to ${rise(0.25).toFixed(2)})`);
   check(aimPoint({ hole: { x: 0, z: 0 }, aimAt: () => ({ x: 3, z: 4 }) }, 1, 1).z === 4, 'a course can choose its own aim points');
 }
+{
+  // True banks off slick walls, and out of play ground.
+  const ram = (g, p, vx, vz) => g.applyHit(p.cart, p.ball, { x: vx, y: 0, z: vz }, { x: vx, y: 0, z: vz }, 30 / 1.95, p.ball.body.translation());
+  const solo = (extra) => { const g = new Game(flat({ loft: 0.2, ...extra }), { mode: 'solo' }), p = g.addPlayer('a', 1); for (let t = 0; t < 230; t++) g.step(); g.events.length = 0; return { g, p }; };
+  const { g, p } = solo({ decks: [{ x: 0, y: 1, z: 20, yaw: 0, pitch: 0, hx: 40, hy: 1.4, hz: 0.5, slick: true, bounce: 1 }] });
+  ram(g, p, Math.SQRT1_2, Math.SQRT1_2);
+  let v = null, y = 0;
+  for (let t = 0; t < 120; t++) { g.step(); y = Math.max(y, p.ball.body.translation().y); if (!v && p.ball.body.linvel().z < -1) v = { ...p.ball.body.linvel() }; }
+  check(v && Math.abs(v.x + v.z) < 4 && y < 3, `a slick wall gives a true bank shot (${v && v.x.toFixed(1)}, ${v && v.z.toFixed(1)})`);
+  g.free();
+  const o = solo({ outOfPlay: (x) => x > 12 });
+  ram(o.g, o.p, 1, 0);
+  let ev = null;
+  for (let t = 0; t < 300 && !ev; t++) { o.g.step(); ev = o.g.events.find((e) => e.t === 'oob'); o.g.events.length = 0; }
+  check(ev && ev.p[0] > 12 && o.p.ball.body.translation().x < 12 && o.g.rules.strokes.a === 2, 'a ball that lands out of play goes back for a penalty stroke');
+  o.g.free();
+}
 console.log(failed ? `${failed} check(s) failed` : 'All course hook checks passed');
 process.exit(failed ? 1 : 0);

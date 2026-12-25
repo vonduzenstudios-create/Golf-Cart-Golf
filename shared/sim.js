@@ -96,10 +96,13 @@ export class Game {
     world.createCollider(
       RAPIER.ColliderDesc.trimesh(terrain.positions, terrain.indices, RAPIER.TriMeshFlags.FIX_INTERNAL_EDGES)
         .setFriction(0.9).setRestitution(0.35).setCollisionGroups(tg), tb);
+    // A `slick` deck has no friction at all, so a rolling ball comes off it at the angle it went in, with no climb or
+    // spin from the wall: true bank shots.
     for (const d of course.decks) {
       const q = d.q || qMul(qYaw(d.yaw), qFromAxisAngle({ x: 1, y: 0, z: 0 }, d.pitch));
       world.createCollider(RAPIER.ColliderDesc.cuboid(d.hx, d.hy, d.hz).setTranslation(d.x, d.y, d.z).setRotation(q)
-        .setFriction(d.friction ?? 0.9).setRestitution(d.bounce ?? 0.3).setCollisionGroups(tg), tb);
+        .setFrictionCombineRule(d.slick ? RAPIER.CoefficientCombineRule.Min : RAPIER.CoefficientCombineRule.Average)
+        .setFriction(d.slick ? 0 : d.friction ?? 0.9).setRestitution(d.bounce ?? 0.3).setCollisionGroups(tg), tb);
     }
     // Props carry their own colliders. `course.solids` adds free-standing ones in the same format (or a convex `hull` of `points`), with optional
     // `bounce` and `friction` (a springy gnome, a slippery bar of soap).
@@ -564,7 +567,7 @@ export class Game {
     if (b.restT > BALL.restTime - HALF) { body.setLinvel({ x: 0, y: 0, z: 0 }, false); body.setAngvel({ x: 0, y: 0, z: 0 }, false); }
     if (this.authoritative && b.grounded && this.tick % 15 === 0) {
       const p = body.translation();
-      if (!this.course.inWater(p.x, p.z) && this.course.maskAt(p.x, p.z)) b.safe = { x: p.x, y: p.y, z: p.z };
+      if (!this.course.inWater(p.x, p.z) && this.course.maskAt(p.x, p.z) && !this.course.outOfPlay?.(p.x, p.z)) b.safe = { x: p.x, y: p.y, z: p.z };
     }
   }
 
@@ -606,7 +609,8 @@ export class Game {
       if (wet && !b.wet) this.events.push({ t: 'splash', id: pl.id, k: 'ball', v: r3(sp), p: [r3(p.x), r3(waterLevel(c, p.x, p.z) ?? c.waterY), r3(p.z)] });
       if (wet || !b.sub) b.wet = wet;
       // Out of bounds?
-      if (p.y < c.killY) {
+      // Fell off the course, or came down outside the walls of a hole that keeps play inside them (`course.outOfPlay`).
+      if (p.y < c.killY || (c.outOfPlay?.(p.x, p.z) && (b.grounded || sp < 0.5))) {
         this.events.push({ t: 'oob', id: pl.id, water: 0, p: [r3(p.x), r3(p.y), r3(p.z)] });
         if (this.turnBased) {
           // Only the shooter pays a stroke. A ball knocked off the course by someone else just goes back where it was.
