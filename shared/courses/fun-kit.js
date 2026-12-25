@@ -1,4 +1,5 @@
 // Building blocks shared by the Carnival, Pinball, Skate Park and Water Park holes.
+import { segDist } from '../math.js';
 export const polyLen = (pts) => pts.slice(1).reduce((s, p, i) => s + Math.hypot(p[0] - pts[i][0], p[1] - pts[i][1]), 0);
 
 // Gaps in walls are this wide: a cart (1.25 m) drives through, a ball (3.6 m) cannot.
@@ -44,3 +45,25 @@ export function smoothPath(pts, n = 3) {
 
 /** The course fields every one of these holes leaves at the same value. */
 export const DRY = { waterY: null, ponds: [], lakes: [], waters: [], inWater: () => false };
+
+/** Cuts a corner off a lane shape: keeps the side of the line through (x0, z0) that (nx, nz) points away from. */
+export const cut = (d, x, z, x0, z0, nx, nz) => Math.max(d, ((x - x0) * nx + (z - z0) * nz) / Math.hypot(nx, nz));
+
+/**
+ * Points the aim arrow along a hole with bends in it. Each route is a line of points through the lanes (a shortcut or a
+ * side lane is a route of its own); from anywhere, aim at the end of the nearest stretch, or the one after it when
+ * the ball is nearly there. A route that ends short of the cup hands over to the cup.
+ */
+export function routeAim(hole, routes, near = 11) {
+  return (x, z) => {
+    let best = { d: Infinity };
+    for (const pts of routes) for (let i = 0; i < pts.length - 1; i++) {
+      const { d } = segDist(x, z, ...pts[i], ...pts[i + 1]);
+      if (d < best.d - 0.01) best = { d, pts, i: i + 1 };
+    }
+    const { pts } = best;
+    let { i } = best;
+    while (i < pts.length && Math.hypot(pts[i][0] - x, pts[i][1] - z) < near) i++;
+    return i < pts.length ? { x: pts[i][0], z: pts[i][1] } : { x: hole.x, z: hole.z };
+  };
+}
