@@ -7,11 +7,11 @@ import { isNight } from './lighting.js';
 
 export const decodeInput = (a) => ({
   throttle: clampN(a[0]), steer: clampN(a[1]), pitch: clampN(a[2]), roll: clampN(a[3]),
-  jump: !!(a[4] & IN.JUMP), boost: !!(a[4] & IN.BOOST), brake: !!(a[4] & IN.BRAKE), horn: !!(a[4] & IN.HORN), reset: !!(a[4] & IN.RESET),
+  jump: !!(a[4] & IN.JUMP), boost: !!(a[4] & IN.BOOST), brake: !!(a[4] & IN.BRAKE), horn: !!(a[4] & IN.HORN), reset: !!(a[4] & IN.RESET), lineup: !!(a[4] & IN.LINEUP),
 });
 export const encodeInput = (i) => [
   Math.round(i.throttle * 100) / 100, Math.round(i.steer * 100) / 100, Math.round(i.pitch * 100) / 100, Math.round(i.roll * 100) / 100,
-  (i.jump ? IN.JUMP : 0) | (i.boost ? IN.BOOST : 0) | (i.brake ? IN.BRAKE : 0) | (i.horn ? IN.HORN : 0) | (i.reset ? IN.RESET : 0),
+  (i.jump ? IN.JUMP : 0) | (i.boost ? IN.BOOST : 0) | (i.brake ? IN.BRAKE : 0) | (i.horn ? IN.HORN : 0) | (i.reset ? IN.RESET : 0) | (i.lineup ? IN.LINEUP : 0),
 ];
 function clampN(v) { v = Number(v); return Number.isFinite(v) ? Math.max(-1, Math.min(1, v)) : 0; }
 
