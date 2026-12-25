@@ -72,7 +72,7 @@ const maskAt = (x, z) => x > bounds.minX && x < bounds.maxX && z > bounds.minZ &
 function ballPush(x, z) {
   if (inside(STRIP, x, z)) return { x: 0, z: 1, a: 60, max: 34 };
   const d = dWell(x, z);
-  return d < WELL.r - 1 && d > 1 ? { x: (WELL.x - x) / d, z: (WELL.z - z) / d, a: 7, max: 11 } : null;
+  return d < WELL.r - 1 && d > 1 ? { x: (WELL.x - x) / d, z: (WELL.z - z) / d, a: 16, max: 11 } : null;
 }
 const belt = (x, z) => (inside(STRIP, x, z) ? { x: 0, z: 10 } : null);
 

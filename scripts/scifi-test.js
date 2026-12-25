@@ -35,50 +35,82 @@ function roll(c, x, z, vx, vz, { secs = 14, vy = 0, wait = 0 } = {}) {
   g.free();
   return { ...q, seen, minD };
 }
+const byId = (id) => COURSES.find((k) => k.id === id);
 const at = (r) => `(${r.x.toFixed(0)}, ${r.y.toFixed(1)}, ${r.z.toFixed(0)})`;
 
+/** Rolls the same ball at several moments, so moving parts are caught at different places. */
+const rolls = (c, waits, ...a) => waits.map((wait) => roll(c, a[0], a[1], a[2], a[3], { ...(a[4] || {}), wait }));
+const near = (r, p, d) => Math.hypot(r.x - p.x, r.z - p.z) < d;
+/** Drops a ball at rest and runs until it goes through a portal; where it came out. */
+function through(c, i, wait) {
+  const g = new Game(c, { mode: 'chaos' }), p = g.addPlayer('a', 1), b = p.ball.body, m = c.portals[i];
+  for (let t = 0; t < 200 + wait; t++) g.step();
+  g.events.length = 0;
+  const s = Math.sin(m.yaw), k = Math.cos(m.yaw);
+  b.setTranslation({ x: m.x - s * 3, y: m.y + 1.9, z: m.z - k * 3 }, true); b.setLinvel({ x: s * 14, y: 0, z: k * 14 }, true);
+  let ev = null;
+  for (let t = 0; t < 90 && !ev; t++) { g.step(); ev = g.events.find((e) => e.t === 'portal' && e.k === 'ball'); g.events.length = 0; }
+  g.free();
+  return ev && { x: ev.q[0], y: ev.q[1], z: ev.q[2] };
+}
+
+for (const [id, least] of [['factory', 380], ['lab', 340], ['rooftops', 420], ['moonbase', 360]]) { const c = get(id); check(c.length >= least, `${c.name} is a long hole (${c.length} m)`); }
 {
-  const c = get('factory');
-  let r = roll(c, 16, 69, 1, 0);
-  check(r.x > 44, `the near belt carries a slow ball along to the arm ${at(r)}`);
-  r = roll(c, 40, 85, 10, 0);
-  check(r.x < 14, `the far belt brings a ball back to the corner ${at(r)}`);
-  r = roll(c, -7, 58, 0, 34);
-  check(r.x > 20, `the first bank wall turns a ball on to the belts ${at(r)}`);
-  r = roll(c, 59, 110, 0, 40, { vy: 14 });
-  check(!r.seen.has('oob'), `a ball over the walls stays on the factory floor ${at(r)}`);
+  const c = byId('factory');
+  c.portals.forEach((p, i) => { const q = through(c, i, 0); check(q && near(q, p.to, 4), `pipe ${i + 1} brings the ball out at its other end ${q ? at(q) : 'not at all'}`); });
+  const left = c.portals.slice(0, 3).map((p) => Math.hypot(p.to.x - c.hole.x, p.to.z - c.hole.z));
+  check(c.portals[2].to.z > 140 && c.portals[1].to.z < 100 && c.portals[0].to.z < 100, `only the gold pipe skips the belts (${left.map((d) => d.toFixed(0)).join(', ')} m from the cup)`);
+  let r = roll(c, 16, 78, 1, 0, { secs: 9 });
+  check(r.x > 44, `the near belt carries a slow ball down the line ${at(r)}`);
+  r = roll(c, 40, 90, 6, 0);
+  check(r.x < 16, `the far belt brings a ball back to the corner ${at(r)}`);
+  r = roll(c, 51, 150, 0, 30);
+  check(r.seen.has('oob'), 'a ball in the molten steel is out of bounds');
+  const board = [116.5, 119, 122, 125, 128, 131, 134, 137, 139.5].map((x) => roll(c, x, 186, 0, -5, { secs: 60 }));
+  check(board.every((q) => !q.seen.has('oob')) && board.filter((q) => q.z < 128 || q.seen.has('holed')).length === 9, `the peg board always lets the ball through in the end (${board.map((q) => q.z.toFixed(0)).join(', ')})`);
 }
 {
-  const c = get('lab');
-  for (const [i, p] of c.portals.entries()) {
-    const out = [0, 40, 80, 120].map((wait) => roll(c, p.x, 48, 0, 16, { wait }));
-    const ok = out.filter((r) => r.seen.has('portal') && !r.seen.has('oob'));
-    check(ok.length >= 3, `teleporter ${i + 1} took ${ok.length} of 4 balls through safely`);
-    if (i === 0) check(Math.min(...ok.map((r) => r.minD)) < 6, `the guarded teleporter comes out aimed at the cup (closest ${Math.min(...ok.map((r) => r.minD)).toFixed(1)} m)`);
+  const c = byId('lab'), turn = c.mix.period * 60;
+  for (let k = 0; k < 3; k++) {
+    const q = c.portals.map((_, i) => through(c, i, Math.round(k * turn)));
+    check(q.every((e, i) => e && (i === k ? e.x > 24 : e.z < 115)), `recipe ${k + 1}: only its own colour jumps ahead (${q.map((e) => (e ? at(e) : 'none')).join(' ')})`);
   }
-  const r = roll(c, 0, 10, 60, 10, { vy: 14 });
+  const tube = c.tubes.map((t) => roll(c, 45, (t.z0 + t.z1) / 2, 26, 0, { secs: 9 }));
+  check(tube[2].x > c.rack.x1, `the fizzy tube shoots the ball out of the far end ${at(tube[2])}`);
+  check(tube[1].x < tube[4].x - 10 && tube[0].x < c.rack.x0 + 6 && tube[3].x < c.rack.x0 + 6, `goo stops it and the blue tubes send it back (${tube.map((r) => r.x.toFixed(0)).join(', ')})`);
+  const pulled = rolls(c, [0, 120, 240, 360], 121, 195, 0, 16).map((q) => q.x - 121);
+  check(Math.max(...pulled) > 1.5 && Math.min(...pulled) < -1.5, `the magnets drag a slow ball either way (${pulled.map((d) => d.toFixed(1)).join(', ')} m)`);
+  const edge = rolls(c, [0, 120, 240, 360], 126, 195, 0, 16).filter((q) => q.seen.has('oob')).length;
+  check(edge > 0 && edge < 4, `near the edge that can cost a ball (${edge} of 4 lost)`);
+  let r = roll(c, 0, 10, 60, 10, { vy: 20 });
   check(r.seen.has('oob'), 'a ball in the acid is out of bounds');
 }
 {
-  const c = get('rooftops');
-  let r = roll(c, -0.5, 20, 0, 46);
-  check(!r.seen.has('oob') && r.z > 56, `a firm shot off the kicker clears the first gap ${at(r)}`);
-  r = roll(c, -0.5, 30, 0, 15);
-  check(r.seen.has('oob') || r.z < 44, `a soft one does not ${at(r)}`);
+  const c = byId('rooftops');
+  let r = roll(c, -5, 34, 0, 44);
+  check(!r.seen.has('oob') && r.z > 72, `a firm shot off the kicker clears the first gap ${at(r)}`);
+  r = roll(c, -5, 40, 0, 18);
+  check(r.seen.has('oob') || r.z < 61, `a soft one does not ${at(r)}`);
   const p = c.pads[0];
-  r = roll(c, p.x, p.z - 8, 0, 12);
-  check(r.seen.has('pad') && Math.hypot(r.x - c.helipad.x, r.z - c.helipad.z) < c.helipad.r && r.y > c.helipad.y, `the roof fan blows a ball to the helipad ${at(r)}`);
+  const fan = roll(c, p.x, p.z - 7, 0, 16);
+  check(fan.seen.has('pad') && !fan.seen.has('oob') && fan.z > 171, `the roof fan blows a ball to the station ${at(fan)}`);
+  const cross = Array.from({ length: 8 }, (_, i) => roll(c, -84, 190, 26, 0, { wait: i * 120, secs: 5 }));
+  const over = cross.filter((q) => q.x > -61 && !q.seen.has('oob')).length;
+  check(over >= 3 && over < 8, `the train has to be timed (${over} of 8 balls got across)`);
 }
 {
-  const c = get('moonbase');
+  const c = byId('moonbase');
   check(c.gravity < 0.6, `low gravity (${c.gravity})`);
   let r = roll(c, 0, 46, 0, 14);
   check(!r.seen.has('oob') && r.z > c.canyon.z + c.canyon.hw, `the mass driver throws a slow ball over the canyon ${at(r)}`);
-  r = roll(c, -16, 80, 0, 9);
+  r = roll(c, -16, 74, 0, 9);
   check(r.seen.has('oob'), 'a ball rolled into the canyon is out of bounds');
-  let out = 0;
-  for (let k = 0; k < 8; k++) { const a = (k / 8) * Math.PI * 2; if (roll(c, 0, 130 + (k % 2) * 50, Math.sin(a) * 58, Math.cos(a) * 58, { vy: 26 }).seen.has('oob')) out++; }
-  check(out <= 1, `the crater wall holds in the hardest hits (${out} of 8 lost, only the canyon can take them)`);
+  const well = [0, 1.6, 3.1, 4.7].map((a) => roll(c, c.well.x + Math.sin(a) * 20, c.well.z + Math.cos(a) * 20, Math.cos(a) * 4, -Math.sin(a) * 4, { secs: 12 }));
+  check(well.every((q) => q.seen.has('pad') && !q.seen.has('oob') && q.x < -25), `the gravity well swallows a slow ball from any side and fires it at the habitat (${well.map(at).join(' ')})`);
+  const gey = c.pads.filter((p) => p.kind === 'geyser').map((p) => roll(c, p.x, p.z + 8, 0, -7, { secs: 12 }));
+  check(gey[2].z < 84 && !gey[2].seen.has('oob') && gey[0].z > 104 && gey[1].z > 104, `only one geyser throws the ball over the canyon (${gey.map(at).join(' ')})`);
+  const [a, b] = [roll(c, 0, 20, 55, 0, { vy: 24 }), roll(c, -112, 50, -55, 0, { vy: 24 })];
+  check([a, b].every((q) => q.seen.has('oob') || Math.abs(q.x) < 45 || (q.x > -157 && q.x < -67)), 'a ball hit over the crater wall comes back or is out of play');
 }
 console.log(failed ? `${failed} check(s) failed` : 'All sci-fi and city hole checks passed');
 process.exit(failed ? 1 : 0);

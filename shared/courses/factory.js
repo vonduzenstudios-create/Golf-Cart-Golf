@@ -3,7 +3,7 @@
 // steel, a pair of sliding blast doors, a peg board that drops the ball into one of three slots, and a goalkeeper.
 // Walls have narrow doors that a cart fits through and a ball does not.
 // In game you look down +z, so +x is on your left.
-import { SURF } from '../constants.js';
+import { SURF, DT } from '../constants.js';
 import { boxKit, polyLen, funnel } from './boxkit.js';
 import { RECT, DISC, inside, ground, outline, slope, windowGate, aimer, boundsOf, PLAIN, CART_GAP } from './track.js';
 
@@ -24,7 +24,7 @@ const { at, heightAt, maskAt } = ground(areas, [vat]);
 const surfaceAt = (x, z) => (Math.abs(x) < 10 && z < 8 ? SURF.TEE : at(x, z)?.surf ?? SURF.ROCK);
 
 // Conveyor belts. The near one runs on down the line, the far one runs back towards the corner. The peg board is a bed
-// of rollers, so a ball always works its way down it.
+// of rollers that shakes from side to side, so a ball always works its way down it.
 const belts = [
   { x0: 5, x1: 47, z0: 71.8, z1: 83.4, dir: [1, 0], speed: 7, a: 20, max: 9 },
   { x0: 11, x1: 45, z0: 84.6, z1: 96.2, dir: [-1, 0], speed: 6, a: 13, max: 7 },
@@ -32,7 +32,7 @@ const belts = [
 const beltAt = (x, z) => belts.find((b) => x > b.x0 && x < b.x1 && z > b.z0 && z < b.z1);
 const belt = (x, z) => { const b = beltAt(x, z); return b ? { x: b.dir[0] * b.speed, z: b.dir[1] * b.speed } : null; };
 const ROLLERS = RECT(115, 141, 134, 188);
-const ballPush = (x, z) => { if (inside(ROLLERS, x, z)) return { x: 0, z: -1, a: 14, max: 9 }; const b = beltAt(x, z); return b ? { x: b.dir[0], z: b.dir[1], a: b.a, max: b.max } : null; };
+const ballPush = (x, z, tick = 0) => { if (inside(ROLLERS, x, z)) return { x: Math.sin(tick * DT * 9) * 0.7, z: -1, a: 14, max: 9 }; const b = beltAt(x, z); return b ? { x: b.dir[0], z: b.dir[1], a: b.a, max: b.max } : null; };
 
 // ------------------------------------------------------------------ walls
 const { decks, wall, box, post } = boxKit();
@@ -54,8 +54,10 @@ wall(57.3, 162.6, 57.3, 175.4, { kind: 'kerb', h: 0.7, t: 0.7, y0: TOP, slick: t
 
 // The peg board: rows of posts on the slope, then three slots.
 const pegs = [];
-for (let r = 0; r < 4; r++) for (let i = 0; i < (r % 2 ? 2 : 3); i++) { const z = 178 - r * 10; pegs.push({ x: 128 + (i - (r % 2 ? 0.5 : 1)) * 8.6, z, r: 1.05, y: heightAt(128, z) }); }
+for (let r = 0; r < 4; r++) for (let i = 0; i < (r % 2 ? 2 : 3); i++) { const z = 178 - r * 10; pegs.push({ x: 128 + (i - (r % 2 ? 0.5 : 1)) * 12, z, r: 1.05, y: heightAt(128, z) }); }
 for (const p of pegs) post(p.x, p.z, p.r, 3, 'peg', p.y - 0.3);
+// Slick and springy, with a corner facing uphill, so a ball slides off a peg instead of coming to rest against it.
+for (const d of decks) if (d.kind === 'peg') { d.slick = true; d.bounce = 1.1; d.yaw += Math.PI / 8; }
 const SLOTS = [123.4, 132.6];
 for (const x of SLOTS) wall(x, 127, x, 141, { kind: 'slot', h: 2.4, t: 0.7, y0: 0, y1: heightAt(x, 141), slick: true });
 for (const [a, b] of [[115, SLOTS[0]], [SLOTS[1], 141]]) wall(a, 126.6, b, 126.6, { kind: 'slotend', h: 4.4, t: 0.8, gaps: a === 115 ? [[0.8, 3.6]] : [[4.8, 7.6]] });
@@ -93,7 +95,7 @@ movers.push(windowGate('door1', { axis: 'z', a: 191, b: 217, c: 103, y: TOP, gap
 movers.push({ id: 'keeper', part: 'keeper', x: 121, y: 2.2, z: 111, slide: { x: 14, y: 0, z: 0 }, period: 5, boxes: [{ x: 0, y: 0, z: 0, hx: 2, hy: 2.1, hz: 0.9 }] });
 
 const path = [[0, -10], [0, 84], [58, 84], [58, 204], [128, 204], [128, 97]];
-const cartPath = [[0, 18], [0, 48], [4.25, 62], [4.25, 77], [14, 78], [44, 78], [54, 88], [62, 100], [68, 122], [68.5, 140], [64, 160], [64, 180], [64, 196], [76, 205], [94, 204], [112, 204], [124, 196], [123.7, 180], [123.7, 177], [128, 168], [123.7, 158], [128, 148], [128, 124], [124, 106]];
+const cartPath = [[0, 18], [0, 48], [4.25, 62], [4.25, 77], [14, 78], [44, 78], [54, 88], [62, 100], [68, 122], [68.5, 140], [64, 160], [64, 180], [64, 196], [76, 205], [94, 204], [112, 204], [124, 196], [122, 180], [122, 177], [128, 168], [122, 158], [128, 148], [128, 124], [124, 106]];
 const look = {
   sky: ['#7f9fcf', '#f0c49c', '#ffe8bd'], fog: ['#c79a78', 190, 760], sun: '#ffe2b8', sunDir: [-0.45, 0.8, -0.35], hemi: ['#ffeeda', '#59657a', 1.15], sunI: 2.0,
   cliff: '#4a5568', clouds: { n: 12, y: [90, 140], color: '#8d7f80' }, sea: true,

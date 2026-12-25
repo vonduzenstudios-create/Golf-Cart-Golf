@@ -104,7 +104,7 @@ const aimAt = aimer([
 
 export default {
   ...PLAIN,
-  id: 'lab', name: 'Mad Science Lab', par: 6, theme: 'lab', music: 'haunted', look, decor: 'lab', loft: 0.2,
+  id: 'lab', name: 'Mad Science Lab', par: 7, theme: 'lab', music: 'haunted', look, decor: 'lab', loft: 0.2,
   describe: 'Mix the two colours on the screen to find the right teleporter, choose a test tube, hold your line on the magnet bridge and climb the volcano to the cup.',
   length: Math.round(polyLen(path) - 10), bounds: boundsOf(areas),
   tee, hole: { ...hole, y: heightAt(hole.x, hole.z) }, killY: ACID_Y - 2.5, acidY: ACID_Y, path, cartPath, aimAt,
