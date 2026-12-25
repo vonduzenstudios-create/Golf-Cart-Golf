@@ -8,6 +8,7 @@ import { buildTerrain } from './terrain.js';
 import { propSolids } from './courses/index.js';
 import { stepPads } from './pads.js';
 import { stepPortals } from './portals.js';
+import { stepLineUp, liningUp } from './lineup.js';
 import { postCollider, stepKickers } from './posts.js';
 import { WATER, makeWeather, windAt, cartEnv, cartFluid, ballFluid, windSpeedScale, windSideKick, waterLevel } from './weather.js';
 
@@ -21,7 +22,7 @@ const G_TERRAIN = 1, G_CART = 2, G_BALL = 4, G_GHOST = 8;
 const groups = (member, filter) => ((member << 16) | filter) >>> 0;
 const RAY_GROUPS = groups(0xffff, G_TERRAIN);
 const UP = { x: 0, y: 1, z: 0 };
-const ZERO_INPUT = Object.freeze({ throttle: 0, steer: 0, pitch: 0, roll: 0, jump: false, boost: false, brake: false, reset: false, horn: false });
+const ZERO_INPUT = Object.freeze({ throttle: 0, steer: 0, pitch: 0, roll: 0, jump: false, boost: false, brake: false, reset: false, horn: false, lineup: false });
 const r3 = (n) => Math.round(n * 1000) / 1000;
 const r4 = (n) => Math.round(n * 10000) / 10000;
 // Timers count up in ticks and reach clients rounded to three decimals. A limit that falls exactly on a tick
@@ -155,7 +156,7 @@ export class Game {
     const cart = {
       id, body, collider, input: { ...ZERO_INPUT }, prevJump: false, prevReset: false,
       boost: 100, boosting: false, grounded: false, wheels: 0, airTime: 0, jumps: 0, jumpTimer: 0,
-      flipT: 0, flipX: 0, flipZ: 0, hitCd: 0, upsideT: 0, resetCd: 0, steerVis: 0, armed: true,
+      flipT: 0, flipX: 0, flipZ: 0, hitCd: 0, upsideT: 0, resetCd: 0, steerVis: 0, armed: true, line: null, prevLine: false,
       safe: { x: spot.x, y: cy, z: spot.z - 11, yaw: 0 },
     };
     const by = course.heightAt(spot.x, spot.z) + BALL.radius;
@@ -213,6 +214,7 @@ export class Game {
     cart.body.setRotation(qYaw(yaw), true);
     cart.body.setLinvel({ x: 0, y: 0, z: 0 }, true);
     cart.body.setAngvel({ x: 0, y: 0, z: 0 }, true);
+    cart.line = null;
     cart.flipT = 0; cart.jumps = 0; cart.upsideT = 0; cart.airTime = 0;
   }
 
@@ -257,7 +259,9 @@ export class Game {
 
   stepCart(c, frozen) {
     const body = c.body;
-    const inp = frozen ? ZERO_INPUT : c.input;
+    // The line-up button drives the cart itself for a moment (see lineup.js).
+    const inp = stepLineUp(this, c, frozen ? ZERO_INPUT : c.input);
+    if (!inp) return;
     const course = this.course;
     const p = body.translation(), q = body.rotation();
     const up = qRotate(q, UP), fwd = qRotate(q, { x: 0, y: 0, z: 1 });
@@ -431,7 +435,7 @@ export class Game {
     const H = CART.half;
     for (const pc of this.players.values()) {
       const c = pc.cart;
-      if (c.hitCd > 0) continue;
+      if (c.hitCd > 0 || liningUp(c)) continue;
       if (this.turnBased && this.shotPhase(c.id) !== 'aim') continue;
       const cp = c.body.translation(), cq = c.body.rotation();
       for (const pb of this.players.values()) {
@@ -772,10 +776,10 @@ export class Game {
     for (const p of this.sorted()) {
       const k = p.cart, t = k.body.translation(), q = k.body.rotation(), v = k.body.linvel(), w = k.body.angvel();
       const i = k.input;
-      const flags = (k.grounded ? 1 : 0) | (k.prevJump ? 2 : 0) | (k.boosting ? 4 : 0) | (i.jump ? 8 : 0) | (i.boost ? 16 : 0) | (i.brake ? 32 : 0) | (k.armed ? 64 : 0);
+      const flags = (k.grounded ? 1 : 0) | (k.prevJump ? 2 : 0) | (k.boosting ? 4 : 0) | (i.jump ? 8 : 0) | (i.boost ? 16 : 0) | (i.brake ? 32 : 0) | (k.armed ? 64 : 0) | (k.prevLine ? 128 : 0);
       c.push([p.id, r3(t.x), r3(t.y), r3(t.z), r4(q.x), r4(q.y), r4(q.z), r4(q.w), r3(v.x), r3(v.y), r3(v.z), r3(w.x), r3(w.y), r3(w.z),
         r3(k.boost), flags, k.jumps, r3(k.jumpTimer), r3(k.flipT), r3(k.flipX), r3(k.flipZ), r3(k.hitCd), r3(k.airTime), r3(k.upsideT),
-        r3(i.throttle), r3(i.steer), r3(i.pitch), r3(i.roll)]);
+        r3(i.throttle), r3(i.steer), r3(i.pitch), r3(i.roll), ...(k.line ? [k.line] : [])]);
       const bl = p.ball, bt = bl.body.translation(), bq = bl.body.rotation(), bv = bl.body.linvel(), bw = bl.body.angvel();
       b.push([p.id, r3(bt.x), r3(bt.y), r3(bt.z), r4(bq.x), r4(bq.y), r4(bq.z), r4(bq.w), r3(bv.x), r3(bv.y), r3(bv.z), r3(bw.x), r3(bw.y), r3(bw.z),
         (bl.locked ? 1 : 0) | (bl.holed ? 2 : 0), r3(bl.restT)]);
@@ -800,7 +804,7 @@ export class Game {
       k.body.setAngvel({ x: a[11], y: a[12], z: a[13] }, true);
       k.boost = a[14];
       const f = a[15];
-      k.grounded = !!(f & 1); k.prevJump = !!(f & 2); k.boosting = !!(f & 4); k.armed = !!(f & 64);
+      k.grounded = !!(f & 1); k.prevJump = !!(f & 2); k.boosting = !!(f & 4); k.armed = !!(f & 64); k.prevLine = !!(f & 128); k.line = a[28] ? [...a[28]] : null;
       k.jumps = a[16]; k.jumpTimer = a[17]; k.flipT = a[18]; k.flipX = a[19]; k.flipZ = a[20]; k.hitCd = a[21]; k.airTime = a[22]; k.upsideT = a[23];
       k.netInput = { throttle: a[24], steer: a[25], pitch: a[26], roll: a[27], jump: !!(f & 8), boost: !!(f & 16), brake: !!(f & 32), reset: false };
     }

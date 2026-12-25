@@ -88,4 +88,4 @@ export const SURF_INFO = {
 export const PLAYER_COLORS = ['#ff5a4f', '#3fa7ff', '#ffd23f', '#7be36b'];
 
 // Input bit flags.
-export const IN = { JUMP: 1, BOOST: 2, BRAKE: 4, HORN: 8, RESET: 16 };
+export const IN = { JUMP: 1, BOOST: 2, BRAKE: 4, HORN: 8, RESET: 16, LINEUP: 32 };

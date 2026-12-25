@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { courseById, COURSES } from '../../shared/courses/index.js';
 import { BALL, CART, PLAYER_COLORS, RULES } from '../../shared/constants.js';
+import { planLineUp, liningUp, lineUpHeld } from '../../shared/lineup.js';
 import { aimPoint } from '../../shared/math.js';
 import { CourseView } from './world.js';
 import { CartView, BallView, nameTag } from './entities.js';
@@ -25,6 +26,14 @@ export function scoreName(strokes, par) {
   if (d === 2) return 'Double bogey';
   return `+${d}`;
 }
+
+// Why the line-up button did nothing.
+const LINE_UP_NO = {
+  room: 'No room to line up here',
+  far: 'Drive closer to your ball to line up',
+  cart: 'Get your wheels on the ground to line up',
+  shot: 'You can line up when it is your shot',
+};
 
 class Track {
   constructor() { this.prevP = V(); this.currP = V(); this.prevQ = new THREE.Quaternion(); this.currQ = new THREE.Quaternion(); this.err = V(); this.fresh = true; }
@@ -224,6 +233,14 @@ export class GameView {
       case 'go': sound.play('countdown', { intensity: 1, final: true }); this.hud.countdown('GO!'); break;
       case 'jump': if (mine) sound.play('jump'); break;
       case 'flip': if (mine) sound.play('flip'); break;
+      case 'lineup':
+        if (!mine) break;
+        if (e.ok) sound.play('confirm');
+        else {
+          sound.play('error');
+          this.hud.toast(LINE_UP_NO[e.why] || LINE_UP_NO.room, 'small');
+        }
+        break;
       case 'land': {
         const ent = this.ents.get(e.id);
         if (ent) this.fx.dust({ x: ent.cart.currP.x, y: ent.cart.currP.y - 0.5, z: ent.cart.currP.z }, this.world.theme.snow ? '#ffffff' : '#d9d2b8');
@@ -366,7 +383,7 @@ export class GameView {
         if (!c.maskAt(bp.x, bp.z) || tmpV2.y < 0.6) tmpV2.set(0, 1, 0);
       }
       bv.setState(state, e.id === s.myId, dt, this.time, bv.root.position, tmpV2);
-      if (e.id === s.myId) this.setShotState(state, g, rules, flight);
+      if (e.id === s.myId) this.setShotState(state, g, rules, flight, p.cart, dt);
       e.tag.visible = e.id !== s.myId;
       e.tag.position.copy(cv.root.position); e.tag.position.y += 2.6;
     }
@@ -417,11 +434,13 @@ export class GameView {
   }
 
   /** The HUD prompt and sound cue for my own ball: can I hit it yet? */
-  setShotState(state, g, rules, flight) {
+  setShotState(state, g, rules, flight, cart, dt) {
     const pad = this.input.usingPad;
     const camKey = pad ? 'Y' : 'V';
     let text = '';
-    if (state === 'ready') text = 'Your shot! Ram your ball';
+    if (liningUp(cart)) text = 'Lining up…';
+    else if (lineUpHeld(cart)) text = 'Lined up! Let go, then ram your ball';
+    else if (state === 'ready') text = 'Your shot! Ram your ball';
     else if (state === 'blocked') text = 'Back away from your ball to line up';
     else if (state === 'moving') text = flight && !this.watchBall ? `Ball in motion · ${camKey}: watch it` : `Ball in motion · ${camKey}: back to your cart`;
     else if (state === 'locked') {
@@ -429,6 +448,16 @@ export class GameView {
       text = other ? `Wait for ${this.nameOf(rules.turn)} to play` : 'Ball stopped. Get ready…';
     }
     this.hud.setShot(state, text);
+    // The line-up button shows once the cart is near its ball. Whether it fits is checked a few times a second.
+    this.lineCheckT = (this.lineCheckT || 0) - dt;
+    if ((state !== 'ready' && state !== 'blocked') || cart.line) { this.lineState = 'none'; this.lineCheckT = 0; }
+    else if (this.lineCheckT <= 0) {
+      this.lineCheckT = 0.2;
+      const { line, why } = planLineUp(g, this.session.myId);
+      // In the air for a moment (a jump, a bump): leave the button as it was.
+      if (why !== 'cart') this.lineState = line ? 'yes' : why === 'room' ? 'no' : 'none';
+    }
+    this.hud.setLineUp(this.lineState, pad ? 'D-pad ◀' : 'G');
     if (state !== this.shotState) {
       // The cue only sounds when the ball actually becomes playable, never for the other states.
       if (state === 'ready') sound.play('ready');
