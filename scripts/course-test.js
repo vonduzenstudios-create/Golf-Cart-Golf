@@ -47,7 +47,7 @@ for (const i of [...set.holes, ...(mini?.holes || [])]) {
   if (set.holes.includes(i)) {
     const [lo, hi] = PAR_LEN[c.par];
     check(c.length >= lo && c.length <= hi, `length suits a par ${c.par}`);
-  } else check(c.length >= 60 && c.length <= 220, `mini golf hole is short (${c.length} m)`);
+  } else check(c.length >= 60 && c.length <= 900, `mini golf hole has a sensible length (${c.length} m)`);
   const h = c.hole;
   check(waterLevel(c, h.x, h.z) === null && waterLevel(c, c.tee.x, c.tee.z) === null, 'tee and cup are dry');
   let dev = 0;

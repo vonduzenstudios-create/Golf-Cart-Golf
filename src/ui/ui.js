@@ -396,7 +396,7 @@ export class UI {
     const cell = (v, i) => {
       if (v === undefined || v === null) return '–';
       if (chaos) return v ? '★' : '·';
-      return v > RULES.maxStrokes ? `${RULES.maxStrokes}+` : String(v);
+      return String(v); // a ball picked up at the stroke limit scores the limit plus one
     };
     const rows = players.map((p) => {
       const col = card[p.id] || [];

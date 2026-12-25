@@ -74,7 +74,7 @@ export class Match {
     for (const p of this.players) {
       const col = this.card[p.id];
       if (this.mode === 'chaos') col[this.index] = r.winner === p.id ? 1 : 0;
-      else col[this.index] = r.done[p.id] === 1 ? r.strokes[p.id] || 0 : RULES.maxStrokes + 1;
+      else col[this.index] = r.done[p.id] === 1 ? r.strokes[p.id] || 0 : (this.game.course.maxStrokes ?? RULES.maxStrokes) + 1;
     }
     this.intermission = RULES.holeEndDelay;
     this.emit({ t: 'holeEnd', i: this.index, winner: r.winner, card: this.card, last: this.index + 1 >= this.holes.length });
