@@ -494,7 +494,8 @@ export class Game {
     const wet = b.sub > 0.3;
     const dv = Math.max(Math.min(BALL.maxSpeed, approach * (this.turnBased ? 1.95 : 0.85)), wet ? WATER.popSpeed : 0);
     // A floating ball pops up and out of the water when it is rammed, so a lake costs strokes but is never a trap.
-    const loft = Math.max(0.1 + 0.34 * clamp((dv - 8) / 30, 0, 1), wet ? WATER.popLoft : 0);
+    // Mini golf holes can set `loft` below 1 to keep shots down on the carpet, so walls and obstacles have to be solved, not flown over.
+    const loft = Math.max((0.1 + 0.34 * clamp((dv - 8) / 30, 0, 1)) * (this.course.loft ?? 1), wet ? WATER.popLoft : 0);
     dir = norm({ x: dir.x, y: Math.max(dir.y, -0.2) + loft, z: dir.z });
     if (this.turnBased) {
       this.lockBall(b, false);
