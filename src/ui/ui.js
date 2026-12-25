@@ -34,6 +34,7 @@ const CONTROLS = `
 <tr><td><kbd>Shift</kbd> or left click</td><td>Boost</td></tr>
 <tr><td><kbd>Space</kbd> or right click</td><td>Jump. Press again in the air for a double jump, or with a direction for a flip</td></tr>
 <tr><td><kbd>C</kbd></td><td>Drift on the ground. In the air: hold with <kbd>A</kbd> <kbd>D</kbd> to roll (or <kbd>Q</kbd> <kbd>E</kbd>)</td></tr>
+<tr><td><kbd>G</kbd></td><td>Line up your shot: near your ball, swings your cart round behind it, facing the aim arrows. Needs room behind the ball</td></tr>
 <tr><td><kbd>V</kbd></td><td>Camera on or off the ball, even mid-flight</td></tr>
 <tr><td><kbd>X</kbd></td><td>Hold to look behind you</td></tr>
 <tr><td><kbd>R</kbd></td><td>Reset your cart</td></tr>
@@ -41,7 +42,7 @@ const CONTROLS = `
 <tr><td><kbd>Tab</kbd></td><td>Scorecard</td></tr>
 <tr><td><kbd>Esc</kbd></td><td>Pause menu</td></tr>
 </table>
-<p class="muted">Gamepad: left stick steers, right trigger drives, left trigger reverses, right stick swings the camera, press right stick in to look behind you, A jumps, B or RB boosts, X or LB drifts and air rolls, Y toggles ball cam, Start pauses.</p>`;
+<p class="muted">Gamepad: left stick steers, right trigger drives, left trigger reverses, right stick swings the camera, press right stick in to look behind you, A jumps, B or RB boosts, X or LB drifts and air rolls, Y toggles ball cam, D-pad left lines up your shot, Start pauses.</p>`;
 
 export class UI {
   constructor(root, actions) {
@@ -283,15 +284,19 @@ export class UI {
         <div class="bl"><b id="h-strokes"></b><span id="h-dist"></span></div>
         <div class="br"><span id="h-speed"></span><div class="boostbar"><i id="h-boost"></i></div></div>
         <div class="shot" id="h-shot" hidden></div>
+        <button class="lineup" id="h-lineup" tabindex="-1" hidden></button>
         <div class="hint" id="h-hint"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> drive · <kbd>Shift</kbd> boost · <kbd>Space</kbd> jump · <kbd>V</kbd> ball cam · <kbd>Esc</kbd> more</div>
         <div class="toasts" id="h-toasts"></div>
         <div class="overlay" id="h-overlay"></div>
       </div>`);
     this.root.appendChild(this.hudEl);
     this.q = (id) => this.hudEl.querySelector('#' + id);
+    // Act on the press, and never take keyboard focus: Space is jump.
+    this.q('h-lineup').addEventListener('pointerdown', (e) => { e.preventDefault(); if (e.button === 0) this.actions.lineUp(); });
+    this.q('h-lineup').addEventListener('mousedown', (e) => e.preventDefault());
     setTimeout(() => { if (this.hudEl) this.q('h-hint').style.opacity = 0; }, 14000);
   }
-  hideHud() { if (this.hudEl) { this.hudEl.remove(); this.hudEl = null; } this.lastHudKey = ''; this.lastShotKey = ''; }
+  hideHud() { if (this.hudEl) { this.hudEl.remove(); this.hudEl = null; } this.lastHudKey = ''; this.lastShotKey = ''; this.lastLineKey = ''; }
 
   /** The "can I hit my ball?" prompt. state: 'ready' | 'blocked' | 'moving' | 'locked' | 'none'. */
   setShot(state, text) {
@@ -303,6 +308,16 @@ export class UI {
     pill.hidden = state === 'none' || !text;
     pill.className = 'shot ' + state;
     pill.textContent = text;
+  }
+
+  /** The line-up button. state: 'yes' (press it) | 'no' (something is in the way) | 'none' (hidden). */
+  setLineUp(state, key) {
+    if (!this.hudEl || this.lastLineKey === state + key) return;
+    this.lastLineKey = state + key;
+    const b = this.q('h-lineup');
+    b.hidden = state === 'none';
+    b.className = 'lineup ' + state;
+    b.innerHTML = state === 'no' ? 'No room to line up' : `<kbd>${key}</kbd> Line up shot`;
   }
 
   setHole({ index, total, course, mode, wx }) {

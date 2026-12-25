@@ -1,148 +1,81 @@
-// Windmill Wharf: a classic putt-putt hole blown up to cart size. A carpet lane runs to a giant windmill whose
-// spinning sails sweep the tunnel through its base. Past it the course splits around a divider: the left lane
-// has a loop-the-loop for a hard, fast shot, the right lane runs through a covered tunnel. Both meet on an
-// octagonal green with a shallow cup funnel. Brick walls keep the ball in, just like the real thing.
-// In game you look down +z, so +x is on your left.
+// Windmill Wharf: putt-putt on a fishing pier, cart sized. Thread the crab crates and the windmill's sails, bank off the
+// harbour wall, slip past the crane's swinging container and over the narrow boardwalk. Then choose the loop-the-loop or
+// the boat shed, time the lighthouse's turning arm and either find the harbour pipe or walk the ball round to the green.
 import { SURF } from '../constants.js';
-import { fbm, smoothstep, mulberry32, qFromAxisAngle, qMul } from '../math.js';
+import { mulberry32, qFromAxisAngle, qMul } from '../math.js';
+import { obstacles, pipe, strip, puzzleHole, R } from './puzzle.js';
 
-const tee = { x: 0, z: 30 };
-const hole = { x: 0, z: 230 };
-const WALL_H = 2.4;
-
-// The playable carpet: the entry lane, then the wide split section, then the green (corners cut at the far end).
-const LANE = { hw: 12, z0: 6, z1: 92 };
-const WIDE = { hw: 26, z0: 92, z1: 226 };
-const FAR = { z1: 246, cut: 12 };
-const farHalfW = (z) => WIDE.hw - (Math.max(0, z - WIDE.z1) / (FAR.z1 - WIDE.z1)) * FAR.cut;
-function onCarpet(x, z) {
-  if (z > LANE.z0 && z <= LANE.z1) return Math.abs(x) < LANE.hw;
-  if (z > WIDE.z0 && z < FAR.z1) return Math.abs(x) < farHalfW(z);
-  return false;
-}
-const rectDist = (x, z, x0, x1, z0, z1) => Math.hypot(Math.max(x0 - x, 0, x - x1), Math.max(z0 - z, 0, z - z1));
-const carpetDist = (x, z) => (onCarpet(x, z) ? 0 : Math.min(rectDist(x, z, -LANE.hw, LANE.hw, LANE.z0, LANE.z1), rectDist(x, z, -WIDE.hw, WIDE.hw, WIDE.z0, FAR.z1)));
-
-function heightAt(x, z) {
-  const d = carpetDist(x, z);
-  if (d <= 0) {
-    // Shallow funnel around the cup, flat for the last 3.5 m so the ball can drop.
-    const dh = Math.hypot(x - hole.x, z - hole.z);
-    return -0.6 * (1 - smoothstep(3.5, 13, dh));
-  }
-  // The park around the course: flat by the walls, then gentle lawns and hills.
-  const k = smoothstep(4, 26, d);
-  return (fbm(x / 40, z / 40, 31) * 4 + d * 0.06) * k;
-}
-
-function surfaceAt(x, z) {
-  if (!onCarpet(x, z)) return carpetDist(x, z) < 3 ? SURF.PATH : SURF.ROUGH;
-  if (z > 198) return SURF.GREEN;
-  if (Math.abs(x - tee.x) < 8 && z > tee.z - 16 && z < tee.z + 6) return SURF.TEE;
-  return SURF.FAIRWAY;
-}
-
-// The course is a pier over the sea: only the carpet and its walls are solid ground. A ball that clears the
-// wall drops into the water and is out of bounds (back to its last spot, plus a stroke), like real putt-putt.
-const B = { minX: -32, maxX: 32, minZ: 0, maxZ: 252 };
 const SEA_Y = -5;
-const maskAt = (x, z) => carpetDist(x, z) < 1.6;
+const o = obstacles();
 
-// ------------------------------------------------------------------ static colliders (decks)
-// Decks are fixed boxes: { x, y, z, yaw, pitch, hx, hy, hz, kind }. Kinds other than 'deck'/'rail' are drawn by
-// the windmill decor module (src/game/decor/windmill.js), not the generic plank renderer.
-const decks = [];
-function wall(x1, z1, x2, z2, kind = 'wall', h = WALL_H, t = 0.9, y0 = 0) {
-  const len = Math.hypot(x2 - x1, z2 - z1);
-  decks.push({ x: (x1 + x2) / 2, y: y0 + h / 2, z: (z1 + z2) / 2, yaw: Math.atan2(x2 - x1, z2 - z1), pitch: 0, hx: t / 2, hy: h / 2, hz: len / 2 + t / 2, kind });
-}
-const box = (x0, x1, y0, y1, z0, z1, kind) => decks.push({ x: (x0 + x1) / 2, y: (y0 + y1) / 2, z: (z0 + z1) / 2, yaw: 0, pitch: 0, hx: (x1 - x0) / 2, hy: (y1 - y0) / 2, hz: (z1 - z0) / 2, kind });
+// 1. Crab crates: two staggered half walls, so the straight line down the lane is shut.
+o.wall(-11, 26, 0.5, 26, 'crates'); o.wall(11, 44, -0.5, 44, 'crates');
 
-// Border walls.
-wall(-LANE.hw, LANE.z0, LANE.hw, LANE.z0);
-wall(LANE.hw, LANE.z0, LANE.hw, 79);
-wall(-LANE.hw, LANE.z0, -LANE.hw, 79);
-wall(15, WIDE.z0, WIDE.hw, WIDE.z0);
-wall(-15, WIDE.z0, -WIDE.hw, WIDE.z0);
-wall(WIDE.hw, WIDE.z0, WIDE.hw, WIDE.z1);
-wall(-WIDE.hw, WIDE.z0, -WIDE.hw, WIDE.z1);
-wall(WIDE.hw, WIDE.z1, WIDE.hw - FAR.cut, FAR.z1);
-wall(-WIDE.hw, WIDE.z1, -(WIDE.hw - FAR.cut), FAR.z1);
-wall(WIDE.hw - FAR.cut, FAR.z1, -(WIDE.hw - FAR.cut), FAR.z1);
-// The divider between the loop lane (left, +x) and the tunnel lane (right, -x), with a wedge nose that splits
-// shots coming out of the windmill.
-const DIV = { z0: 114, z1: 190 };
-wall(0, DIV.z0, 0, DIV.z1, 'wall', WALL_H, 1.6);
-wall(0, DIV.z0 - 6, 3.2, DIV.z0 + 1, 'wall', WALL_H, 0.9);
-wall(0, DIV.z0 - 6, -3.2, DIV.z0 + 1, 'wall', WALL_H, 0.9);
+// 2. The windmill: a tunnel through its base, swept by the sails.
+const MILL = { z0: 68, z1: 82, hw: 15, tunnelHW: 4.6, tunnelH: 7.6, top: 20 };
+o.box(MILL.tunnelHW, MILL.hw, 0, MILL.top, MILL.z0, MILL.z1, 'mill');
+o.box(-MILL.hw, -MILL.tunnelHW, 0, MILL.top, MILL.z0, MILL.z1, 'mill');
+o.box(-MILL.tunnelHW, MILL.tunnelHW, MILL.tunnelH, MILL.top, MILL.z0, MILL.z1, 'mill');
+const SAIL = { len: 14.2, inner: 1.2, w: 3.4, t: 0.7 };
+const sailBoxes = [0, 1, 2, 3].map((k) => {
+  const a = (k * Math.PI) / 2, rc = (SAIL.inner + SAIL.len) / 2;
+  return { x: -Math.sin(a) * rc, y: Math.cos(a) * rc, z: 0, hx: SAIL.w / 2, hy: (SAIL.len - SAIL.inner) / 2, hz: SAIL.t / 2, q: qFromAxisAngle({ x: 0, y: 0, z: 1 }, a) };
+});
 
-// The windmill: a brick base the full width of the lane with a tunnel through it, then the tower and cap above.
-const MILL = { z0: 78, z1: 92, hw: 15, tunnelHW: 4.6, tunnelH: 7.6, top: 20 };
-box(MILL.tunnelHW, MILL.hw, 0, MILL.top, MILL.z0, MILL.z1, 'mill');
-box(-MILL.hw, -MILL.tunnelHW, 0, MILL.top, MILL.z0, MILL.z1, 'mill');
-box(-MILL.tunnelHW, MILL.tunnelHW, MILL.tunnelH, MILL.top, MILL.z0, MILL.z1, 'mill');
+// 3. The crane: a wall with two openings and a container that shuttles between them, always shutting one.
+const CRANE = { x: 38, a: 92.5, b: 103.5 };
+for (const [z0, z1] of [[87, 88.6], [96.4, 99.6], [107.4, 109]]) o.box(CRANE.x - 1, CRANE.x + 1, 0, 3.2, z0, z1, 'dock');
 
-// The covered tunnel on the right lane: portals with an opening, side walls and a roof.
-const TUN = { x0: -20, x1: -6, z0: 130, z1: 172, h: 8 };
-for (const z of [TUN.z0, TUN.z1]) {
-  box(-WIDE.hw, TUN.x0, 0, TUN.h + 2, z - 0.6, z + 0.6, 'portal');
-  box(TUN.x1, -0.8, 0, TUN.h + 2, z - 0.6, z + 0.6, 'portal');
-  box(TUN.x0, TUN.x1, TUN.h, TUN.h + 2, z - 0.6, z + 0.6, 'portal');
-}
-box(TUN.x0 - 0.8, TUN.x0, 0, TUN.h, TUN.z0, TUN.z1, 'tunnelwall');
-box(TUN.x1, TUN.x1 + 0.8, 0, TUN.h, TUN.z0, TUN.z1, 'tunnelwall');
-box(TUN.x0 - 0.8, TUN.x1 + 0.8, TUN.h, TUN.h + 0.8, TUN.z0, TUN.z1, 'tunnelroof');
+// 4. A gap in the pier with one boardwalk across the middle.
+const GAP = R(54, 64, 86, 110, { keep: [R(52, 66, 94, 102)] });
 
-// The loop-the-loop on the left lane. The track climbs at x = entry, goes over the top and lands one track
-// width to the side, so the ball comes out beside the way it went in (a corkscrew loop).
-const LOOP = { z: 152, R: 6.5, x0: 8, x1: 15, w: 5.2, n: 48, t: 0.5 };
+// 5. The fork: loop-the-loop on the left (+x), boat shed on the right. X0, Z0 place the old wharf's fork here.
+const X0 = 80, DIV = { z0: 143, z1: 219 };
+o.wall(X0, DIV.z0, X0, DIV.z1, 'brick', { t: 1.6 });
+o.wall(X0, DIV.z0 - 6, X0 + 3.2, DIV.z0 + 1, 'brick', { t: 0.9 }); o.wall(X0, DIV.z0 - 6, X0 - 3.2, DIV.z0 + 1, 'brick', { t: 0.9 });
+const LOOP = { z: 181, R: 6.5, x0: X0 + 8, x1: X0 + 15, w: 5.2, n: 48, t: 0.5 };
 // Sideways shift happens only while the track is high overhead, so neither lane is blocked at ball height.
 const loopX = (a) => LOOP.x0 + (LOOP.x1 - LOOP.x0) * Math.min(1, Math.max(0, (a - 0.4 * Math.PI) / (1.2 * Math.PI)));
 for (let i = 0; i < LOOP.n; i++) {
   const a0 = (i / LOOP.n) * Math.PI * 2, a1 = ((i + 1) / LOOP.n) * Math.PI * 2, am = (a0 + a1) / 2;
-  const r = LOOP.R + LOOP.t / 2;
-  const x = (loopX(a0) + loopX(a1)) / 2, dx = loopX(a1) - loopX(a0);
-  const chord = 2 * r * Math.sin((a1 - a0) / 2);
-  // Each piece is pitched to follow the circle, then turned about its own normal to follow the sideways drift,
-  // so the rails form one smooth guide instead of a staircase.
-  const skew = Math.atan2(dx, chord);
-  const q = qMul(qFromAxisAngle({ x: 1, y: 0, z: 0 }, -am), qFromAxisAngle({ x: 0, y: 1, z: 0 }, skew));
-  const segLen = Math.hypot(chord, dx);
-  const y = LOOP.R - r * Math.cos(am), z = LOOP.z + r * Math.sin(am);
-  decks.push({ x, y, z, yaw: 0, pitch: -am, q, hx: LOOP.w / 2, hy: LOOP.t / 2, hz: segLen / 2 + 0.1, kind: 'loop' });
+  const r = LOOP.R + LOOP.t / 2, x = (loopX(a0) + loopX(a1)) / 2, dx = loopX(a1) - loopX(a0);
+  const chord = 2 * r * Math.sin((a1 - a0) / 2), skew = Math.atan2(dx, chord);
+  // Each piece is pitched to follow the circle, then turned about its own normal to follow the sideways drift.
+  const q = qMul(qFromAxisAngle({ x: 1, y: 0, z: 0 }, -am), qFromAxisAngle({ x: 0, y: 1, z: 0 }, skew)), segLen = Math.hypot(chord, dx);
+  o.decks.push({ x, y: LOOP.R - r * Math.cos(am), z: LOOP.z + r * Math.sin(am), yaw: 0, pitch: -am, q, hx: LOOP.w / 2, hy: LOOP.t / 2, hz: segLen / 2 + 0.1, kind: 'loop' });
   for (const side of [-1, 1]) {
     const rr = LOOP.R - 0.6, off = side * (LOOP.w / 2 + 0.2) / Math.cos(skew);
-    decks.push({ x: x + off, y: LOOP.R - rr * Math.cos(am), z: LOOP.z + rr * Math.sin(am), yaw: 0, pitch: -am, q, hx: 0.2, hy: 0.6, hz: segLen / 2 + 0.1, kind: 'looprail', friction: 0, bounce: 0 });
+    o.decks.push({ x: x + off, y: LOOP.R - rr * Math.cos(am), z: LOOP.z + rr * Math.sin(am), yaw: 0, pitch: -am, q, hx: 0.2, hy: 0.6, hz: segLen / 2 + 0.1, kind: 'looprail', slick: true, bounce: 0 });
   }
 }
-
-// A funnel on the floor feeds the left lane into the loop's narrow track.
-wall(1.6, 128, LOOP.x0 - LOOP.w / 2 - 0.5, 147);
-wall(25.4, 124, LOOP.x0 + LOOP.w / 2 + 0.5, 147);
-wall(LOOP.x0 - LOOP.w / 2 - 0.5, 147, LOOP.x0 - LOOP.w / 2 - 0.5, 152.5, 'wall', 1.6, 0.6);
-wall(LOOP.x0 + LOOP.w / 2 + 0.5, 147, LOOP.x0 + LOOP.w / 2 + 0.5, 152.5, 'wall', 1.6, 0.6);
-
-// Speed strip in the funnel throat: rolls a ball up to loop speed. Direction (x, z), accel a, top speed max.
-const STRIP = { x0: LOOP.x0 - 2.4, x1: LOOP.x0 + 2.4, z0: 134, z1: 151 };
-const ballPush = (x, z) => (x > STRIP.x0 && x < STRIP.x1 && z > STRIP.z0 && z < STRIP.z1 ? { x: 0, z: 1, a: 90, max: 42 } : null);
-
-// ------------------------------------------------------------------ moving parts
-// Movers are kinematic bodies that spin about an axis at a fixed rate. The angle is a pure function of the
-// simulation tick (see moverAngle in shared/sim.js), so server, predicting clients and visuals all agree.
-const SAIL = { len: 14.2, inner: 1.2, w: 3.4, t: 0.7 };
-const sailBoxes = [];
-for (let k = 0; k < 4; k++) {
-  const a = (k * Math.PI) / 2, rc = (SAIL.inner + SAIL.len) / 2;
-  sailBoxes.push({ x: -Math.sin(a) * rc, y: Math.cos(a) * rc, z: 0, hx: SAIL.w / 2, hy: (SAIL.len - SAIL.inner) / 2, hz: SAIL.t / 2, q: qFromAxisAngle({ x: 0, y: 0, z: 1 }, a) });
+// A funnel feeds the left lane into the loop's narrow track.
+o.wall(X0 + 1.6, 157, LOOP.x0 - LOOP.w / 2 - 0.5, 176, 'brick', { bounce: 0.4 }); o.wall(X0 + 25.4, 153, LOOP.x0 + LOOP.w / 2 + 0.5, 176, 'brick', { bounce: 0.4 });
+for (const s of [-1, 1]) o.wall(LOOP.x0 + s * (LOOP.w / 2 + 0.5), 176, LOOP.x0 + s * (LOOP.w / 2 + 0.5), 181.5, 'brick', { h: 1.6, t: 0.6 });
+// The boat shed: a covered way with two boat hulls to weave between.
+const SHED = { x0: X0 - 21, x1: X0 - 5, z0: 157, z1: 203, h: 8 };
+for (const z of [SHED.z0, SHED.z1]) {
+  o.box(X0 - 27, SHED.x0, 0, SHED.h + 1, z - 0.6, z + 0.6, 'portal'); o.box(SHED.x1, X0 - 0.8, 0, SHED.h + 1, z - 0.6, z + 0.6, 'portal');
 }
+for (const x of [SHED.x0 - 0.4, SHED.x1 + 0.4]) o.box(x - 0.4, x + 0.4, 0, SHED.h, SHED.z0, SHED.z1, 'shedwall');
+const boats = [{ x: SHED.x0 + 4, z: 171, yaw: 0.5 }, { x: SHED.x1 - 4, z: 189, yaw: -0.5 }];
+for (const b of boats) o.decks.push({ x: b.x, y: 1.4, z: b.z, yaw: b.yaw, pitch: 0, hx: 1.7, hy: 1.7, hz: 5, kind: 'boat', slick: true, bounce: 0.7 });
+
+// 6. The lighthouse: a tower in the middle of the last long lane with an arm that sweeps round it.
+const LIGHT = { x: 34, z: 238, r: 3 };
+o.post(LIGHT.x, LIGHT.z, LIGHT.r, 0, 24, 'lighthouse', { bounce: 0.8 });
+
+// 7. The green, with two moorings guarding the cup.
+o.post(-7, 187, 1.4, 0, 3, 'mooring', { bounce: 0.9 }); o.post(7, 187, 1.4, 0, 3, 'mooring', { bounce: 0.9 });
+o.wall(-5, 160, 5, 160, 'brick');
+
 const movers = [
   { id: 'sails', x: 0, y: 15.3, z: MILL.z0 - 1.4, axis: { x: 0, y: 0, z: 1 }, spin: -0.42, phase: 0.3, boxes: sailBoxes, sail: SAIL },
+  { id: 'container', x: CRANE.x, y: 2.1, z: CRANE.a, slide: { x: 0, y: 0, z: CRANE.b - CRANE.a }, period: 8, offset: 0.1, boxes: [{ x: 0, y: 0, z: 0, hx: 1.6, hy: 2, hz: 4.1 }] },
+  { id: 'arm', x: LIGHT.x, y: 1.9, z: LIGHT.z, axis: { x: 0, y: 1, z: 0 }, spin: 0.9, phase: 0.4, boxes: [{ x: 6.2, y: 0, z: 0, hx: 4.1, hy: 1.1, hz: 0.5 }] },
 ];
 
-// ------------------------------------------------------------------ seaside scenery
-// Little sandy islands with palms out in the water. They are scenery only, well clear of the pier.
 const rng = mulberry32(4242);
-const islets = [[-62, 40, 13], [58, 10, 10], [70, 120, 15], [-66, 170, 12], [52, 250, 11], [-40, 290, 14], [-90, 90, 9]].map(([x, z, r]) => ({ x, z, r }));
+const islets = [[-62, 40, 13], [58, 10, 10], [140, 120, 15], [-66, 170, 12], [142, 270, 11], [-40, 300, 14], [-90, 90, 9], [40, 52, 8], [44, 150, 9]].map(([x, z, r]) => ({ x, z, r }));
 const props = [];
 for (const I of islets) {
   const n = 2 + Math.floor(rng() * 3);
@@ -153,19 +86,22 @@ for (const I of islets) {
   props.push({ kind: 'rock', x: I.x + I.r * 0.5, z: I.z - I.r * 0.3, y: SEA_Y + 1.2, s: 0.8 + rng() * 0.5, rot: rng() * 6, v: Math.floor(rng() * 1000) });
 }
 
-// The way a cart goes: through the windmill, the right lane's tunnel, then onto the green.
-const cartPath = [[0, 30], [0, 60], [0, 100], [-8, 112], [-13, 124], [-13, 178], [-8, 196], [0, 214], [0, 226]];
-const path = [[0, 30], [0, 100], [-13, 124], [-13, 178], [0, 214], [0, 232]];
-const polyLen = (pts) => pts.slice(1).reduce((s, p, i) => s + Math.hypot(p[0] - pts[i][0], p[1] - pts[i][1]), 0);
-
-export default {
-  id: 'windmill', name: 'Windmill Wharf', par: 3, theme: 'putt', music: 'green', decor: 'windmill',
-  describe: 'Putt-putt, cart sized. Time your ram through the spinning windmill, then take the loop-the-loop or the tunnel to the green.',
-  length: Math.round(polyLen(path)),
-  bounds: B, cell: 2,
-  tee, hole: { ...hole, y: heightAt(hole.x, hole.z) },
-  killY: SEA_Y - 2.5, seaY: SEA_Y, islets, waterY: null, waters: [], ponds: [], lakes: [], path, cartPath,
-  heightAt, surfaceAt, maskAt, terrainMaskAt: maskAt, inWater: () => false,
-  props, decks, movers, ballPush,
-  mill: MILL, strip: STRIP, tunnel: TUN, loop: LOOP, divider: DIV, onCarpet,
-};
+const hole = { x: 0, z: 172 };
+export default puzzleHole({
+  id: 'windmill', name: 'Windmill Wharf', par: 8, theme: 'putt', music: 'green', decor: 'windmill',
+  describe: 'A long putt-putt pier. Time the windmill and the crane, take the loop or the boat shed, dodge the lighthouse arm and find the harbour pipe to the green.',
+  tee: { x: 0, z: 0 }, hole,
+  lanes: [R(-11, 11, -21, 109), R(-11, 91, 87, 109), R(69, 91, 87, 125), R(53, 107, 123, 229), R(-11, 91, 227, 249), R(-11, 11, 193, 249), R(-21, 21, 151, 199)],
+  corners: [{ x: 0, z: 98, nx: -1, nz: 1 }, { x: 80, z: 98, nx: 1, nz: -1 }],
+  pits: [GAP], greens: [R(-21, 21, 151, 199)], o, movers, props, boats,
+  // The harbour pipe is in the end wall, straight down the middle. The one beside it goes back to the lighthouse.
+  pipes: [
+    pipe(-8.6, 238, -Math.PI / 2, { x: 0, z: 214, yaw: Math.PI }, '#ffd23f'),
+    pipe(-8.6, 245, -Math.PI / 2, { x: 84, z: 238, yaw: -Math.PI / 2 }, '#e04a3a'),
+  ],
+  strips: [strip(LOOP.x0 - 2.4, LOOP.x0 + 2.4, 163, 180, 0, 1, 90, 42)],
+  landSurf: SURF.PATH, pitY: SEA_Y - 9, killY: SEA_Y - 2.5,
+  path: [[0, 0], [5.5, 26], [-5.5, 44], [0, 62], [0, 98], [38, 103.5], [48, 98], [80, 98], [80, 128], [67, 146], [67, 158], [70, 171], [64, 189], [67, 206], [72, 238], [34, 244.5], [18, 238], [4, 236], [0, 222], [0, 187], [0, 172]],
+  cartPath: [[0, 14], [5.5, 26], [-5.5, 44], [0, 58], [0, 92], [10, 98], [28, 101], [38, 103.5], [50, 98], [72, 98], [80, 108], [80, 128], [67, 144], [67, 158], [71, 171], [63, 189], [67, 206], [72, 230], [62, 238], [46, 243], [34, 245.5], [22, 243], [8, 238], [0, 228], [0, 200], [0, 184]],
+  seaY: SEA_Y, islets, mill: MILL, crane: CRANE, loop: LOOP, shed: SHED, light: LIGHT, divider: DIV,
+});

@@ -96,5 +96,20 @@ const start = (extra) => {
   check(ev && ev.p[0] > 12 && o.p.ball.body.translation().x < 12 && o.g.rules.strokes.a === 2, 'a ball that lands out of play goes back for a penalty stroke');
   o.g.free();
 }
+{
+  // Fast carpet, and hazards at any height.
+  const run = (extra) => {
+    const g = new Game(flat(extra), { mode: 'solo' }), p = g.addPlayer('a', 1);
+    for (let t = 0; t < 230; t++) g.step();
+    g.applyHit(p.cart, p.ball, { x: 0, y: 0, z: 1 }, { x: 0, y: 0, z: 20 }, 20, { x: 0, y: 1, z: 0 });
+    let oob = false;
+    for (let t = 0; t < 150; t++) { g.step(); oob ||= g.events.some((e) => e.t === 'oob'); g.events.length = 0; }
+    const z = p.ball.body.translation().z; g.free();
+    return { z, oob };
+  };
+  const slow = run({ loft: 0.2 }), fast = run({ loft: 0.2, roll: 0.3 });
+  check(fast.z > slow.z * 1.15, `a fast carpet lets a ball roll further (${slow.z.toFixed(0)} m, now ${fast.z.toFixed(0)} m)`);
+  check(!slow.oob && run({ loft: 0.2, lost: (x, y, z, what) => what === 'ball' && z > 12 }).oob, 'a ball in a marked hazard is lost at any height');
+}
 console.log(failed ? `${failed} check(s) failed` : 'All course hook checks passed');
 process.exit(failed ? 1 : 0);

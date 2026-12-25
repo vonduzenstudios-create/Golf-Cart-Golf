@@ -3,7 +3,7 @@
 import { initPhysics, Game } from '../shared/sim.js';
 import { COURSES, COURSE_SETS } from '../shared/courses/index.js';
 import { waterLevel } from '../shared/weather.js';
-import { pointAlong } from '../shared/math.js';
+import { pointAlong, pathDist } from '../shared/math.js';
 
 await initPhysics();
 let failed = 0;
@@ -30,7 +30,7 @@ function driveCartPath(c) {
     for (const e of g.events) {
       if (e.t === 'respawn') respawns++;
       // Through a tunnel or off a jump pad: pick the path up again at the nearest point still to come.
-      if ((e.t === 'portal' || e.t === 'pad') && e.id === 'a') {
+      if ((e.t === 'portal' && e.k === 'cart') || (e.t === 'pad' && e.id === 'a')) {
         const to = e.t === 'portal' ? { x: e.q[0], z: e.q[2] } : b.translation();
         let best = Infinity, at = along;
         for (let s = along; s < L; s += 2) { const w = pointAlong(route, s), d = Math.hypot(w.x - to.x, w.z - to.z); if (d < best) { best = d; at = s; } }
