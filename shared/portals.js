@@ -4,7 +4,7 @@
 // predicting clients always agree.
 // Optional: `only: 'ball'` makes it a pipe that carts cannot use, `to.speed` spits things out at a set speed, and
 // `cycle: { period, to: [...] }` moves the exit on to the next in the list every `period` seconds.
-// `drain: true` lies flat instead: anything that touches the disc drops in, whichever way it was going (give `to.speed`).
+// `sink: true` lies flat instead: anything that touches the disc drops in, whichever way it was going (give `to.speed`).
 import { DT, CART, BALL } from './constants.js';
 import { qYaw, qMul, qRotate } from './math.js';
 
@@ -21,7 +21,7 @@ function check(game, body, off, kind, id) {
     const s = Math.sin(g.yaw), c = Math.cos(g.yaw);
     const dx = p.x - g.x, dz = p.z - g.z, h = p.y - g.y;
     const along = dx * s + dz * c, across = dx * c - dz * s;
-    if (g.drain ? Math.hypot(dx, dz) > g.r || h > off + 0.6 || h < -3 : Math.abs(along) > DEPTH || Math.abs(across) > g.r || h < -1 || h > g.r * 2 || v.x * s + v.z * c < 0.5) continue;
+    if (g.sink ? Math.hypot(dx, dz) > g.r || h > off + 0.6 || h < -3 : Math.abs(along) > DEPTH || Math.abs(across) > g.r || h < -1 || h > g.r * 2 || v.x * s + v.z * c < 0.5) continue;
     const to = portalExit(g, game.tick);
     const turn = qYaw(to.yaw - g.yaw);
     const ts = Math.sin(to.yaw), tc = Math.cos(to.yaw), a = across * 0.6;

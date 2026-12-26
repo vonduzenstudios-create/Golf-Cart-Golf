@@ -60,7 +60,7 @@ const course = puzzleHole({
   tee: { x: 0, z: 0 }, hole, o, movers, posts, push, floor, land, landSurf: (x, z, d) => (d < 2.6 ? SURF.PATH : SURF.ROCK),
   lanes: [R(-11, 11, -21, 36), { pts: ENTRY, w: 10 }, { ...FORK }, { pts: DRY, w: 8 }, { pts: RIVER, w: 8 }, { x: POOL.x, z: POOL.z, r: POOL.r }, { pts: LONG, w: 10 }, { ...VAULT }],
   pits: [CHASM], greens: [VAULT],
-  pipes: [pipe(POOL.x, POOL.z, 0, { x: 88, z: 142, yaw: Math.PI, speed: 15 }, '#7df0ff', { r: POOL.eye, drain: true })],
+  pipes: [pipe(POOL.x, POOL.z, 0, { x: 88, z: 142, yaw: Math.PI, speed: 15 }, '#7df0ff', { r: POOL.eye, sink: true })],
   surf: (x, z, d) => (d < 1 && within({ x: POOL.x, z: POOL.z, r: POOL.water }, x, z) ? SURF.PATH : null),
   path: [[0, 0], [4.2, 16], [-4.2, 31], [3, 48], [0, 72], [8, 92], ...DRY.filter((_, i) => i % 4 === 0), [16, 162], [0, 178], [88, 142], [88, 108], [94, 92], [hole.x, hole.z]],
   cartPath: [[0, 6], [4.2, 14], [2, 23], [-4.2, 31], [2, 44], [3, 52], [0, 66], [6, 82], [11, 96], ...DRY.slice(6, -4), [17, 164], [24, 174], [24, 188], ...LONG.slice(6), [88, 98], [98, 93], [99, 80], [92, 71]],

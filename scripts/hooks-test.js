@@ -140,7 +140,7 @@ const start = (extra) => {
   check(drift < 0.5, `a part jumping back to its start leaves a ball beside its track alone (${drift.toFixed(2)} m)`);
   b.g.free();
   const roll = (extra) => { const { g, p } = solo(extra); g.applyHit(p.cart, p.ball, { x: 0, y: 0, z: 1 }, { x: 0, y: 0, z: 10 }, 10, { x: 0, y: 1, z: 0 }); let q = null; for (let t = 0; t < 500; t++) { g.step(); q ||= g.events.find((e) => e.t === 'portal'); g.events.length = 0; } const at = { ...p.ball.body.translation() }, v = p.ball.body.linvel(); g.free(); return { q, at, speed: Math.hypot(v.x, v.z) }; };
-  const d = roll({ portals: [{ x: 0, z: 10, y: 0, yaw: Math.PI, r: 3, drain: true, to: { x: 40, z: 0, y: 0, yaw: 0, speed: 8 } }] });
+  const d = roll({ portals: [{ x: 0, z: 10, y: 0, yaw: Math.PI, r: 3, sink: true, to: { x: 40, z: 0, y: 0, yaw: 0, speed: 8 } }] });
   check(d.q && d.at.x > 35 && d.at.z > 3, 'a drain takes a ball from any side and sends it off at its own speed');
   const s = roll({ ballPush: (x, z, tick, y, speed) => (speed > 5 ? { x: 1, z: 0, a: 4, max: 8 } : null) });
   check(s.at.x > 1 && s.speed < 0.1, `a push can move rolling balls and leave them to settle (${s.at.x.toFixed(1)} m across)`);
