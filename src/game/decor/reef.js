@@ -1,32 +1,19 @@
 // Coral Reef scenery: the wreck, giant clams, the octopus, turtles, anemones and coral, the current's streaks, shafts of
 // light, bubbles, shoals and a manta ray. Colliders live in shared/courses/reef.js; this only draws.
 import * as THREE from 'three';
-import { cyl, cone, ico, box, vary, instances, drawProps, specks, solidMesh, vcolMat, paint, merge, mat4, limb, sweepRails, carpet, ink2d } from '../wild-kit.js';
+import { cyl, cone, ico, box, vary, instances, solidMesh, vcolMat, paint, merge, mat4, limb, sweepRails, carpet, ink2d } from '../wild-kit.js';
 import { Sculpt, inked, wobble } from '../sculpt.js';
 import { drawMovers } from '../adventure-decor-kit.js';
+import { CORALS, pale, KERB, braincoral, drawReef, drawBanks, paintSand, paintShells, paintTee, shoals, lightShafts, bubbles } from '../ocean-kit.js';
 import { pathLen } from '../../../shared/courses/wild.js';
 import { pointAlong } from '../../../shared/math.js';
-
-const CORALS = ['#ff6f91', '#ff9e5e', '#c77dff', '#ffd166', '#ff5d6c'];
-const shade = (hex, k) => '#' + new THREE.Color(hex).multiplyScalar(k).getHexString();
-const pale = (hex, k = 0.5) => '#' + new THREE.Color(hex).lerp(new THREE.Color('#fff6ea'), k).getHexString();
 
 function groundPaint(course) {
   const G = course.green, L = pathLen(course.current);
   return (ctx, B) => {
-    ctx.fillStyle = '#f3dfa6'; ctx.fillRect(B.x0, B.z0, B.x1 - B.x0, B.z1 - B.z0);
-    // Rippled sand.
-    ctx.lineWidth = 0.28; ctx.strokeStyle = '#e4c98a';
-    for (let z = B.z0; z < B.z1; z += 1.7) { ctx.beginPath(); for (let x = B.x0; x <= B.x1; x += 1.4) ctx.lineTo(x, z + Math.sin(x * 0.55 + Math.sin(z * 0.6) * 2) * 0.42 + Math.sin(x * 0.17 + z) * 0.5); ctx.stroke(); }
-    // Shells and starfish pressed into it.
-    for (let i = 0; i < 260; i++) {
-      const x = B.x0 + vary(i, 1) * (B.x1 - B.x0), z = B.z0 + vary(i, 2) * (B.z1 - B.z0), c = ['#ffb59e', '#fff6e0', '#d9b8f0', '#ffd98a'][i % 4], r = 0.22 + vary(i, 3) * 0.2;
-      if (i % 5) ink2d.disc(ctx, x, z, r, c);
-      else for (let k = 0; k < 5; k++) { const a = k * 1.257 + i; ink2d.poly(ctx, [[x, z], [x + Math.cos(a) * r * 2.6, z + Math.sin(a) * r * 2.6]], '#ff9466', r * 0.9); }
-    }
-    ctx.fillStyle = '#ff7f6a'; ctx.fillRect(-9.6, -13, 19.2, 20);
-    ctx.fillStyle = '#ff9e80'; ctx.fillRect(-9, -12.4, 18, 18.8);
-    ctx.fillStyle = '#fff1dc'; ctx.fillRect(-9, -0.25, 18, 0.5);
+    paintSand(ctx, B, '#f3dfa6', '#e4c98a');
+    paintShells(ctx, B, 260);
+    paintTee(ctx, '#ff7f6a', '#ff9e80', '#fff1dc');
     // Planks in the wreck.
     const W = course.wreck;
     for (let x = -8.4, i = 0; x < 8.4; x += 1.4, i++) { ctx.fillStyle = i % 2 ? '#8f6b4c' : '#9c7655'; ctx.fillRect(x, W.z0 - 3, 1.4, W.z1 - W.z0 + 6); ctx.fillStyle = '#6f5038'; ctx.fillRect(x, W.z0 - 3, 0.14, W.z1 - W.z0 + 6); for (let k = 0; k < 8; k++) ctx.fillRect(x, W.z0 + vary(i, k) * 44, 1.4, 0.16); }
@@ -208,76 +195,14 @@ function anemones(course) {
   return { g, tops };
 }
 
-// ---- coral, all sculpted once per colour and planted many times
-
-function branchcoral(color, k) {
-  const s = new Sculpt(0.25);
-  const grow = (x, y, z, dx, dy, dz, l, r, d, n) => {
-    const X = x + dx * l, Y = y + dy * l, Z = z + dz * l;
-    s.limb([[x, y, z, r], [X, Y, Z, r * 0.78]], d ? color : pale(color, 0.35));
-    if (!d) return;
-    for (let i = 0; i < 2 + (d > 1); i++) { const a = n * 2.1 + i * 2.2 + k, t = 0.75; const vx = dx + Math.cos(a) * t, vy = dy + 0.45, vz = dz + Math.sin(a) * t, m = Math.hypot(vx, vy, vz); grow(X, Y, Z, vx / m, vy / m, vz / m, l * 0.82, r * 0.78, d - 1, n * 3 + i); }
-  };
-  grow(0, -0.3, 0, 0, 1, 0, 1.1, 0.4, 2, 1);
-  return s.geometry(0.3);
-}
-function fancoral(color) {
-  const s = new Sculpt(0.16);
-  s.limb([[0, -0.3, 0, 0.3], [0, 0.7, 0, 0.2]], color);
-  for (let i = -4; i <= 4; i++) {
-    const a = i * 0.27, l = 3 - Math.abs(i) * 0.13, p = (r) => [Math.sin(a) * r, 0.5 + Math.cos(a) * r, Math.sin(i * 1.3) * 0.06];
-    s.limb([[...p(0.1), 0.15], [...p(l * 0.6), 0.12], [...p(l), 0.09]], color);
-    if (i < 4) for (const r of [1.1, 1.8, 2.45]) { const b = (i + 1) * 0.27; s.limb([[...p(r), 0.08], [Math.sin(b) * (r + 0.18), 0.5 + Math.cos(b) * (r + 0.18), 0, 0.08]], pale(color, 0.35)); }
-  }
-  return s.geometry(0.21);
-}
-function tubecoral(color) {
-  const s = new Sculpt(0.35);
-  const t = Array.from({ length: 6 }, (_, i) => { const a = i * 1.1, r = i ? 0.8 : 0; return [Math.cos(a) * r, Math.sin(a) * r, 1.3 + vary(i, 9) * 1.6]; });
-  for (const [x, z, h] of t) s.limb([[x * 0.6, -0.3, z * 0.6, 0.36], [x * 1.15, h, z * 1.15, 0.5]], color);
-  for (const [x, z, h] of t) s.carve((q) => q.limb([[x * 1.1, h * 0.75, z * 1.1, 0.3], [x * 1.18, h + 0.7, z * 1.18, 0.36]], shade(color, 0.42), { k: 0.1 }));
-  return s.geometry(0.27, { tint: (c, x, y) => (c.r + c.g + c.b > 0.9 && Math.sin(y * 9) > 0.7 ? pale(color, 0.3) : null) });
-}
-function tablecoral(color) {
-  const s = new Sculpt(0.4);
-  s.limb([[0, -0.4, 0, 0.6], [0.1, 1.4, 0, 0.36]], shade(color, 0.8));
-  s.ball(0.1, 1.75, 0, 2.3, color, { s: [1, 0.13, 0.9] }).ball(0.6, 2.5, 0.2, 1.4, pale(color, 0.2), { s: [1, 0.15, 1] }).limb([[0.2, 1.6, 0, 0.3], [0.6, 2.5, 0.2, 0.25]], shade(color, 0.8));
-  return s.geometry(0.32, { bump: (x, y, z) => wobble(x, y, z, 3.2) * 0.05 });
-}
-function braincoral(p) {
-  const R = p.r, s = new Sculpt(0.2).ball(0, R * 0.75, 0, R, '#f4577f');
-  const maze = (x, y, z) => Math.sin(x * 5 / R + Math.sin(z * 6 / R) * 1.3 + Math.sin(y * 5 / R)) * Math.cos(y * 4 / R + Math.sin(x * 5 / R));
-  return s.geometry(0.13, { tint: (c, x, y, z) => (maze(x, y, z) > 0.12 ? '#ffa3bb' : null), bump: (x, y, z) => (maze(x, y, z) > 0.12 ? 0.05 : -0.07) }).applyMatrix4(mat4(p.x, p.y, p.z));
-}
-function kelp(v) {
-  const parts = [];
-  for (let k = 0; k < 3; k++) {
-    const h = 6 + k * 1.8 + v, a = k * 2.1, n = 9;
-    const pts = Array.from({ length: n }, (_, i) => { const u = i / (n - 1); return [Math.cos(a) * 0.5 + Math.sin(u * 5 + a) * 0.6 * u, u * h - 0.3, Math.sin(a) * 0.5 + Math.cos(u * 4 + a) * 0.5 * u, 0.13 * (1 - u * 0.6)]; });
-    parts.push(limb(pts, '#2f8a55', 5));
-    for (let i = 1; i < n; i++) { const e = i % 2 ? 1 : -1; parts.push(paint(new THREE.SphereGeometry(0.55, 7, 5), i % 3 ? '#4fb86f' : '#3a9a5f', mat4(pts[i][0] + e * 0.5 * Math.cos(a), pts[i][1], pts[i][2] + e * 0.5 * Math.sin(a), 0, -a, e * 0.6, 1.1, 0.42, 0.14))); }
-  }
-  return merge(parts);
-}
-function reefrock(v) {
-  const s = new Sculpt(0.6);
-  s.ball(0, 0.4, 0, 1.3, '#6f8aa0', { s: [1.2, 0.95, 1] }).ball(0.9, 0.2, 0.5, 0.9, '#5f7a92').ball(-0.7, 0.9, 0.2 + v, 0.8, '#7f9ab0');
-  return s.geometry(0.34, { bump: (x, y, z) => wobble(x, y, z, 1.7 + v) * 0.14, tint: (c, x, y, z, n) => (n.y > 0.72 ? (wobble(x, y, z, 2.5) > 0 ? '#e58ab0' : '#a9d39a') : null) });
-}
-const fishGeo = (color, stripe, fin) => new Sculpt(0.12)
-  .ball(0, 0, 0, 0.62, color, { s: [0.45, 0.85, 1.3] }).ball(0, 0, -0.95, 0.4, fin, { s: [0.14, 1.2, 0.7] }).ball(0, 0.55, -0.1, 0.36, fin, { s: [0.16, 0.8, 1.2] }).ball(0, -0.5, -0.1, 0.28, fin, { s: [0.16, 0.8, 1] })
-  .ball(0.26, 0.14, 0.45, 0.1, '#15151f', { k: 0.01 }).ball(-0.26, 0.14, 0.45, 0.1, '#15151f', { k: 0.01 })
-  .geometry(0.17, { tint: (c, x, y, z) => (Math.abs(z - 0.18) < 0.12 || Math.abs(z + 0.3) < 0.1 ? stripe : null) });
-
 export default function build(course, theme) {
   const group = new THREE.Group(), mat = vcolMat(), soft = vcolMat({ side: THREE.DoubleSide });
   group.add(carpet(course, theme, groundPaint(course), { edge: 0.62, cut: (ctx) => { const T = course.trench; ctx.fillRect(-15, T.z0 - 0.4, 32, T.z1 - T.z0 + 0.8); } }));
 
   // Walls: rounded coral rock with a scalloped crust that changes colour along its length.
-  const kerb = [[-0.45, -3.2], [-0.52, -0.9], [-0.6, -0.8], [-0.72, -0.5], [-0.66, -0.12], [-0.35, 0.14], [0, 0.22], [0.35, 0.14], [0.66, -0.12], [0.72, -0.6], [0.6, -3.2]];
-  group.add(sweepRails(course, 'bumperwall', kerb, (i, a) => (i === 0 || i === 9 ? (Math.floor(a / 1.3) % 2 ? '#8a6fae' : '#7d63a0') : Math.floor(a / 1.75) % 2 ? CORALS[Math.floor(a / 14) % 5] : pale(CORALS[Math.floor(a / 14) % 5], 0.35))));
+  group.add(sweepRails(course, 'bumperwall', KERB, (i, a) => (i === 0 || i === 9 ? (Math.floor(a / 1.3) % 2 ? '#8a6fae' : '#7d63a0') : Math.floor(a / 1.75) % 2 ? CORALS[Math.floor(a / 14) % 5] : pale(CORALS[Math.floor(a / 14) % 5], 0.35))));
   // Mother-of-pearl to bank off.
-  group.add(sweepRails(course, 'shellbank', [[-0.45, -5], [-0.5, -0.3], [-0.2, 0.1], [0.4, 0.1], [0.8, -0.6], [0.9, -5]], (i, a) => (i === 0 ? ['#fbe8f4', '#dff4f6', '#f4e6ff', '#fff6df'][Math.floor(a / 1.1) % 4] : i < 3 ? '#ffb7cf' : '#c79ac0')));
+  group.add(drawBanks(course, 'shellbank', ['#fbe8f4', '#dff4f6', '#f4e6ff', '#fff6df'], '#ffb7cf', '#c79ac0'));
   const knobs = [];
   course.rails.filter((r) => r.kind === 'bumperwall').forEach((r, n) => r.pts.forEach((p, i) => { if (vary(i, n) > 0.45) knobs.push({ x: p[0] + p[3] * 0.4, y: p[1] - 0.1, z: p[2] + p[4] * 0.4, s: 0.5 + vary(i, n + 9) * 0.5, rot: i, c: Math.floor(vary(i, n + 5) * 5) }); }));
   const knob = new Sculpt(0.25).ball(0, 0, 0, 0.8, '#fff').ball(0.6, 0.15, 0.3, 0.5, '#fff').ball(-0.5, 0.25, -0.3, 0.55, '#fff').geometry(0.36, { bump: (x, y, z) => wobble(x, y, z, 4) * 0.06 });
@@ -285,8 +210,7 @@ export default function build(course, theme) {
 
   const ship = wreck(course);
   group.add(ship.g, solidMesh(course.props.filter((p) => p.kind === 'cargo').map(cargo)));
-  group.add(drawProps(course, 'branchcoral', CORALS.slice(0, 4).map(branchcoral)), drawProps(course, 'fancoral', CORALS.slice(0, 4).map(fancoral), soft), drawProps(course, 'tubecoral', CORALS.slice(1).map(tubecoral)), drawProps(course, 'tablecoral', [CORALS[0], '#5ad1c0', CORALS[2]].map(tablecoral)));
-  group.add(drawProps(course, 'kelp', [kelp(0), kelp(1.5)], soft, { shadow: false }), drawProps(course, 'reefrock', [reefrock(0), reefrock(0.5)]));
+  group.add(drawReef(course));
   group.add(solidMesh(course.props.filter((p) => p.kind === 'braincoral').map(braincoral), mat));
 
   // Clams, the rocks between them and the coral arch that carries their hinges.
@@ -311,22 +235,17 @@ export default function build(course, theme) {
   group.add(streaks);
 
   // Shafts of sunlight from the surface, and lights down in the Abyss.
-  const shafts = [];
-  for (let i = 0; i < 14; i++) {
-    const m = new THREE.Mesh(cyl(1.5 + vary(i) * 2, 5 + vary(i, 1) * 4, 80, 10).toNonIndexed(), new THREE.MeshBasicMaterial({ color: 0xc9fff4, transparent: true, opacity: 0.07, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false }));
-    m.position.set(-110 + vary(i, 2) * 180, 36, -10 + i * 17);
-    m.rotation.set(0.12, 0, -0.22);
-    shafts.push(m);
-    group.add(m);
-  }
+  const shafts = lightShafts({ x0: -110, x1: 70, z0: -18, z1: 220 });
+  group.add(shafts.group);
   const deep = instances(Array.from({ length: 40 }, (_, i) => ({ x: -42 + vary(i, 1) * 56, y: -13 + vary(i, 2) * 8, z: course.trench.z0 + 3 + vary(i, 3) * 16, s: 0.16 + vary(i, 4) * 0.2 })), ico(1, 1), new THREE.MeshBasicMaterial({ color: 0x7df9ff }), (p) => p, { shadow: false });
   group.add(deep);
 
   // Shoals circle over the reef; each fish keeps its place in its shoal.
-  const shoals = [
+  const fish = shoals([
     { c: [0, 13, 100], r: 27, n: 24, sp: 0.16, col: ['#ffb703', '#ffffff', '#ff8500'] }, { c: [-44, 10, 60], r: 15, n: 18, sp: -0.24, col: ['#4cc9f0', '#1d3557', '#ffd166'] },
     { c: [-60, 15, 170], r: 24, n: 22, sp: 0.2, col: ['#ff6b6b', '#ffe8d6', '#ff9e5e'] },
-  ].map((s) => { const m = new THREE.InstancedMesh(fishGeo(...s.col), mat, s.n); m.frustumCulled = false; group.add(m); return { ...s, m }; });
+  ], mat);
+  group.add(fish.group);
 
   const manta = new THREE.Group();
   const ray = new Sculpt(0.5).ball(0, 0, 0, 1.7, '#33527d', { s: [1.1, 0.4, 1.7] }).limb([[0, 0, -2.4, 0.22], [0, 0.1, -5, 0.12], [0, 0, -8, 0.05]], '#33527d').limb([[0.8, 0, 2.3, 0.3], [0.7, -0.1, 3.5, 0.16]], '#33527d').limb([[-0.8, 0, 2.3, 0.3], [-0.7, -0.1, 3.5, 0.16]], '#33527d');
@@ -340,8 +259,8 @@ export default function build(course, theme) {
   manta.scale.setScalar(1.8);
   group.add(manta);
 
-  const bubbles = specks({ n: 420, box: [-130, 70, -8, 34, -20, 230], color: 0xdffaff, size: 0.36, speed: 2.4, sway: 0.7, opacity: 0.65 });
-  group.add(bubbles.pts);
+  const fizz = bubbles([-130, 70, -8, 34, -20, 230]);
+  group.add(fizz.pts);
 
   const o = new THREE.Object3D();
   return {
@@ -368,23 +287,13 @@ export default function build(course, theme) {
         streaks.setMatrixAt(i, o.matrix);
       }
       streaks.instanceMatrix.needsUpdate = true;
-      o.scale.setScalar(1.2);
-      for (const s of shoals) {
-        for (let i = 0; i < s.n; i++) {
-          const a = t * s.sp + vary(i, 3) * 1.5, r = s.r + (vary(i, 4) - 0.5) * 7;
-          o.position.set(s.c[0] + Math.cos(a) * r, s.c[1] + (vary(i, 5) - 0.5) * 4 + Math.sin(t + i) * 0.3, s.c[2] + Math.sin(a) * r);
-          o.rotation.set(0, Math.atan2(-Math.sin(a) * s.sp, Math.cos(a) * s.sp) + Math.sin(t * 7 + i) * 0.12, 0);
-          o.updateMatrix();
-          s.m.setMatrixAt(i, o.matrix);
-        }
-        s.m.instanceMatrix.needsUpdate = true;
-      }
+      fish.update(t);
       const b = t * 0.08;
       manta.position.set(-35 + Math.cos(b) * 70, 23 + Math.sin(t * 0.4) * 2, 110 + Math.sin(b) * 90);
       manta.rotation.y = Math.atan2(-Math.sin(b) * 70, Math.cos(b) * 90);
       wings.forEach((w, i) => { w.rotation.z = (i ? 1 : -1) * Math.sin(t * 1.5) * 0.35; });
-      shafts.forEach((m, i) => { m.material.opacity = 0.05 + 0.035 * Math.sin(t * 0.6 + i * 1.7); });
-      bubbles.update(t);
+      shafts.update(t);
+      fizz.update(t);
     },
   };
 }
