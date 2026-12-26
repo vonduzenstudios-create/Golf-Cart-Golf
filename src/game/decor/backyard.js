@@ -4,39 +4,16 @@ import * as THREE from 'three';
 import { mat4 } from '../toon.js';
 import { drawMovers } from '../adventure-decor-kit.js';
 import { Kit, deckMat, glow, dish, sticker, byKind } from '../household-kit.js';
+import { gardenFence, house, farTrees } from '../yard-kit.js';
 
 const WOOD = '#c08a54', INK = '#22242c', EARTH = '#7a5230', LEAF = '#5fae46', BRASS = '#e8b84a';
 const flowerColors = ['#ffd23f', '#ff7ab0', '#ff8a3d', '#ffffff', '#b07af0'];
 
 // ------------------------------------------------------------------ the garden's edges and what is beyond them
 function surroundings(course, group) {
-  const Y = course.yard, k = new Kit(), H = 28, tones = ['#c08a54', '#b47e4a', '#c9945e', '#bb8650'];
-  const picket = [[-3.6, -4], [3.6, -4], [3.6, H - 4], [0, H], [-3.6, H - 4]];
-  let i = 0;
-  const plank = (x, z, ry) => k.slab(picket, 1.2, tones[(i * 7 + (i >> 2)) % 4], mat4(x, (i++ % 3) * 0.35, z, 0, ry, 0), { bevel: 0.25 });
-  for (let x = Y.x0 + 4; x < Y.x1; x += 8) { plank(x, Y.z0 - 1.4, 0); plank(x, Y.z1 + 1.4, 0); }
-  for (let z = Y.z0 + 4; z < Y.z1; z += 8) { plank(Y.x0 - 1.4, z, Math.PI / 2); plank(Y.x1 + 1.4, z, Math.PI / 2); }
-  const xm = (Y.x0 + Y.x1) / 2, zm = (Y.z0 + Y.z1) / 2;
-  for (const y of [7, 19]) {
-    for (const z of [Y.z0 - 0.4, Y.z1 + 0.4]) k.round(xm, y, z, Y.x1 - Y.x0, 2.2, 1, 0.3, '#a87444');
-    for (const x of [Y.x0 - 0.4, Y.x1 + 0.4]) k.round(x, y, zm, 1, 2.2, Y.z1 - Y.z0, 0.3, '#a87444');
-  }
-  group.add(k.mesh({ outline: 0.08 }));
-
-  // The house behind the tee and the neighbours' trees.
-  const h = new Kit();
-  h.cyl(xm, -9, zm, 720, 720, 8, '#6fa648', 24);
-  h.box(xm, 50, -150, 210, 130, 60, '#f2dcc0').add(new THREE.CylinderGeometry(0, 150, 60, 4), '#a8503c', mat4(xm, 145, -150, 0, Math.PI / 4, 0, 1, 1, 0.5));
-  for (const dx of [-74, 74]) for (const y of [36, 86]) {
-    h.round(xm + dx, y, -119.5, 38, 32, 2, 0.6, '#ffffff').box(xm + dx, y, -118.4, 33, 27, 1, '#ffe08a').box(xm + dx, y, -117.8, 1.4, 27, 1, '#ffffff').box(xm + dx, y, -117.8, 33, 1.4, 1, '#ffffff');
-    for (const s of [-1, 1]) h.round(xm + dx + s * 25, y, -119, 10, 32, 1.6, 0.6, '#4a8a84');
-  }
-  h.box(xm, 26, -119.5, 62, 58, 2, '#ffffff').box(xm - 15, 26, -118.4, 27, 52, 1, '#ffe08a').box(xm + 15, 26, -118.4, 27, 52, 1, '#ffe08a').box(xm, 92, -119, 26, 26, 2, '#ffffff').box(xm, 92, -118, 21, 21, 1, '#ffe08a').box(xm + 60, 172, -150, 16, 40, 16, '#b8604a');
-  for (const [x, z, s] of [[-110, 0, 1.2], [-130, 110, 1.5], [-100, 220, 1.3], [-10, 284, 1.2], [70, 300, 1.5], [170, 290, 1.4], [262, 210, 1.5], [268, 90, 1.3], [255, -20, 1.4]]) {
-    h.lathe(x, -6, z, [[11 * s, 0], [7 * s, 12 * s], [5.6 * s, 34 * s], [7 * s, 58 * s]], EARTH, 10);
-    for (const [dx, dy, dz, r, c] of [[0, 78, 0, 27, '#6fae40'], [20, 62, 8, 21, '#5f9e38'], [-20, 64, -6, 22, '#66a63c'], [4, 60, -20, 18, '#5f9e38'], [-4, 60, 20, 18, '#78b848']]) h.add(new THREE.IcosahedronGeometry(r * s, 2), c, mat4(x + dx * s, dy * s, z + dz * s));
-  }
-  group.add(h.mesh({ outline: 0, shadow: false }));
+  gardenFence(group, course.yard);
+  house(group, (course.yard.x0 + course.yard.x1) / 2, -150);
+  farTrees(group, [[-110, 0, 1.2], [-130, 110, 1.5], [-100, 220, 1.3], [-10, 284, 1.2], [70, 300, 1.5], [170, 290, 1.4], [262, 210, 1.5], [268, 90, 1.3], [255, -20, 1.4]]);
 
   // The shed in the corner, with its door ajar.
   const S = course.shed, q = new Kit(), front = S.z - S.hz;
