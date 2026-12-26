@@ -199,7 +199,7 @@ export class UI {
     const focused = this.screen?.contains(document.activeElement) ? document.activeElement.dataset.course : null;
     const tile = (s) => `<button class="tile ${s.id === set.id ? 'on' : ''}" data-course="${s.id}" aria-pressed="${s.id === set.id}"><span class="swatch" style="background:${s.swatch}"><i>${s.icon}</i></span><b>${esc(s.name)}</b></button>`;
     const n = this.show(el(`
-      <div class="screen" data-lobby="1"><div class="panel">
+      <div class="screen" data-lobby="1"><div class="panel ${host ? 'wide host' : ''}">
         <h2>Room code</h2>
         <div class="code-big">${esc(room.code)}</div>
         <p class="muted" style="text-align:center">${room.private ? 'Private room. Friends open this page, choose Play online, and enter the code.' : 'This room is listed under Play online for anyone to join. Friends can also enter the code.'}</p>

@@ -130,6 +130,7 @@ select.text:disabled { opacity: 0.75; cursor: default; }
 
 /* World picker (solo) and the host's world tiles (lobby) */
 .panel.wide { max-width: min(94vw, 900px); }
+.panel.host { width: min(94vw, 900px); }
 .worlds { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); }
 .card.world { width: auto; color: var(--ink); display: flex; flex-direction: column; }
 .card.world em { font-style: normal; font-weight: 700; font-size: 14px; opacity: 0.75; }
