@@ -1,7 +1,7 @@
 // Checks the toy-scale household holes: each one's special hazard does its job, balls stay on the course, and a
 // simple bot that only ever hits sensible rams can finish every hole in a fair number of strokes.
 import { initPhysics, Game, moverAngle, moverPos } from '../shared/sim.js';
-import { courseById, COURSES, COURSE_SETS } from '../shared/courses/index.js';
+import { courseById, MINIGOLF } from '../shared/courses/index.js';
 import { SURF } from '../shared/constants.js';
 import { pathDist, pointAlong, qFromAxisAngle } from '../shared/math.js';
 import { polyLen } from '../shared/courses/household.js';
@@ -9,7 +9,6 @@ import { polyLen } from '../shared/courses/household.js';
 await initPhysics();
 let failed = 0;
 const check = (ok, msg) => { console.log((ok ? '  ok   ' : '  FAIL ') + msg); if (!ok) failed++; };
-const mini = COURSE_SETS.find((s) => s.id === 'minigolf');
 const R = 1.8;
 
 /** A solo game past its countdown, with the ball free and the cart parked out of the way. */
@@ -77,7 +76,7 @@ for (const id of ['kitchen', 'backyard', 'bedroom', 'bathroom']) {
   if (only.length && !only.includes(id)) continue;
   const c = courseById(id);
   console.log(c.name);
-  check(c.id === id && mini.holes.includes(COURSES.indexOf(c)), 'is in the Mini Golf set');
+  check(c.id === id && MINIGOLF.includes(c), 'is a mini golf hole');
 
   const roll = (x, z, vx, vz, opts) => shoot(c, at(c, x, z), { x: vx, y: 0, z: vz }, opts);
   if (id === 'kitchen') {

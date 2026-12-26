@@ -1,7 +1,7 @@
 // Carnival, Pinball Machine, Skate Park and Water Park: balls rolled into each hole's toys do what they should, and a
 // simple player who rams the ball towards the next bend can finish every hole within the stroke limit.
 import { initPhysics, Game, moverPos, moverAngle } from '../shared/sim.js';
-import { courseById, COURSES, COURSE_SETS } from '../shared/courses/index.js';
+import { courseById, MINIGOLF } from '../shared/courses/index.js';
 import { aimPoint, pathDist, qFromAxisAngle } from '../shared/math.js';
 import { polyLen } from '../shared/courses/fun-kit.js';
 import { BALL } from '../shared/constants.js';
@@ -9,7 +9,7 @@ import { BALL } from '../shared/constants.js';
 await initPhysics();
 let failed = 0;
 const check = (ok, msg) => { console.log((ok ? '  ok   ' : '  FAIL ') + msg); if (!ok) failed++; };
-const mini = COURSE_SETS.find((s) => s.id === 'minigolf').holes.map((i) => COURSES[i].id);
+const mini = MINIGOLF.map((c) => c.id);
 
 /** Rolls a free ball from (x, z) and calls each(ball position, events, tick) until it returns true or time runs out. */
 function roll(c, x, z, vx, vz, secs, each, tick = 0) {
@@ -82,7 +82,7 @@ const only = process.argv.slice(2); // course ids to play, or all four
 for (const id of ['carnival', 'pinball', 'skatepark', 'waterpark'].filter((k) => !only.length || only.includes(k))) {
   const c = courseById(id);
   console.log(c.name);
-  check(c.id === id && mini.includes(id), 'is in the Mini Golf set');
+  check(c.id === id && mini.includes(id), 'is a mini golf hole');
   const N = 6, rounds = Array.from({ length: N }, (_, i) => play(c, i + 1 + (+process.env.SEED || 0)));
   const avg = rounds.reduce((a, r) => a + r.strokes, 0) / N;
   check(rounds.every((r) => r.holed), `an attentive player always holes out (${rounds.map((r) => r.strokes).join(' ')}, average ${avg.toFixed(1)})`);
