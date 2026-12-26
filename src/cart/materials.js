@@ -266,6 +266,19 @@ export function createCartMaterials(config, decal) {
       { specColor: '#fff6c8', specEdge: 0.92, specStrength: 0.85 }
     ),
     red: toonMaterial('#d8323c'),
+    // used by the world sets (src/cart/worlds)
+    stone: toonMaterial('#a9adb8', { ramp: 'matte' }),
+    sand: toonMaterial('#e2b76a'),
+    bone: toonMaterial('#efe3c4', { ramp: 'soft' }),
+    leaf: toonMaterial('#4fae48'),
+    orange: toonMaterial('#ff8a24'),
+    coral: toonMaterial('#f2664e'),
+    pink: toonMaterial('#ff8fbd', { ramp: 'soft' }),
+    aqua: toonMaterial('#38a9dc'),
+    skin: toonMaterial('#f2b48c'),
+    crust: toonMaterial('#b8702f'),
+    choc: toonMaterial('#4a2c1d'),
+    spook: toonMaterial('#8dff7a', { ramp: 'soft', params: { emissive: '#4dff3a', emissiveIntensity: 0.6 } }),
     glass: new THREE.MeshToonMaterial({
       color: '#bfe9ff',
       gradientMap: toonRamp('soft'),

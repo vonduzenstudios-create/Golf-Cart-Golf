@@ -127,3 +127,6 @@ select.text:disabled { opacity: 0.75; cursor: default; }
 .hud .lineup:active { transform: translate(-50%, 3px); box-shadow: none; }
 .hud .lineup.no { cursor: default; padding: 7px 18px; background: rgba(26, 26, 34, 0.6); color: #fff; border-color: transparent; box-shadow: none; }
 @media (max-width: 700px) { .hud .lineup { bottom: 140px; font-size: 16px; } }
+
+/* Cart pieces earned this round. */
+.won { text-align: center; font-weight: 800; background: var(--yellow); border: 3px solid var(--ink); border-radius: 12px; padding: 8px 14px; margin: 12px 0 0; }

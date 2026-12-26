@@ -332,7 +332,7 @@ export class UI {
     this.q('h-overlay').innerHTML = '';
     this.q('h-overlay').style.pointerEvents = 'none';
     this.holeInfo = { index, total, course, mode };
-    if (index === 0) this.parByHole = [];
+    if (index === 0) { this.parByHole = []; this.won = []; }
     this.parByHole[index] = course.par;
   }
 
@@ -424,14 +424,26 @@ export class UI {
       </table>`;
   }
 
+  /** Cart pieces the player just earned, from the customizer's recordHole(). */
+  unlocked(items) {
+    this.won = [...(this.won || []), ...items];
+    sound.play('confirm');
+    this.toast(`🔓 Unlocked: ${items.map((i) => i.label).join(', ')} (${items[0].name} cart set)`, 'big long');
+  }
+
+  wonHtml() {
+    return this.won?.length ? `<p class="won">🔓 New in your garage: ${this.won.map((i) => esc(i.label)).join(', ')}</p>` : '';
+  }
+
   holeEnd({ players, card, mode, myId, last, headline }) {
     if (!this.hudEl) return;
     this.cardPinned = true;
-    this.q('h-overlay').innerHTML = `<div class="panel">${this.cardHtml(players, card, mode, myId, headline)}<p class="muted" style="text-align:center">${last ? 'Final results coming up…' : 'Next hole starting…'}</p></div>`;
+    this.q('h-overlay').innerHTML = `<div class="panel">${this.cardHtml(players, card, mode, myId, headline)}${this.wonHtml()}<p class="muted" style="text-align:center">${last ? 'Final results coming up…' : 'Next hole starting…'}</p></div>`;
     setTimeout(() => { this.cardPinned = false; }, (RULES.holeEndDelay - 0.3) * 1000);
   }
 
-  final({ players, card, mode, myId, again, menuLabel }) {
+  final(args) {
+    const { players, card, mode, myId, again, menuLabel } = args;
     this.cardPinned = false;
     const chaos = mode === 'chaos';
     const totals = players.map((p) => ({ p, t: (card[p.id] || []).reduce((a, b) => a + (b || 0), 0) })).sort((a, b) => (chaos ? b.t - a.t : a.t - b.t));
@@ -445,8 +457,8 @@ export class UI {
       headline = `Round complete: ${totals[0].t} stroke${totals[0].t === 1 ? '' : 's'} (${d === 0 ? 'level par' : d > 0 ? `${d} over par` : `${-d} under par`})`;
     }
     this.hideHud();
-    const n = this.show(el(`<div class="screen"><div class="panel">${this.cardHtml(players, card, mode, myId, headline)}
-      <div class="row" style="margin-top:16px"><button class="btn" data-a="again" autofocus>${esc(menuLabel)}</button><button class="btn plain" data-a="menu">Main menu</button></div></div></div>`));
-    this.click(n, '[data-a]', (e, b) => (b.dataset.a === 'again' ? again() : this.actions.leave()));
+    const n = this.show(el(`<div class="screen"><div class="panel">${this.cardHtml(players, card, mode, myId, headline)}${this.wonHtml()}
+      <div class="row" style="margin-top:16px"><button class="btn" data-a="again" autofocus>${esc(menuLabel)}</button>${this.won?.length ? '<button class="btn alt" data-a="garage">Garage</button>' : ''}<button class="btn plain" data-a="menu">Main menu</button></div></div></div>`));
+    this.click(n, '[data-a]', (e, b) => ({ again, garage: () => this.actions.garage(() => this.final(args)), menu: () => this.actions.leave() })[b.dataset.a]());
   }
 }

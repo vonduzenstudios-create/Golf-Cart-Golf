@@ -79,6 +79,11 @@ const view = new GameView(canvas, input, ui);
 
 function wire(s) {
   view.setSession(s);
+  s.on('event', (e) => {
+    if (e.t !== 'holed' || e.id !== s.myId || !s.game) return;
+    const won = customizerMod?.recordHole?.(s.game.course.id) || [];
+    if (won.length) ui.unlocked(won);
+  });
   s.on('hole', () => { playing = true; paused = false; finalShown = false; input.enabled = true; });
   s.on('holeEnd', (m) => {
     const g = s.game;

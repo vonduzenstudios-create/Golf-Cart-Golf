@@ -3,6 +3,7 @@
 
 import { Parts, box, cyl, latheX, sphere, torus, place, normalize } from './geo.js';
 import * as THREE from 'three';
+import { WORLD_LOOKS } from './worlds/index.js';
 
 const R = 0.23; // tyre radius
 const RIM = 0.131; // rim radius
@@ -79,6 +80,10 @@ function addRim(parts, assets, kind) {
     parts.add('rim', assets.wheel.rim.clone());
     parts.add('accent', assets.wheel.hub.clone());
     parts.add('dark', assets.wheel.drum.clone());
+    return;
+  }
+  if (WORLD_LOOKS[kind]) {
+    WORLD_LOOKS[kind].rims(parts, assets);
     return;
   }
   // dark barrel behind every procedural rim

@@ -68,6 +68,24 @@ const CSS = `
 .gcg-cz-opt:hover { background: #fff3c9; }
 .gcg-cz-opt:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--ink); }
 .gcg-cz-opt[aria-pressed="true"] { background: var(--sun); transform: translateY(2px); box-shadow: 0 1px 0 var(--ink); }
+.gcg-cz-opt small { display: block; font-size: 10px; font-weight: 900; text-transform: uppercase; letter-spacing: 0.06em; opacity: 0.6; }
+.gcg-cz-opt.is-locked { background: #e9e2d2; border-style: dashed; box-shadow: none; }
+.gcg-cz-opt.is-locked::after { content: "🔒"; margin-left: 5px; font-size: 12px; }
+.gcg-cz-opt.is-locked:hover { background: #fff3c9; }
+.gcg-cz-opt.is-locked[aria-pressed="true"] { background: #ffe7a3; }
+.gcg-cz-try {
+  position: absolute; left: 50%; bottom: 74px; transform: translateX(-50%); margin: 0; width: max-content; max-width: calc(100% - 32px);
+  background: var(--paper); border: 3px solid var(--ink); border-radius: 14px; padding: 8px 14px; font-size: 15px; font-weight: 800; text-align: center; pointer-events: none;
+}
+.gcg-cz-try[hidden] { display: none; }
+.gcg-cz-note { margin: 0 0 14px; font-size: 14px; font-weight: 700; line-height: 1.4; }
+.gcg-cz-world { background: var(--paper); border: 3px solid var(--ink); border-radius: 16px; padding: 12px; }
+.gcg-cz-world + .gcg-cz-world { margin-top: 12px; }
+.gcg-cz-world > .gcg-cz-btn { width: 100%; margin-top: 12px; padding: 7px 10px; }
+.gcg-cz-worldhead { display: flex; justify-content: space-between; align-items: baseline; font-size: 13px; font-weight: 800; }
+.gcg-cz-worldhead h2 { margin: 0; font-size: 19px; font-weight: 900; }
+.gcg-cz-bar { height: 12px; margin: 8px 0 12px; border: 2.5px solid var(--ink); border-radius: 999px; overflow: hidden; background: #e9e2d2; }
+.gcg-cz-bar i { display: block; height: 100%; background: var(--leaf); }
 .gcg-cz-swatches { display: grid; grid-template-columns: repeat(9, minmax(0, 1fr)); gap: 6px; }
 .gcg-cz-swatch {
   appearance: none; aspect-ratio: 1; width: 100%; padding: 0; border: 2.5px solid var(--ink); border-radius: 9px;
