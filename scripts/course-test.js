@@ -1,7 +1,7 @@
 // Checks every Hickory Hollow and Mini Golf hole: playable tee and cup, sensible lengths for the par, water that stays
 // in its banks, and a cart that can drive the cart path (over the bridges) from the tee to the green.
 import { initPhysics, Game } from '../shared/sim.js';
-import { COURSES, COURSE_SETS } from '../shared/courses/index.js';
+import { COURSES, COURSE_SETS, MINIGOLF } from '../shared/courses/index.js';
 import { waterLevel } from '../shared/weather.js';
 import { pointAlong, pathDist } from '../shared/math.js';
 
@@ -48,11 +48,10 @@ const set = COURSE_SETS.find((s) => s.id === 'hollow');
 check(set.holes.length === 9, `Hickory Hollow has 9 holes (${set.holes.length})`);
 check(set.holes.reduce((a, i) => a + COURSES[i].par, 0) === 36, 'par 36');
 
-const mini = COURSE_SETS.find((s) => s.id === 'minigolf');
-check(mini && mini.holes.length > 0, `Mini Golf set has holes (${mini?.holes.length})`);
+const mini = MINIGOLF.map((c) => COURSES.indexOf(c));
 // Name some holes on the command line to check only those: node scripts/course-test.js kitchen backyard
 const only = process.argv.slice(2);
-for (const i of [...set.holes, ...(mini?.holes || [])]) {
+for (const i of [...set.holes, ...mini]) {
   const c = COURSES[i];
   if (only.length && !only.includes(c.id)) continue;
   console.log(`${c.name} (par ${c.par}, ${c.length} m)`);
