@@ -40,7 +40,7 @@ const actions = {
     wire(session);
     session.start();
   },
-  create(isPrivate) { goOnline({ t: 'create', name: ui.getName(), cart, private: !!isPrivate }); },
+  create(isPrivate) { goOnline({ t: 'create', name: ui.getName(), cart, private: !!isPrivate, course: localStorage.getItem('gcg.course') }); },
   watchRooms,
   setPrivate(on) { session?.send?.({ t: 'private', on: !!on }); },
   join(code) { goOnline({ t: 'join', code, name: ui.getName(), cart }); },
@@ -94,6 +94,7 @@ function wire(s) {
     sound.music('menu');
     ui.final({
       players, card: m.card, mode: m.mode, myId: s.myId,
+      solo: !s.online,
       menuLabel: s.online ? 'Back to lobby' : 'Play again',
       again: () => (s.online ? actions.backToLobby() : actions.solo(soloHoles)),
     });
