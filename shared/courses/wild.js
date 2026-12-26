@@ -2,12 +2,14 @@
 // A hole describes its lanes as a signed distance function `out(x, z)`: metres outside the playable floor,
 // negative inside. Forks, islands and round greens all fall out of combining a few simple shapes with min and max,
 // and contourWalls() then runs a bumper wall along the outline, whatever its shape.
-import { segDist } from '../math.js';
+import { segDist, lerp, smoothstep } from '../math.js';
 
 export const rect = (x, z, x0, x1, z0, z1) => {
   const dx = Math.max(x0 - x, x - x1), dz = Math.max(z0 - z, z - z1);
   return Math.hypot(Math.max(dx, 0), Math.max(dz, 0)) + Math.min(Math.max(dx, dz), 0);
 };
+/** A tee box 22 m wide that narrows gently to a lane of half width W, so a straight shot from an outer tee is not stopped by a step in the wall. */
+export const teeBox = (x, z, W) => Math.max(Math.abs(x) - lerp(11, W, smoothstep(6, 40, z)), -20 - z, z - 42);
 export const disc = (x, z, cx, cz, r) => Math.hypot(x - cx, z - cz) - r;
 
 /** Distance to a polyline, how far along it the nearest point is, that point, and the direction of travel there. */

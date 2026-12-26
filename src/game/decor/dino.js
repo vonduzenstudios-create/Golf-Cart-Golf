@@ -4,13 +4,11 @@
 import * as THREE from 'three';
 import { cyl, cone, box, vary, instances, drawDecks, drawProps, solidMesh, vcolMat, paint, merge, mat4, limb, sweepRails, carpet, ink2d } from '../wild-kit.js';
 import { Sculpt, inked, wobble, glaze, skin } from '../sculpt.js';
+import { ball, eye, footprint, egg, fern, pterosaur, hollowLog, nestRing } from '../dino-kit.js';
 import { drawMovers } from '../adventure-decor-kit.js';
 
 const BONE = '#f1e8d2', BONE2 = '#d9cdb0', HIDE = '#5fa8a0', HIDE2 = '#458984', REX = '#e57a50', REX2 = '#b94e35', BELLY = '#f3cf94';
 const BRACH = '#8a7fc4', BRACH2 = '#6a5fa6', ANK = '#a9803f', ANK2 = '#7d5b2e';
-const ball = (r) => new THREE.SphereGeometry(r, 16, 12);
-/** Eyes for a creature: white, pupil and a glint, looking along dir. */
-const eye = (x, y, z, r, dx, dy, dz, white = '#fff8dc') => [glaze(ball(r), white, mat4(x, y, z)), glaze(ball(r * 0.55), '#1f1a24', mat4(x + dx * r * 0.62, y + dy * r * 0.62, z + dz * r * 0.62)), glaze(ball(r * 0.16), '#ffffff', mat4(x + dx * r * 1.05, y + r * 0.3 + dy * r, z + dz * r * 1.05))];
 
 function groundPaint(course) {
   const N = course.nest;
@@ -34,7 +32,7 @@ function groundPaint(course) {
     // The trail: trodden earth with three-toed footprints.
     const dirt = (pts, w) => { ink2d.poly(ctx, pts, '#a97c4a', w + 1.2); ink2d.poly(ctx, pts, '#c69a62', w); };
     dirt(course.trail.slice(2, -2), 12.6);
-    const print = (x, z, a, s, c) => { ctx.save(); ctx.translate(x, z); ctx.rotate(-a); ctx.fillStyle = c; ctx.beginPath(); ctx.ellipse(0, 0, 0.75 * s, 0.9 * s, 0, 0, 7); ctx.fill(); for (const e of [-1, 0, 1]) { ctx.save(); ctx.rotate(-e * 0.5); ctx.beginPath(); ctx.ellipse(0, 1.5 * s, 0.32 * s, 0.85 * s, 0, 0, 7); ctx.fill(); ctx.restore(); } ctx.restore(); };
+    const print = (...a) => footprint(ctx, ...a);
     course.trail.forEach((p, i, a) => { if (i % 2 || i < 4 || i > a.length - 5) return; const q = a[i + 1], h = Math.atan2(q[0] - p[0], q[1] - p[1]), s = i % 4 ? 2.6 : -2.6; print(p[0] + Math.cos(h) * s, p[1] - Math.sin(h) * s, h, 1.15, '#a4774a'); });
     for (let i = 0; i < 7; i++) print(-14 - i * 8.4, course.brachio.z + (i % 2 ? 6.8 : -6.8), -Math.PI / 2, 1.5, '#7aa83e');
     // The egg slope, sandy, with the three ways on marked: a log, a longneck, a footprint.
@@ -196,64 +194,6 @@ function ankyTail(L) {
   return s.mesh(0.22, { tint: (c, x, y, z) => (x < L && c.b < 0.4 && Math.sin(x * 2.2) > 0.6 ? ANK2 : wobble(x, y, z, 2) > 0.6 ? '#bba87f' : null), outline: 0.07 });
 }
 
-function hollowLog(course) {
-  const p = course.portals[0], g = new THREE.Group();
-  const bark = (x, y, z) => (Math.sin(Math.atan2(y, x) * 15 + wobble(x, y, z, 0.8) * 1.5) > 0.3 ? '#6f4a2c' : '#8a5f3a');
-  const tube = (L, r) => {
-    const rings = (R, flip) => Array.from({ length: 11 }, (_, i) => Array.from({ length: 27 }, (_, k) => { const a = (k / 26) * Math.PI * 2 * (flip ? -1 : 1), q = R * (1 + Math.sin(a * 5 + i * 0.4) * 0.035); return [Math.cos(a) * q, Math.sin(a) * q, (i / 10) * L]; }));
-    return merge([skin(rings(r, false), bark), skin(rings(r * 0.84, true), '#3b2718'), glaze(new THREE.RingGeometry(r * 0.83, r * 1.03, 26), '#e0b87e', mat4(0, 0, 0, 0, Math.PI, 0)), glaze(new THREE.RingGeometry(r * 0.83, r * 1.03, 26), '#e0b87e', mat4(0, 0, L)), glaze(new THREE.TorusGeometry(r * 0.94, 0.07, 6, 26), '#b98a52', mat4(0, 0, -0.02))]);
-  };
-  const add = (x, y, z, yaw, L, back) => {
-    const m = new THREE.Mesh(tube(L, 3.3), vcolMat({ side: THREE.DoubleSide }));
-    m.castShadow = m.receiveShadow = true;
-    const o = new THREE.Group();
-    m.position.set(0, 2.3, 0);
-    const dark = new THREE.Mesh(new THREE.CircleGeometry(2.8, 24), new THREE.MeshBasicMaterial({ color: 0x120c08, side: THREE.DoubleSide }));
-    dark.position.set(0, 2.3, back);
-    const moss = new Sculpt(0.4);
-    for (let i = 0; i < 6; i++) moss.ball((vary(i, 1) - 0.5) * 3, 5.45 - Math.abs(vary(i, 1) - 0.5) * 1.6, L * (0.12 + i * 0.15), 0.9, '#6fae3e', { s: [1.1, 0.35, 1.2] });
-    o.add(m, dark, moss.mesh(0.26, { outline: 0 }));
-    const caps = [];
-    for (let i = 0; i < 4; i++) caps.push(glaze(new THREE.SphereGeometry(0.6 - i * 0.08, 12, 6, 0, 7, 0, 1.6), '#ff7a4a', mat4(3.1, 2 + i * 0.7, L * (0.2 + i * 0.2), 0, 0, -0.5, 1, 0.5, 1)));
-    o.add(solidMesh(caps));
-    o.position.set(x, y, z); o.rotation.y = yaw;
-    g.add(o);
-  };
-  // In at the foot of the slope, out beyond the valley. A dark disc hides the end of each.
-  add(p.x, p.y, p.z - 0.6, p.yaw, 7.5, 2.6);
-  add(p.to.x, p.to.y, p.to.z - 6, p.to.yaw, 7, 4);
-  return g;
-}
-
-function egg(p) {
-  const spots = ['#7cc6a4', '#f2a65a', '#b78bd9', '#ff8f8f'][p.v % 4];
-  const g = new THREE.SphereGeometry(p.r, 22, 16), q = g.attributes.position;
-  for (let i = 0; i < q.count; i++) { const y = q.getY(i) / p.r; q.setXYZ(i, q.getX(i) * (1 - y * 0.12), q.getY(i) * 1.28, q.getZ(i) * (1 - y * 0.12)); }
-  return glaze(g, (x, y, z) => (wobble(x / p.r + p.v, y / p.r, z / p.r, 2.1) > 0.36 ? spots : '#fbf3df'), mat4(p.x, p.y + p.r * 1.0, p.z, 0, p.v, 0));
-}
-function fern(v) {
-  const parts = [];
-  for (let i = 0; i < 9; i++) {
-    const a = i * 0.7 + v, l = 2.3 + vary(i, v) * 0.7, pts = Array.from({ length: 5 }, (_, k) => { const u = k / 4; return [Math.cos(a) * l * u, 0.2 + Math.sin(u * 2.5) * 1.5, Math.sin(a) * l * u]; });
-    const wide = [0.12, 0.46, 0.5, 0.34, 0.04], sx = -Math.sin(a), sz = Math.cos(a);
-    parts.push(skin(pts.map(([x, y, z], k) => [[x + sx * wide[k], y - 0.14, z + sz * wide[k]], [x, y, z], [x - sx * wide[k], y - 0.14, z - sz * wide[k]]]), i % 2 ? '#4fae4a' : '#3a9448'));
-  }
-  return merge(parts);
-}
-function pterosaur() {
-  const g = new THREE.Group();
-  const s = new Sculpt(0.25).ball(0, 0, 0, 0.62, '#a0623f', { s: [0.85, 0.75, 2.1] }).limb([[0, 0.2, 1, 0.3], [0, 0.55, 1.8, 0.36]], '#a0623f').limb([[0, 0.55, 2, 0.24], [0, 0.35, 3.6, 0.05]], '#f2c14e', { k: 0.1 }).limb([[0, 0.7, 1.7, 0.24], [0, 1.25, 0.5, 0.06]], '#d8543a', { k: 0.1 });
-  g.add(s.mesh(0.14, { outline: 0.05 }));
-  const wings = [-1, 1].map((e) => {
-    const w = new THREE.Group();
-    const front = [[0, 0, 0.9], [e * 1.6, 0.25, 1.1], [e * 3.2, 0.15, 0.9], [e * 5.4, 0, -0.3]], back = [[0, 0, -1.1], [e * 1.4, 0.1, -0.7], [e * 3, 0.05, -0.55], [e * 5.4, 0, -0.35]];
-    w.add(new THREE.Mesh(merge([skin([front, back], (x) => (Math.abs(x) > 3 ? '#e0a070' : '#c98358')), limb(front.map((p, i) => [...p, 0.14 - i * 0.03]), '#8a4f30', 5)]), vcolMat({ side: THREE.DoubleSide })));
-    g.add(w);
-    return w;
-  });
-  return { g, wings };
-}
-
 export default function build(course, theme) {
   const group = new THREE.Group(), mat = vcolMat(), N = course.nest;
   group.add(carpet(course, theme, groundPaint(course), { edge: 0.62 }));
@@ -264,12 +204,9 @@ export default function build(course, theme) {
   group.add(sweepRails(course, 'bumperwall', logs, (i, a) => (Math.abs((a / 6.4) % 1 - 0.5) < 0.035 ? '#5e3f26' : grain[i])));
   // Slabs of slate stand across the corners.
   group.add(sweepRails(course, 'slab', [[-0.45, -5], [-0.5, -0.3], [-0.25, 0.05], [0.5, 0.05], [0.9, -0.5], [1, -5]], (i, a) => (i === 0 ? ['#8fa0a8', '#9fb0b6', '#83949d'][Math.floor(a / 2.4) % 3] : i < 3 ? '#c3d0d2' : '#74858e')));
-  const twig = [];
-  for (let i = 0; i < 16; i++) twig.push(glaze(cyl(0.11, 0.17, 4, 6), ['#8a6238', '#a97c48', '#6f4d2c', '#c49a5e'][i % 4], mat4((vary(i) - 0.5) * 1.5, -0.6 + i * 0.12, (vary(i, 2) - 0.5) * 0.6, Math.PI / 2 + (vary(i, 3) - 0.5) * 0.8, 0, (vary(i, 4) - 0.5) * 0.9)));
-  const ringOf = course.decks.filter((d) => d.kind === 'bumperwall' && inNest([d.x, 0, d.z]));
-  group.add(instances(ringOf, merge(twig), mat, (d, i) => ({ x: d.x, y: d.y, z: d.z, rot: d.yaw + (vary(i) - 0.5) * 0.2, s: [1.1, 1.2, 0.8 + vary(i) * 0.3] })));
+  group.add(nestRing(course.decks.filter((d) => d.kind === 'bumperwall' && inNest([d.x, 0, d.z]))));
 
-  group.add(longneck(course), ribcage(course), hollowLog(course));
+  group.add(longneck(course), ribcage(course), hollowLog(course.portals[0]));
   // Plates along both edges of the longneck's back, over the scale colliders.
   group.add(drawDecks(course, 'scale', merge([paint(box(2, 1.6, 2.1), HIDE2, mat4(0, -0.2, 0)), glaze(new THREE.SphereGeometry(1, 10, 8), '#f2a65a', mat4(0, 1.0, 0, 0, 0, 0, 1, 1.25, 0.8))]), mat));
   // The logs that split the slope, and the bank the hollow log runs into.
