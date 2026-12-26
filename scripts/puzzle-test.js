@@ -10,7 +10,7 @@ import { pathLen } from '../shared/courses/wild.js';
 await initPhysics();
 let failed = 0;
 const check = (ok, msg) => { console.log((ok ? '  ok   ' : '  FAIL ') + msg); if (!ok) failed++; };
-const IDS = ['windmill', 'pirate', 'neon', 'candy', 'haunted', 'pirateport', 'smugglers', 'treasuremap', 'broadside'];
+const IDS = ['windmill', 'pirate', 'neon', 'candy', 'haunted', 'witch', 'catacombs', 'clocktower', 'ghosttrain', 'pirateport', 'smugglers', 'treasuremap', 'broadside'];
 const only = process.argv.slice(2);
 
 /** Rams a ball lying at `from` along a heading, with the game's own hit, and follows it until it stops. */
@@ -111,9 +111,11 @@ for (const id of IDS) {
   check(!bad, `the cart route stays on the course${bad ? ` (off at ${bad.x.toFixed(0)}, ${bad.z.toFixed(0)})` : ''}`);
   for (const [k, p] of (c.portals || []).entries()) {
     // Some have a door that opens and shuts, so try a few moments.
+    // A pipe that changes its mind (`cycle`) is right when the ball comes out at any of its ends.
+    const ends = p.cycle ? p.cycle.to : [p.to];
     let r;
     for (let k0 = 0; k0 < 8 && !(r?.pipes > 0); k0++) r = shot(c, { x: p.x - Math.sin(p.yaw) * 6, z: p.z - Math.cos(p.yaw) * 6 }, p.yaw, 18, k0 * 50);
-    const gone = Math.hypot((r.at?.[0] ?? r.x) - p.to.x, (r.at?.[2] ?? r.z) - p.to.z);
+    const gone = Math.min(...ends.map((e) => Math.hypot((r.at?.[0] ?? r.x) - e.x, (r.at?.[2] ?? r.z) - e.z)));
     check(r.pipes > 0 && !r.oob && gone < 45, `pipe ${k + 1} takes a ball to its other end (${r.x.toFixed(0)}, ${r.z.toFixed(0)}${r.holed ? ', in the cup' : ''}${r.oob ? ', out' : ''})`);
   }
   for (const [k, p] of (c.pads || []).entries()) {
