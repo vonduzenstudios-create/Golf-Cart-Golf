@@ -57,7 +57,8 @@ function robot(c, route = c.path) {
     const on = pointAlong(a.pts, a.along + 16), near = d < 22;
     const base = near ? Math.atan2(c.hole.x - at.x, c.hole.z - at.z) : Math.atan2(on.x - at.x, on.z - at.z);
     let best = null;
-    for (const wait of [0, 90, 200]) for (const sp of near ? [7, 11, 16] : [14, 22, 32, 45]) for (const da of [0, -0.12, 0.12, -0.35, 0.35, ...(near ? [] : [-0.8, 0.8])]) {
+    for (const wait of [0, 120]) for (const sp of near ? [7, 11, 16] : [14, 22, 32, 45]) for (const da of [0, -0.12, 0.12, -0.35, 0.35, ...(near ? [] : [-0.8, 0.8])]) {
+      if (best?.holed) break;
       const r = shot(c, at, base + da, sp, { startTick: tick + wait });
       const score = r.holed ? -100 : r.oob ? 1e4 : left(r);
       if (!best || score < best.score) best = { ...r, score, sp };
