@@ -48,7 +48,7 @@ const land = (x, z, d) => floor(x, z) + 2 + smoothstep(3, 11, d) * 9 + Math.max(
 
 const FACE = HALL.z1 - 1.6;
 const course = puzzleHole({
-  id: 'catacombs', name: 'Bone Catacombs', par: 7, theme: 'haunted', music: 'haunted', decor: 'catacombs',
+  id: 'catacombs', name: 'Bone Catacombs', par: 7, theme: 'haunted', music: 'haunted', decor: 'catacombs', sheltered: true,
   describe: 'Three skulls swallow a ball and spit it out somewhere else. Trust the one whose eyes burn, or cross the broken bridge and time the snapping jaws.',
   tee: { x: 0, z: 0 }, hole, o, movers, floor, land, pits: [WELL, CHASM], margin: 20,
   landSurf: SURF.ROCK,

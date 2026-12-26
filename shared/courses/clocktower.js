@@ -28,12 +28,12 @@ const GEAR = { r: 5.4, teeth: 8 };
 const gear = (x, z, dir, phase) => ({ id: 'gear', x, y: LEVEL[1] + 1.25, z, axis: Y, spin: 0.8 * dir, phase, boxes: [0, 1, 2, 3].map((k) => ({ x: 0, y: 0, z: 0, hx: GEAR.r, hy: 1.2, hz: 0.95, q: { x: 0, y: Math.sin((k * Math.PI) / 8), z: 0, w: Math.cos((k * Math.PI) / 8) } })) });
 const cuckoo = (z, side, offset) => ({ id: 'cuckoo', side, x: 104 + side * 16.4, y: LEVEL[2] + 1.9, z, slide: { x: -side * 12, y: 0, z: 0 }, piston: true, period: 4, offset, boxes: [{ x: 0, y: 0, z: 0, hx: 5, hy: 1.7, hz: 1.7 }] });
 const hand = (id, r0, r1, w, spin, phase) => ({ id, r0, r1, w, x: hole.x, y: LEVEL[3] + 0.9, z: hole.z, axis: Y, spin, phase, boxes: [{ x: 0, y: 0, z: (r0 + r1) / 2, hx: w, hy: 0.7, hz: (r1 - r0) / 2 }] });
-const ANCHOR = { x: 76, z: 14, half: 8 };
+const ANCHOR = { x: 76, z: 14, half: 7 };
 const movers = [
   pendulum(26, 0), pendulum(44, 0.5),
   gear(28, 110.6, 1, 0), gear(46, 121.4, -1, Math.PI / 8),
   cuckoo(92, 1, 0), cuckoo(78, -1, 0.5),
-  { id: 'anchor', x: ANCHOR.x, y: LEVEL[3] + 1.6, z: ANCHOR.z, axis: Y, swing: 0.62, hold: 1.6, period: 5, offset: 0, boxes: [{ x: 0, y: 0, z: 0, hx: 0.7, hy: 1.4, hz: ANCHOR.half }] },
+  { id: 'anchor', x: ANCHOR.x, y: LEVEL[3] + 1.6, z: ANCHOR.z, axis: Y, swing: 0.95, hold: 1.6, period: 5.5, offset: 0, boxes: [{ x: 0, y: 0, z: 0, hx: 0.7, hy: 1.4, hz: ANCHOR.half }] },
   // Seen from above the hands go round the right way.
   hand('minute', 4.6, 19.5, 0.6, -0.42, 0), hand('hour', 4.6, 13, 0.9, -0.11, 2),
 ];
@@ -48,7 +48,7 @@ const course = puzzleHole({
   greens: [FACE],
   pipes: [pipe(MOUSE.x, MOUSE.z, Math.PI / 2, { x: 104, z: 72, yaw: Math.PI }, '#ffb347')],
   path: [[0, 0], [0, 116], [22, 119], [36, 116], [52, 113], [86, 116], [104, 116], [104, 14], [84, 14], [76, 20], [66, 14], [52, 14], [hole.x, hole.z]],
-  cartPath: [[0, 10], [0, 100], [6, 112], [20, 121], [34, 121], [40, 110], [54, 110], [70, 116], [92, 116], [103, 108], [104, 90], [104, 26], [96, 15], [86, 14], [78, 22.6], [70, 20], [58, 15], [52, 22], [52, 50]],
+  cartPath: [[0, 10], [0, 100], [6, 112], [20, 121], [34, 121], [40, 110], [54, 110], [70, 116], [92, 116], [103, 108], [104, 90], [104, 26], [96, 15], [88, 18], [82, 23], [70, 23], [58, 15], [52, 22], [52, 50]],
   aimNear: 20, face: FACE, gear: GEAR, pend: PEND, bells, mouse: MOUSE, anchor: ANCHOR, levels: LEVEL,
   look: {
     sky: ['#050918', '#16244f', '#c98a5a'], fog: ['#2a3563', 90, 460], sun: '#ffe9bd', sunDir: [-0.35, 0.8, -0.4], hemi: ['#b9b8e6', '#4a3a3a', 1.2], sunI: 1.5,
