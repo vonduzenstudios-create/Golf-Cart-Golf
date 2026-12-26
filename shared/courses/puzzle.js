@@ -93,6 +93,8 @@ export function puzzleHole(spec) {
     bounds: B, length: Math.round(pathLen(path)), hole: { ...hole, y: base(hole.x, hole.z) },
     heightAt, surfaceAt, maskAt, terrainMaskAt: maskAt, out, floor, inPit, pits, corners, lanes, strips,
     decks, solids: o ? o.solids : [], ...(portals.length ? { portals } : null), ...(pads.length ? { pads } : null), ...(ballPush ? { ballPush } : null),
+    // `deepPits: y` calls a ball or cart lost once it has dropped below the rim of a pit at that height, so nothing can wedge in it.
+    ...(spec.deepPits !== undefined ? { lost: (x, y, z, kind) => y < spec.deepPits - (kind === 'ball' ? -0.6 : 0.8) && inPit(x, z) } : null),
     // Outside the walls is out of play, as at a real putt-putt.
     outOfPlay: (x, z) => out(x, z) > 1.4,
     // Aim at the next bend of the route, or at the cup from the last straight.

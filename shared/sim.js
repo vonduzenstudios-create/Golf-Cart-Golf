@@ -123,9 +123,10 @@ export class Game {
       const at = moverPos(m, 0);
       const body = world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(at.x, at.y, at.z).setRotation(qFromAxisAngle(m.axis || NO_AXIS, moverAngle(m, 0))));
       for (const b of m.boxes) {
-        // A box, or a ball when it has a radius (rolling boulders).
+        // A box, or a ball when it has a radius (rolling boulders). `slick` and `bounce` work as they do on decks (a turning mirror).
         world.createCollider((b.r ? RAPIER.ColliderDesc.ball(b.r) : RAPIER.ColliderDesc.cuboid(b.hx, b.hy, b.hz)).setTranslation(b.x, b.y, b.z).setRotation(b.q || { x: 0, y: 0, z: 0, w: 1 })
-          .setFriction(0.6).setRestitution(0.45).setCollisionGroups(tg), body);
+          .setFrictionCombineRule(b.slick ? RAPIER.CoefficientCombineRule.Min : RAPIER.CoefficientCombineRule.Average)
+          .setFriction(b.slick ? 0 : 0.6).setRestitution(b.bounce ?? 0.45).setCollisionGroups(tg), body);
       }
       return { m, body };
     });
@@ -224,7 +225,7 @@ export class Game {
 
   spotFree(x, z) {
     const c = this.course;
-    if (!c.maskAt(x, z) || c.inWater(x, z)) return false;
+    if (!c.maskAt(x, z) || c.inWater(x, z) || c.inPit?.(x, z)) return false;
     if (!c.maskAt(x + 1.5, z) || !c.maskAt(x - 1.5, z) || !c.maskAt(x, z + 1.5) || !c.maskAt(x, z - 1.5)) return false;
     return !this.solids.some((s) => Math.hypot(s.x - x, s.z - z) < s.r);
   }
