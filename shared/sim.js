@@ -46,13 +46,14 @@ const swingWave = (m, tick) => clamp(Math.sin((tick * DT * Math.PI * 2) / m.peri
 /**
  * Where a course part is at a simulation tick. Parts with `slide: { x, y, z }` travel that far from their home and
  * back every `period` seconds, starting `offset` (0..1) of the way through: smoothly, or as a `piston` that waits,
- * shoots out, holds and draws back slowly.
+ * shoots out, holds and draws back slowly. With `loop` they go one way only and start again from home (barrels
+ * rolling down a hill), so hide both ends.
  */
 export function moverPos(m, tick) {
   if (!m.slide) return { x: m.x, y: m.y, z: m.z };
   const u = (((tick * DT) / m.period + (m.offset || 0)) % 1 + 1) % 1;
   const ease = (k) => k * k * (3 - 2 * k);
-  const k = !m.piston ? 0.5 - 0.5 * Math.cos(u * Math.PI * 2)
+  const k = m.loop ? u : !m.piston ? 0.5 - 0.5 * Math.cos(u * Math.PI * 2)
     : u < 0.4 ? 0 : u < 0.5 ? ease((u - 0.4) / 0.1) : u < 0.65 ? 1 : 1 - ease((u - 0.65) / 0.35);
   return { x: m.x + m.slide.x * k, y: m.y + m.slide.y * k, z: m.z + m.slide.z * k };
 }
@@ -250,7 +251,11 @@ export class Game {
     for (const p of this.players.values()) this.preBall(p.ball);
     for (const { m, body } of this.movers) {
       body.setNextKinematicRotation(qFromAxisAngle(m.axis || NO_AXIS, moverAngle(m, this.tick)));
-      if (m.slide) body.setNextKinematicTranslation(moverPos(m, this.tick));
+      if (!m.slide) continue;
+      const to = moverPos(m, this.tick);
+      // Back to the start of a loop in one jump, without sweeping up everything on the way.
+      if (m.loop && (to.x - body.translation().x) * m.slide.x + (to.y - body.translation().y) * m.slide.y + (to.z - body.translation().z) * m.slide.z < 0) body.setTranslation(to, true);
+      else body.setNextKinematicTranslation(to);
     }
     if (this.course.pads) stepPads(this);
     if (this.course.portals) stepPortals(this);
@@ -542,8 +547,9 @@ export class Game {
     let pushed = false;
     if ((b.grounded || sub > 0.3) && c.ballPush) {
       // Speed strips (e.g. the run-up to a loop) and currents under a floating ball: push the ball along up to a target
-      // speed. The tick lets a push move about (a turning sprinkler) while every side still agrees on it.
-      const push = c.ballPush(p.x, p.z, this.tick, p.y);
+      // speed. The tick lets a push move about (a turning sprinkler) while every side still agrees on it, and the
+      // ball's speed lets a push leave slow balls alone, so they can settle (a rolling ship).
+      const push = c.ballPush(p.x, p.z, this.tick, p.y, Math.hypot(v.x, v.z));
       if (push) {
         const along = v.x * push.x + v.z * push.z;
         if (along < push.max) { pushed = true; v.x += push.x * push.a * DT; v.z += push.z * push.a * DT; }
