@@ -1,7 +1,7 @@
 // The adventure mini golf holes: Castle Siege, Pharaoh's Tomb, Wild West Mine and Ninja Dojo. Rolls real balls at each
 // hole's special parts, then has a robot golfer play the whole hole. `node scripts/adventure-test.js mine` runs one hole.
 import { initPhysics, Game, moverAngle, moverPos } from '../shared/sim.js';
-import { COURSES, COURSE_SETS } from '../shared/courses/index.js';
+import { COURSES, MINIGOLF } from '../shared/courses/index.js';
 import { BALL } from '../shared/constants.js';
 import { aimPoint } from '../shared/math.js';
 import { alongPath, pathLen } from '../shared/courses/wild.js';
@@ -71,7 +71,6 @@ function finish(c) {
 }
 const share = (secs, ok) => { let n = 0; for (let t = 0; t < secs * 60; t++) if (ok(t)) n++; return n / (secs * 60); };
 
-const mini = COURSE_SETS.find((s) => s.id === 'minigolf');
 const holes = {
   castle(c) {
     const bridge = c.movers.find((m) => m.id === 'drawbridge');
@@ -152,7 +151,7 @@ for (const [id, test] of Object.entries(holes)) {
   if (only && only !== id) continue;
   const c = course(id);
   console.log(c.name);
-  check(mini.holes.includes(COURSES.indexOf(c)), 'is in the Mini Golf set');
+  check(MINIGOLF.includes(c), 'is a mini golf hole');
   test(c);
   finish(c);
 }

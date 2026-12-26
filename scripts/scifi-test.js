@@ -1,15 +1,14 @@
 // Robot Factory, Mad Science Lab, Rooftop City and Moon Base: what makes each hole its own works. Tee, cup and the
 // drive to the green are covered by course-test.js.
 import { initPhysics, Game } from '../shared/sim.js';
-import { COURSES, COURSE_SETS } from '../shared/courses/index.js';
+import { COURSES, MINIGOLF } from '../shared/courses/index.js';
 
 await initPhysics();
 let failed = 0;
 const check = (ok, msg) => { console.log((ok ? '  ok   ' : '  FAIL ') + msg); if (!ok) failed++; };
-const mini = COURSE_SETS.find((s) => s.id === 'minigolf');
 const get = (id) => {
   const c = COURSES.find((k) => k.id === id);
-  check(!!c && mini.holes.includes(COURSES.indexOf(c)), `${c?.name || id} is in the Mini Golf set`);
+  check(!!c && MINIGOLF.includes(c), `${c?.name || id} is a mini golf hole`);
   return c;
 };
 /** Rolls a ball from (x, z) at (vx, vz) with matching spin until it stops, drops or leaves; `wait` ticks pass first. */

@@ -40,7 +40,7 @@ npm run build
 npm start        # serves the game and the WebSocket on http://localhost:3000
 ```
 
-`npm test` runs a headless check of the physics, rules and weather. `node scripts/net-test.js` plays two simulated clients against a running server.
+`npm test` runs every headless check in `scripts/*-test.js` (physics, rules, weather and each hole); name some to run only those, such as `npm test worlds course`. `node scripts/net-test.js` plays two simulated clients against a running server.
 
 ## Controls
 
