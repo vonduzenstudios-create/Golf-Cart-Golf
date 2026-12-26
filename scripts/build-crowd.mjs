@@ -1,7 +1,7 @@
 // Turns some of the driver characters (the same rigged glTF files as build-drivers.mjs) into standing figures for the
 // scenery: knights on the castle walls, townsfolk in the mine, spectators at the dojo.
 //
-//   node scripts/build-crowd.mjs <folder with the character .gltf files>
+//   node scripts/build-crowd.mjs <folder with the character .gltf files> [figure ids; all of them if left out]
 //
 // Each figure is one frame of one clip baked into a plain mesh with vertex colours: no skeleton, no textures and one
 // draw call. Writes public/models/crowd/<id>.glb; src/game/crowd.js loads them.
@@ -24,6 +24,7 @@ const FIGURES = {
   explorer: ['OldClassy_Male', 'Idle', 0], 'explorer-f': ['OldClassy_Female', 'Victory', 0.45],
   cowboy: ['Cowboy_Male', 'Idle', 0], 'cowboy-f': ['Cowboy_Female', 'Victory', 0.45], gunslinger: ['Cowboy_Hair', 'Shoot_OneHanded', 0.5],
   ninja: ['Ninja_Male', 'Punch', 0.4], 'ninja-sand': ['Ninja_Sand', 'SwordSlash', 0.35], kimono: ['Kimono_Male', 'Idle', 0], 'kimono-f': ['Kimono_Female', 'Victory', 0.45],
+  pirate: ['Pirate_Male', 'Idle', 0], 'pirate-sword': ['Pirate_Male', 'SwordSlash', 0.35], 'pirate-cheer': ['Pirate_Male', 'Victory', 0.45],
 };
 
 await MeshoptEncoder.ready;
@@ -31,7 +32,9 @@ const io = new NodeIO().registerExtensions([EXTMeshoptCompression, KHRMeshQuanti
 const outDir = path.join(root, 'public/models/crowd');
 fs.mkdirSync(outDir, { recursive: true });
 
+const only = process.argv.slice(3);
 for (const [id, [file, clip, at]] of Object.entries(FIGURES)) {
+  if (only.length && !only.includes(id)) continue;
   const doc = await io.read(path.join(src, `${file}.gltf`)), R = doc.getRoot();
   const anim = R.listAnimations().find((a) => a.getName() === clip);
   if (!anim) throw new Error(`${file} has no ${clip} clip`);

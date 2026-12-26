@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { paint, merge, mat4, vcolMat } from './toon.js';
 import { instances, deckQ } from './wild-kit.js';
+import { portalExit } from '../../shared/portals.js';
 import { Kit as BaseKit, deckMat } from './household-kit.js';
 
 export { deckMat, deckQ, mat4, paint, merge, vcolMat };
@@ -49,7 +50,8 @@ const swirlTex = () => {
 };
 /**
  * The pipes of a course: a mouth with a turning swirl at each way in, and a ring in the same colour on the floor where it
- * comes out. mouth(kit, pipe) can add its own dressing round a mouth; the kit's origin is on the floor, +z going in.
+ * comes out. A pipe with a `cycle` marks every end in its own colour and its mouth takes the colour of the one that is
+ * open, so pass the tick to update(). mouth(kit, pipe) can add its own dressing round a mouth; the kit's origin is on the floor, +z going in.
  */
 export function pipes(course, { mouth = () => {}, rim = true, lip = '#fff3d6' } = {}) {
   const group = new THREE.Group(), spin = [], tex = swirlTex();
@@ -67,20 +69,28 @@ export function pipes(course, { mouth = () => {}, rim = true, lip = '#fff3d6' } 
     const hole = new THREE.Mesh(new THREE.CircleGeometry(2.6, 28), new THREE.MeshBasicMaterial({ map: tex, color: p.color, side: THREE.DoubleSide }));
     hole.position.set(p.x + Math.sin(p.yaw) * 0.9, p.y + 2.35, p.z + Math.cos(p.yaw) * 0.9);
     hole.rotation.y = p.yaw + Math.PI;
-    group.add(hole); spin.push(hole);
+    group.add(hole); spin.push({ hole, p });
     // Where it comes out.
-    const x = p.to.x + Math.sin(p.to.yaw) * 1.5, z = p.to.z + Math.cos(p.to.yaw) * 1.5;
-    const mat = new THREE.MeshBasicMaterial({ color: p.color, ...flat });
-    const pad = new THREE.Mesh(new THREE.CircleGeometry(2.5, 28), new THREE.MeshBasicMaterial({ color: p.color, transparent: true, opacity: 0.35, ...flat }));
-    pad.rotation.x = -Math.PI / 2; pad.position.set(x, p.to.y + 0.08, z);
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(2.7, 0.22, 8, 32), mat);
-    ring.rotation.x = -Math.PI / 2; ring.position.set(x, p.to.y + 0.05, z);
-    const arrow = new THREE.Mesh(new THREE.CircleGeometry(1, 3), mat);
-    arrow.rotation.set(-Math.PI / 2, 0, p.to.yaw - Math.PI / 2, 'XYZ');
-    arrow.position.set(x + Math.sin(p.to.yaw) * 4, p.to.y + 0.1, z + Math.cos(p.to.yaw) * 4);
-    group.add(pad, ring, arrow);
+    for (const to of p.cycle ? p.cycle.to : [p.to]) {
+      const color = to.color || p.color;
+      const x = to.x + Math.sin(to.yaw) * 1.5, z = to.z + Math.cos(to.yaw) * 1.5;
+      const mat = new THREE.MeshBasicMaterial({ color: color, ...flat });
+      const pad = new THREE.Mesh(new THREE.CircleGeometry(2.5, 28), new THREE.MeshBasicMaterial({ color: color, transparent: true, opacity: 0.35, ...flat }));
+      pad.rotation.x = -Math.PI / 2; pad.position.set(x, to.y + 0.08, z);
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(2.7, 0.22, 8, 32), mat);
+      ring.rotation.x = -Math.PI / 2; ring.position.set(x, to.y + 0.05, z);
+      const arrow = new THREE.Mesh(new THREE.CircleGeometry(1, 3), mat);
+      arrow.rotation.set(-Math.PI / 2, 0, to.yaw - Math.PI / 2, 'XYZ');
+      arrow.position.set(x + Math.sin(to.yaw) * 4, to.y + 0.1, z + Math.cos(to.yaw) * 4);
+      group.add(pad, ring, arrow);
+    }
   }
-  return { group, update(t) { for (const m of spin) m.rotation.z = -t * 2.4; } };
+  return {
+    group,
+    update(t, tick = t * 60) {
+      for (const { hole, p } of spin) { hole.rotation.z = -t * 2.4; if (p.cycle) hole.material.color.set(portalExit(p, tick).color || p.color); }
+    },
+  };
 }
 
 /** A flat, gently rolling sheet of liquid with bright flecks that drift: { x0, x1, z0, z1 } at height y. */
