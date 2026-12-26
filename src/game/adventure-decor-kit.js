@@ -201,7 +201,7 @@ export function sign(text, w, h, { bg = '#5a3a22', fg = '#ffe9b8', font = 'Georg
 /** Chevrons on the floor along a ball strip { x0, x1, z0, z1 } that run in its direction. */
 export function chevrons(course, strip, dir, [base, lit], step = 2.6) {
   const group = new THREE.Group(), list = [];
-  const geo = merge([-1, 1].map((s) => paint(new THREE.PlaneGeometry(0.6, 2.6), '#ffffff', mat4(s * 0.8, 0, 0, -Math.PI / 2, s * -0.75))));
+  const geo = merge([-1, 1].map((s) => paint(new THREE.PlaneGeometry(0.6, 2.6), '#ffffff', mat4(s * 0.8, 0, 0, -Math.PI / 2, 0, s * -0.75))));
   const alongX = !!dir.x, a0 = alongX ? strip.x0 : strip.z0, a1 = alongX ? strip.x1 : strip.z1;
   const mid = alongX ? (strip.z0 + strip.z1) / 2 : (strip.x0 + strip.x1) / 2, n = Math.max(1, Math.floor((a1 - a0) / step));
   for (let i = 0; i < n; i++) {

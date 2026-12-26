@@ -2,30 +2,12 @@
 // pieces, the siege camp and the lake. Colliders live in shared/courses/castle.js; this only draws.
 import * as THREE from 'three';
 import { Bag, blocks, byKind, skirt, sheet, drawMovers, flames, onDeck, onWall, masonry, patch, tunnelMouth, tint, hash, box, cyl, cone, rbox, orb, pill, ringGeo, lathe, tube, cutout } from '../adventure-decor-kit.js';
+import { CROWN, SWORD, DRAGON, shield, torch } from '../castle-props.js';
 import { crowd } from '../crowd.js';
 import { mat4, paint, merge, vcolMat } from '../toon.js';
 
 const STONE = ['#a9adb8', '#a0a4b0', '#b3b6bf', '#989ca9'], DARK = ['#8d919e', '#858997', '#979ba7'], COPING = '#c3c6ce';
 const WOOD = '#8a5f38', OAK = '#6b4a2c', IRON = '#3b3f4b', RED = '#c8313a', BLUE = '#2f6fb8', GOLD = '#ffd23f', CREAM = '#f4ead2', SLATE = '#3f5d94';
-
-// Heraldic shapes, about 2 units across.
-const SHIELD = [[-1, 1.1], [1, 1.1], [1, 0.1], [0.72, -0.62], [0, -1.25], [-0.72, -0.62], [-1, 0.1]];
-const CROWN = [[-0.7, -0.45], [0.7, -0.45], [0.8, 0.5], [0.4, 0.05], [0, 0.65], [-0.4, 0.05], [-0.8, 0.5]];
-const SWORD = [[-0.1, 1], [0.1, 1], [0.12, -0.15], [0.45, -0.15], [0.45, -0.33], [0.1, -0.33], [0.1, -0.7], [-0.1, -0.7], [-0.1, -0.33], [-0.45, -0.33], [-0.45, -0.15], [-0.12, -0.15]];
-const DRAGON = [[-0.75, -0.1], [-0.35, 0.05], [-0.3, 0.35], [-0.62, 0.78], [-0.1, 0.55], [0.1, 0.85], [0.3, 0.5], [0.72, 0.7], [0.55, 0.2], [0.75, -0.2], [0.45, -0.55], [0.1, -0.7], [0.3, -0.35], [0.1, -0.2], [-0.2, -0.3]];
-
-/** A shield with an emblem, facing -z before the matrix is applied. */
-function shield(bag, field, emblem, color, at, s = 1) {
-  bag.within(at, (b) => b.within([0, 0, 0, 0, Math.PI, 0, s], (k) => {
-    k.add(cutout(SHIELD.map(([x, y]) => [x * 1.14, y * 1.12]), 0.16), GOLD);
-    k.add(cutout(SHIELD, 0.2), field, 0, 0, 0.06);
-    if (emblem) k.add(cutout(emblem, 0.14, 0.03), color, 0, 0, 0.22);
-  }));
-}
-function torch(bag, spots, x, y, z, nx, nz) {
-  bag.soft(cyl(0.1, 0.14, 1.3, 8), OAK, x - nx * 0.45, y, z - nz * 0.45, nz * -0.35, 0, nx * 0.35).soft(cyl(0.36, 0.22, 0.4, 10), IRON, x - nx * 0.68, y + 0.68, z - nz * 0.68);
-  spots.push([x - nx * 0.68, y + 0.95, z - nz * 0.68, 0.75]);
-}
 
 function castle(course, fires) {
   const bag = new Bag(), trim = new Bag(), G = course.gate;
