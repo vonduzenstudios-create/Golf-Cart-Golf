@@ -130,3 +130,27 @@ select.text:disabled { opacity: 0.75; cursor: default; }
 
 /* Cart pieces earned this round. */
 .won { text-align: center; font-weight: 800; background: var(--yellow); border: 3px solid var(--ink); border-radius: 12px; padding: 8px 14px; margin: 12px 0 0; }
+
+/* World picker (solo) and the host's world tiles (lobby) */
+.panel.wide { max-width: min(94vw, 900px); }
+.panel.host { width: min(94vw, 900px); }
+.worlds { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); }
+.card.world { width: auto; color: var(--ink); display: flex; flex-direction: column; }
+.card.world em { font-style: normal; font-weight: 700; font-size: 14px; opacity: 0.75; }
+.card:focus-visible, .tile:focus-visible { outline: 4px solid var(--yellow); outline-offset: 3px; }
+.world .swatch, .tile .swatch, .picked .swatch { display: flex; align-items: center; justify-content: center; }
+.swatch i { font-style: normal; font-size: 34px; line-height: 1; filter: drop-shadow(0 2px 0 rgba(26, 26, 34, 0.5)); }
+.card.world .swatch { height: 64px; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 6px; margin: 8px 0 10px; }
+.tile { font: inherit; color: var(--ink); font-size: 13px; padding: 5px; border: 3px solid var(--ink); border-radius: 12px; background: #fff; cursor: pointer; }
+.tile:hover { filter: brightness(1.05); }
+.tile.on { background: var(--yellow); box-shadow: 0 3px 0 var(--ink); }
+.tile .swatch { height: 38px; border-radius: 7px; margin-bottom: 3px; }
+.tile .swatch i { font-size: 24px; }
+.tile b { display: block; line-height: 1.15; }
+.picked { display: flex; align-items: center; gap: 12px; margin: 12px 0 10px; }
+.picked .swatch { width: 92px; height: 64px; flex: none; border: 3px solid var(--ink); border-radius: 10px; }
+.picked b { display: block; font-size: 20px; }
+.picked span:not(.swatch) { font-weight: 700; font-size: 14px; opacity: 0.75; }
+.picked small { display: block; line-height: 1.3; }
+@media (max-width: 480px) { .worlds { grid-template-columns: 1fr 1fr; } }
