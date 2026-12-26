@@ -3,6 +3,7 @@
 
 import * as THREE from 'three';
 import { sanitizeCartConfig } from './config.js';
+import { WORLD_LOOKS } from './worlds/index.js';
 
 const MAX = 260;
 const _m = new THREE.Matrix4();
@@ -52,7 +53,8 @@ const hsl = (h, s, l) => _c.setHSL(((h % 1) + 1) % 1, s, l);
 
 /**
  * Each style: geometry, how fast it emits, and per-particle behaviour.
- * colour(t, particle, base) writes into _c for life fraction t (0 -> 1).
+ * colour(t, particle, base, out, scratch) writes into _c (passed as `out`) for life fraction t (0 -> 1).
+ * A geometry with vertex colours has them multiplied by that colour.
  */
 const STYLES = {
   flame: {
@@ -127,7 +129,7 @@ const STYLES = {
  */
 export function createBoostTrail(config) {
   const cfg = sanitizeCartConfig(config);
-  const style = STYLES[cfg.trail];
+  const style = STYLES[cfg.trail] || WORLD_LOOKS[cfg.trail]?.trail;
   const object3D = new THREE.Group();
   object3D.name = 'cart_boost_trail';
   if (!style) {
@@ -138,6 +140,7 @@ export function createBoostTrail(config) {
   const geometry = style.geometry();
   const material = new THREE.MeshBasicMaterial({
     color: '#ffffff',
+    vertexColors: !!geometry.attributes.color,
     transparent: !!(style.additive || style.opacity),
     opacity: style.opacity ?? 1,
     blending: style.additive ? THREE.AdditiveBlending : THREE.NormalBlending,
@@ -231,7 +234,7 @@ export function createBoostTrail(config) {
       _q.setFromEuler(_e);
       _m.compose(p.pos, _q, _s.set(s, s, s));
       mesh.setMatrixAt(n, _m);
-      style.colour(t, p, base);
+      style.colour(t, p, base, _c, _c2);
       mesh.setColorAt(n, _c);
       n++;
     }

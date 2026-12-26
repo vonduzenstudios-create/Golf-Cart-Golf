@@ -1,5 +1,6 @@
 // Starts nothing itself: connects two clients to a running server and plays a few seconds of each mode.
 import WebSocket from 'ws';
+import { WORLDS } from '../shared/worlds/index.js';
 const url = process.argv[2] || 'ws://localhost:3000/ws';
 const open = () => new Promise((res, rej) => { const ws = new WebSocket(url); ws.msgs = []; ws.on('message', (d) => ws.msgs.push(JSON.parse(d))); ws.on('open', () => res(ws)); ws.on('error', rej); });
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -75,6 +76,34 @@ for (const mode of ['classic', 'together', 'chaos']) {
   const hole = await until(b, (m) => m.t === 'hole');
   check(hole.wx && hole.wx.id === 'fog', `every client is told the weather for the hole (${JSON.stringify(hole.wx)})`);
   a.close(); b.close();
+  await wait(200);
+}
+{
+  console.log('worlds');
+  const a = await open(), b = await open(), w = await open();
+  a.send(JSON.stringify({ t: 'create', name: 'Ann', cart: {}, course: 'pirate' }));
+  const room = await until(a, (m) => m.t === 'room');
+  check(room.course === 'pirate', 'a room can be created in a world');
+  b.send(JSON.stringify({ t: 'join', code: room.code, name: 'Bob', cart: {} }));
+  await until(b, (m) => m.t === 'room' && m.players.length === 2);
+  b.send(JSON.stringify({ t: 'course', course: 'dino' }));
+  a.send(JSON.stringify({ t: 'course', course: 'atlantis' }));
+  for (const world of WORLDS) {
+    a.send(JSON.stringify({ t: 'course', course: world.id }));
+    await until(b, (m) => m.t === 'room' && m.course === world.id && b.msgs.indexOf(m) > 1);
+  }
+  const seen = b.msgs.filter((m) => m.t === 'room').map((m) => m.course);
+  check(!seen.includes('atlantis') && seen.filter((c) => c === 'dino').length === 1, 'only the host can change the world, and only to a real one');
+  check(WORLDS.every((x) => seen.includes(x.id)), 'every world can be picked, and guests are told');
+  a.send(JSON.stringify({ t: 'course', course: 'haunted' }));
+  w.send(JSON.stringify({ t: 'rooms' }));
+  await until(w, (m) => m.t === 'rooms' && m.rooms.some((r) => r.code === room.code && r.course === 'haunted'));
+  check(true, 'the open room list shows the world');
+  a.send(JSON.stringify({ t: 'start' }));
+  const hole = await until(b, (m) => m.t === 'hole');
+  const haunted = WORLDS.find((x) => x.id === 'haunted');
+  check(hole.course === haunted.holes[0].id && hole.n === haunted.holes.length, `the round plays that world's holes (${hole.course}, ${hole.n} in all)`);
+  a.close(); b.close(); w.close();
   await wait(200);
 }
 console.log(failed ? `${failed} check(s) failed` : 'All checks passed');

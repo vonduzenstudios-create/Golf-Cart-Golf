@@ -12,6 +12,7 @@ export {
   seededRandom,
   cartConfigsEqual,
 } from './config.js';
+export { WORLD_SETS, WORLD_SET_KEYS, worldSetById } from './world-sets.js';
 export { buildCart, setCartConfig, updateCart, disposeCart } from './buildCart.js';
 export { loadCartAssets, getCartAssets } from './model.js';
 export { createBoostTrail } from './trails.js';

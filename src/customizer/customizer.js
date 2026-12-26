@@ -13,16 +13,20 @@ import {
   updateCart,
   disposeCart,
   createBoostTrail,
+  WORLD_SETS,
   playHorn as fallbackHorn,
 } from '../cart/index.js';
 import { toonRamp, getOutlineMaterial } from '../cart/materials.js';
 import { loadCartConfig, saveCartConfig } from './storage.js';
 import { injectStyles } from './styles.js';
+import { isUnlocked, setProgress, unlockHint } from './unlocks.js';
 
 // What each tab shows. { options: key } is a grid of choices, { color: key }
-// a colour picker, { number: key } a stepper.
+// a colour picker, { number: key } a stepper, { worlds: true } the sets earned in each world.
+// `earned: key` is the grid of that key's world options.
+const EARNED = 'Earned in the worlds';
 const TABS = [
-  { id: 'body', label: 'Body', sections: [{ label: 'Body kit', options: 'body' }] },
+  { id: 'body', label: 'Body', sections: [{ label: 'Body kit', options: 'body' }, { label: EARNED, earned: 'body' }] },
   // one section per driver group ("Everyday", "Legends", ...), in the order they appear in CART_OPTIONS
   {
     id: 'driver',
@@ -54,6 +58,7 @@ const TABS = [
       { label: 'Rims', options: 'rims' },
       { label: 'Rim colour', color: 'rimColor' },
       { label: 'Tires', options: 'tires' },
+      { label: `Rims: ${EARNED.toLowerCase()}`, earned: 'rims' },
     ],
   },
   {
@@ -62,6 +67,7 @@ const TABS = [
     sections: [
       { label: 'Roof', options: 'roof' },
       { label: 'Roof colour', color: 'roofColor', when: (c) => c.roof !== 'none' },
+      { label: EARNED, earned: 'roof' },
     ],
   },
   {
@@ -71,6 +77,7 @@ const TABS = [
       { label: 'Accessory', options: 'accessory' },
       { label: 'Underglow', options: 'underglow' },
       { label: 'Glow colour', color: 'glowColor', when: (c) => c.underglow === 'on' },
+      { label: `Accessories: ${EARNED.toLowerCase()}`, earned: 'accessory' },
     ],
   },
   {
@@ -79,10 +86,13 @@ const TABS = [
     sections: [
       { label: 'Boost trail', options: 'trail' },
       { label: 'Trail colour', color: 'trailColor', when: (c) => c.trail !== 'none' },
+      { label: EARNED, earned: 'trail' },
     ],
   },
   { id: 'horn', label: 'Horn', sections: [{ label: 'Horn (tap to hear it)', options: 'horn' }] },
+  { id: 'worlds', label: 'World sets', sections: [{ worlds: true }] },
 ];
+const KIND = { rims: 'Rims', trail: 'Boost', accessory: 'Extra', roof: 'Roof', body: 'Body kit' };
 
 const el = (tag, className, text) => {
   const node = document.createElement(tag);
@@ -107,6 +117,9 @@ export function createCustomizer(options = {}) {
   const container = options.container || document.body;
   const autoSave = options.autoSave !== false;
   let config = sanitizeCartConfig(options.config || loadCartConfig());
+  // Locked options being tried on: shown on the turntable, never saved.
+  let trying = {};
+  const shown = () => ({ ...config, ...trying });
   let activeTab = TABS[0].id;
   let isOpen = false;
   let disposed = false;
@@ -127,7 +140,10 @@ export function createCustomizer(options = {}) {
   const boostBtn = el('button', 'gcg-cz-btn', 'Boost');
   hornBtn.type = boostBtn.type = 'button';
   actions.append(hornBtn, boostBtn);
-  stage.append(canvas, title, hint, actions);
+  const tryNote = el('p', 'gcg-cz-try');
+  tryNote.setAttribute('role', 'status');
+  tryNote.hidden = true;
+  stage.append(canvas, title, hint, actions, tryNote);
 
   const panel = el('div', 'gcg-cz-panel');
   const tabsEl = el('div', 'gcg-cz-tabs');
@@ -171,28 +187,67 @@ export function createCustomizer(options = {}) {
   };
 
   // ---------------------------------------------------------- panel ----
-  function optionGrid(key, group) {
+  function optionButton(key, o, kind) {
+    const b = el('button', 'gcg-cz-opt', o.label);
+    b.type = 'button';
+    b.dataset.key = key;
+    b.dataset.value = o.id;
+    b.setAttribute('aria-pressed', String(shown()[key] === o.id));
+    if (kind) b.prepend(el('small', '', kind));
+    const locked = !isUnlocked(key, o);
+    if (locked) {
+      b.classList.add('is-locked');
+      b.title = unlockHint(key, o);
+      b.setAttribute('aria-label', `${o.label}, locked. ${b.title}. Press to try it on.`);
+    }
+    b.addEventListener('click', () => {
+      if (locked) tryOn(key, o.id);
+      else set(key, o.id);
+      if (key === 'horn') honk();
+      else sound('click');
+    });
+    return b;
+  }
+
+  function optionGrid(key, { group, earned = false } = {}) {
     const grid = el('div', 'gcg-cz-grid');
     for (const o of CART_OPTIONS[key]) {
-      if (group && o.group !== group) continue;
-      const b = el('button', 'gcg-cz-opt', o.label);
-      b.type = 'button';
-      b.dataset.key = key;
-      b.dataset.value = o.id;
-      b.setAttribute('aria-pressed', String(config[key] === o.id));
-      b.addEventListener('click', () => {
-        set(key, o.id);
-        if (key === 'horn') honk();
-        else sound('click');
-      });
-      grid.appendChild(b);
+      if ((group && o.group !== group) || !!o.world !== earned) continue;
+      grid.appendChild(optionButton(key, o, earned ? setProgress(o.world).name : ''));
     }
     return grid;
   }
 
+  function worldSets() {
+    const wrap = el('div', 'gcg-cz-worlds');
+    wrap.appendChild(el('p', 'gcg-cz-note', "Sink your ball on a world's holes, solo or online, to earn its cart set. Press a locked piece to try it on."));
+    for (const { world } of WORLD_SETS) {
+      const p = setProgress(world);
+      const box = el('section', 'gcg-cz-world');
+      const head = el('div', 'gcg-cz-worldhead');
+      head.append(el('h2', '', `${p.icon} ${p.title}`.trim()), el('span', '', `${p.done} of ${p.total} holes`));
+      const bar = el('div', 'gcg-cz-bar');
+      bar.appendChild(el('i')).style.width = `${(100 * p.done) / p.total}%`;
+      const grid = el('div', 'gcg-cz-grid');
+      for (const item of p.items) grid.appendChild(optionButton(item.key, { ...item, world }, KIND[item.key]));
+      const all = p.items.every((i) => i.unlocked);
+      const wear = el('button', 'gcg-cz-btn', all ? 'Wear the set' : 'Try on the set');
+      wear.type = 'button';
+      wear.dataset.key = 'set';
+      wear.dataset.value = world;
+      wear.addEventListener('click', () => {
+        sound('click');
+        wearSet(p);
+      });
+      box.append(head, bar, grid, wear);
+      wrap.appendChild(box);
+    }
+    return wrap;
+  }
+
   function colorPicker(key) {
     const wrap = el('div', 'gcg-cz-swatches');
-    const current = config[key];
+    const current = shown()[key];
     for (const c of PAINT_SWATCHES) {
       const b = el('button', 'gcg-cz-swatch');
       b.type = 'button';
@@ -253,10 +308,12 @@ export function createCustomizer(options = {}) {
     bodyEl.replaceChildren();
     const tab = TABS.find((t) => t.id === activeTab);
     for (const section of tab.sections) {
-      if (section.when && !section.when(config)) continue;
+      if (section.when && !section.when(shown())) continue;
       const box = el('section', 'gcg-cz-section');
-      box.appendChild(el('h2', 'gcg-cz-label', section.label));
-      if (section.options) box.appendChild(optionGrid(section.options, section.group));
+      if (section.label) box.appendChild(el('h2', 'gcg-cz-label', section.label));
+      if (section.options) box.appendChild(optionGrid(section.options, { group: section.group }));
+      else if (section.earned) box.appendChild(optionGrid(section.earned, { earned: true }));
+      else if (section.worlds) box.appendChild(worldSets());
       else if (section.color) box.appendChild(colorPicker(section.color));
       else if (section.number) box.appendChild(stepper(section.number));
       bodyEl.appendChild(box);
@@ -277,14 +334,45 @@ export function createCustomizer(options = {}) {
   // ---------------------------------------------------------- state ----
   function commit({ rerender = true, trail = false } = {}) {
     if (autoSave) saveCartConfig(config);
-    setCartConfig(cart, config);
+    setCartConfig(cart, shown());
     if (trail) rebuildTrail();
+    showTrying();
     if (rerender) renderBody(true);
     options.onChange?.({ ...config });
   }
 
+  /** The banner over the cart that says which pieces are only being tried on. */
+  function showTrying() {
+    const list = Object.entries(trying)
+      .map(([key, id]) => [key, CART_OPTIONS[key]?.find((o) => o.id === id)])
+      .filter(([key, o]) => o && !isUnlocked(key, o));
+    tryNote.hidden = !list.length;
+    if (list.length === 1) tryNote.textContent = `Trying on: ${list[0][1].label}. ${unlockHint(...list[0])} to keep it.`;
+    else if (list.length) tryNote.textContent = 'Trying on locked pieces. They come off when you leave the garage.';
+  }
+
+  function tryOn(key, id) {
+    if (trying[key] === id) delete trying[key]; // press again to take it off
+    else trying[key] = id;
+    if (key === 'trail') boostUntil = performance.now() + 1800;
+    commit({ trail: key === 'trail' });
+  }
+
+  /** Puts a whole set on in its own colours. If any of it is locked it is all a try-on, colours too. */
+  function wearSet(p) {
+    const look = { ...p.colors, ...Object.fromEntries(p.items.map((i) => [i.key, i.id])) };
+    if (p.items.every((i) => i.unlocked)) {
+      config = sanitizeCartConfig({ ...config, ...look });
+      trying = {};
+    } else trying = look;
+    boostUntil = performance.now() + 1800;
+    commit({ trail: true });
+  }
+
   function set(key, value, opts = {}) {
-    if (config[key] === value) return;
+    const wasTrying = key in trying;
+    delete trying[key];
+    if (config[key] === value && !wasTrying) return;
     config = sanitizeCartConfig({ ...config, [key]: value });
     const trail = key === 'trail' || key === 'trailColor';
     if (trail) boostUntil = performance.now() + 1800;
@@ -293,6 +381,7 @@ export function createCustomizer(options = {}) {
 
   function setConfig(next) {
     config = sanitizeCartConfig(next);
+    trying = {};
     commit({ trail: true });
   }
 
@@ -329,7 +418,7 @@ export function createCustomizer(options = {}) {
 
   function rebuildTrail() {
     trail.dispose();
-    trail = createBoostTrail(config);
+    trail = createBoostTrail(shown());
     scene.add(trail.object3D);
   }
 
@@ -350,6 +439,9 @@ export function createCustomizer(options = {}) {
     camera.updateProjectionMatrix();
   }
 
+  // the world roofs are tall, so step back a little for them
+  const roofRoom = () => (CART_OPTIONS.roof.find((o) => o.id === shown().roof)?.world ? 1.14 : 1);
+
   function frame(now) {
     raf = requestAnimationFrame(frame);
     const dt = Math.min((now - last) / 1000 || 0.016, 0.05);
@@ -359,7 +451,7 @@ export function createCustomizer(options = {}) {
     turntable.rotation.y = view.yaw;
     // keep the whole cart in frame whatever the shape of the stage
     const fit = camera.aspect < 1.25 ? 1.25 / camera.aspect : 1;
-    const dist = view.dist * Math.min(fit, 2.2);
+    const dist = view.dist * Math.min(fit, 2.2) * roofRoom();
     camera.position.set(0, 0.95 + Math.sin(view.pitch) * dist, Math.cos(view.pitch) * dist);
     camera.lookAt(0, 0.9, 0);
 
@@ -416,7 +508,7 @@ export function createCustomizer(options = {}) {
   hornBtn.addEventListener('click', honk);
   randomBtn.addEventListener('click', () => {
     sound('click');
-    setConfig(randomCartConfig());
+    setConfig(randomCartConfig(Math.random, (o, key) => isUnlocked(key, o)));
     boostUntil = performance.now() + 900;
   });
   resetBtn.addEventListener('click', () => {
@@ -534,6 +626,7 @@ export function createCustomizer(options = {}) {
     if (disposed) return;
     if (nextConfig) {
       config = sanitizeCartConfig(nextConfig);
+      trying = {};
       setCartConfig(cart, config);
       rebuildTrail();
     }
@@ -552,6 +645,12 @@ export function createCustomizer(options = {}) {
     if (!isOpen) return;
     isOpen = false;
     root.hidden = true;
+    if (Object.keys(trying).length) {
+      trying = {};
+      setCartConfig(cart, config);
+      rebuildTrail();
+      showTrying();
+    }
     cancelAnimationFrame(raf);
     trail.clear();
     holdBoost(false);
@@ -587,7 +686,7 @@ export function createCustomizer(options = {}) {
     /** The current (always valid) config. */
     getConfig: () => ({ ...config }),
     setConfig,
-    /** Jump to a tab: body, driver, paint, decal, wheels, roof, extras, boost, horn. */
+    /** Jump to a tab: body, driver, paint, decal, wheels, roof, extras, boost, horn, worlds. */
     showTab,
     dispose,
   };
