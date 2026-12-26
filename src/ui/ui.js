@@ -2,11 +2,16 @@
 import { COURSES, COURSE_SETS, courseSetById } from '../../shared/courses/index.js';
 import { WORLD_SIZE, worldOfCourse } from '../../shared/worlds/index.js';
 import { PLAYER_COLORS, RULES } from '../../shared/constants.js';
-import { sound } from '../optional.js';
+import { customizerMod, sound } from '../optional.js';
 import { WEATHER_CHOICES, choiceName, cleanChoice } from '../../shared/weather.js';
 import { LIGHTING_CHOICES, LIGHTING_NAMES, cleanLighting } from '../../shared/lighting.js';
 import { BAND_CHOICES, getCel, setCel, resetCel, celRange } from '../gfx/cel.js';
 
+/** How much of a world's cart set the player has earned, for its card in the picker. */
+const cartSetLine = (world) => {
+  const p = customizerMod?.setProgress?.(world);
+  return p ? `<em>🔓 Cart set: ${p.items.filter((i) => i.unlocked).length} of ${p.items.length}</em>` : '';
+};
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const el = (html) => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild; };
 const SWATCH = { green: 'linear-gradient(#bfe6ff 45%, #6ec24f 45%)', sky: 'linear-gradient(#9fd6ff 55%, #fff 55% 62%, #78cc55 62%)', christmas: 'linear-gradient(#2b3f7a 45%, #f2f7ff 45%)',
@@ -107,7 +112,7 @@ export class UI {
   /** Solo, step one: choose a world, or one of the other courses. */
   solo() {
     const last = localStorage.getItem('gcg.course');
-    const card = (s) => `<button class="card world" data-c="${s.id}" ${s.id === last ? 'autofocus' : ''}><span class="swatch" style="background:${s.swatch}"><i>${s.icon}</i></span><b>${esc(s.name)}</b><em>${holeCount(s)} · par ${parOf(s)}</em><small>${esc(s.describe)}</small></button>`;
+    const card = (s) => `<button class="card world" data-c="${s.id}" ${s.id === last ? 'autofocus' : ''}><span class="swatch" style="background:${s.swatch}"><i>${s.icon}</i></span><b>${esc(s.name)}</b><em>${holeCount(s)} · par ${parOf(s)}</em>${s.world ? cartSetLine(s.id) : ''}<small>${esc(s.describe)}</small></button>`;
     const n = this.show(el(`
       <div class="screen"><div class="panel wide">
         <h2>Choose a world</h2>
@@ -360,7 +365,7 @@ export class UI {
     this.q('h-overlay').innerHTML = '';
     this.q('h-overlay').style.pointerEvents = 'none';
     this.holeInfo = { index, total, course, mode };
-    if (index === 0) this.parByHole = [];
+    if (index === 0) { this.parByHole = []; this.won = []; }
     this.parByHole[index] = course.par;
   }
 
@@ -452,14 +457,26 @@ export class UI {
       </table>`;
   }
 
+  /** Cart pieces the player just earned, from the customizer's recordHole(). */
+  unlocked(items) {
+    this.won = [...(this.won || []), ...items];
+    sound.play('confirm');
+    this.toast(`🔓 Unlocked: ${items.map((i) => i.label).join(', ')} (${items[0].name} cart set)`, 'big long');
+  }
+
+  wonHtml() {
+    return this.won?.length ? `<p class="won">🔓 New in your garage: ${this.won.map((i) => esc(i.label)).join(', ')}</p>` : '';
+  }
+
   holeEnd({ players, card, mode, myId, last, headline }) {
     if (!this.hudEl) return;
     this.cardPinned = true;
-    this.q('h-overlay').innerHTML = `<div class="panel">${this.cardHtml(players, card, mode, myId, headline)}<p class="muted" style="text-align:center">${last ? 'Final results coming up…' : 'Next hole starting…'}</p></div>`;
+    this.q('h-overlay').innerHTML = `<div class="panel">${this.cardHtml(players, card, mode, myId, headline)}${this.wonHtml()}<p class="muted" style="text-align:center">${last ? 'Final results coming up…' : 'Next hole starting…'}</p></div>`;
     setTimeout(() => { this.cardPinned = false; }, (RULES.holeEndDelay - 0.3) * 1000);
   }
 
-  final({ players, card, mode, myId, again, menuLabel, solo }) {
+  final(args) {
+    const { players, card, mode, myId, again, menuLabel, solo } = args;
     this.cardPinned = false;
     const chaos = mode === 'chaos';
     const totals = players.map((p) => ({ p, t: (card[p.id] || []).reduce((a, b) => a + (b || 0), 0) })).sort((a, b) => (chaos ? b.t - a.t : a.t - b.t));
@@ -473,8 +490,10 @@ export class UI {
       headline = `Round complete: ${totals[0].t} stroke${totals[0].t === 1 ? '' : 's'} (${d === 0 ? 'level par' : d > 0 ? `${d} over par` : `${-d} under par`})`;
     }
     this.hideHud();
-    const n = this.show(el(`<div class="screen"><div class="panel">${this.cardHtml(players, card, mode, myId, headline)}
-      <div class="row" style="margin-top:16px"><button class="btn" data-a="again" autofocus>${esc(menuLabel)}</button>${solo ? '<button class="btn alt" data-a="worlds">Choose a world</button>' : ''}<button class="btn plain" data-a="menu">Main menu</button></div></div></div>`));
-    this.click(n, '[data-a]', (e, b) => { if (b.dataset.a === 'again') { again(); return; } this.actions.leave(); if (b.dataset.a === 'worlds') this.solo(); });
+    const n = this.show(el(`<div class="screen"><div class="panel">${this.cardHtml(players, card, mode, myId, headline)}${this.wonHtml()}
+      <div class="row" style="margin-top:16px"><button class="btn" data-a="again" autofocus>${esc(menuLabel)}</button>${this.won?.length ? '<button class="btn alt" data-a="garage">Garage</button>' : ''}${solo ? '<button class="btn alt" data-a="worlds">Choose a world</button>' : ''}<button class="btn plain" data-a="menu">Main menu</button></div></div></div>`));
+    this.click(n, '[data-a]', (e, b) => ({
+      again, garage: () => this.actions.garage(() => this.final(args)), menu: () => this.actions.leave(), worlds: () => { this.actions.leave(); this.solo(); },
+    })[b.dataset.a]());
   }
 }
