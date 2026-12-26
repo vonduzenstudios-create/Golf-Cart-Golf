@@ -55,7 +55,7 @@ const seed = 219;
 const land = (x, z, d) => floor(x, z) + 0.6 + smoothstep(2.4, 11, d) * (9 + fbm(x / 13, z / 13, seed) * 8) + smoothstep(12, 30, d) * 9 + fbm(x / 5, z / 5, seed + 3) * 1.2;
 
 const course = puzzleHole({
-  id: 'smugglers', name: "Smuggler's Grotto", par: 7, theme: 'pirate', music: 'haunted', decor: 'smugglers',
+  id: 'smugglers', name: "Smuggler's Grotto", par: 7, theme: 'pirate', music: 'haunted', sheltered: true, decor: 'smugglers',
   describe: 'Under the dripstones, then ride the underground river or bounce through the crystals. Sink the ball in the eye of the whirlpool to drop in beside the vault.',
   tee: { x: 0, z: 0 }, hole, o, movers, posts, push, floor, land, landSurf: (x, z, d) => (d < 2.6 ? SURF.PATH : SURF.ROCK),
   lanes: [R(-11, 11, -21, 36), { pts: ENTRY, w: 10 }, { ...FORK }, { pts: DRY, w: 8 }, { pts: RIVER, w: 8 }, { x: POOL.x, z: POOL.z, r: POOL.r }, { pts: LONG, w: 10 }, { ...VAULT }],
@@ -68,7 +68,7 @@ const course = puzzleHole({
   gates: GATES, crystals, heaps, pool: POOL, fork: FORK, vault: VAULT, gate: GATE, river: RIVER, bridge: BRIDGE, chasm: CHASM, long: LONG, dry: DRY, entry: ENTRY,
   look: {
     swatch: 'linear-gradient(#10243a 40%, #2fd0d8 40% 52%, #3f5a6a 52% 80%, #ffc93f 80%)',
-    sky: ['#050d18', '#0f2a3e', '#1d4a58'], fog: ['#123044', 70, 330], sun: '#bfe6ff', sunDir: [0.3, 0.85, 0.35], hemi: ['#8fc4dc', '#3a4450', 1.25], sunI: 1.35,
+    sky: ['#050d18', '#0f2a3e', '#1d4a58'], fog: ['#123044', 70, 330], sun: '#bfe6ff', sunDir: [0.3, 0.85, 0.35], hemi: ['#a8d4e6', '#4a5664', 1.6], sunI: 1.7,
     cliff: '#43586a', clouds: { n: 0 }, night: true, sea: true, flag: '#ffc93f',
     surf: { [SURF.ROCK]: '#4c6072', [SURF.PATH]: '#5f7482', [SURF.FAIRWAY]: '#3b8f86', [SURF.GREEN]: '#48ad92', [SURF.TEE]: '#b8683a', [SURF.BRIDGE]: '#8a5a34' },
   },

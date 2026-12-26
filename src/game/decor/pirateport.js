@@ -2,9 +2,9 @@
 // tavern, the canal and drawbridge, the harbour with its ships, the crane and the great anchor. Colliders live in
 // shared/courses/pirateport.js; this only draws.
 import * as THREE from 'three';
-import { build, many, banks, pipes, walls, mat4, of, solidsOf, sheet, drawMovers, flames, hash, liquid } from '../puzzle-kit.js';
+import { build, banks, pipes, walls, mat4, of, solidsOf, sheet, drawMovers, flames, hash, liquid } from '../puzzle-kit.js';
 import { sign } from '../adventure-decor-kit.js';
-import { PLANK, DARK, BONE, ROPE, IRON, barrel, cannon, skullFace, lantern, crate, sloop, railGeo, garland } from '../pirate-kit.js';
+import { PLANK, DARK, ROPE, IRON, barrel, cannon, skullFace, lantern, crate, sloop, railGeo, garland } from '../pirate-kit.js';
 import { crowd } from '../crowd.js';
 
 const PAINT = ['#f2c14e', '#e9806e', '#7cc4c0', '#f4ead2', '#d98fb0', '#8fb8e0', '#f0a35a'], TRIM = '#fff6e4', TILE = ['#c4553f', '#b34a38', '#d0654a'];
@@ -116,7 +116,7 @@ function tavern(course) {
     k.slab([[-11.4, 0], [11.4, 0], [0, 4.9]], 0.9, plaster, mat4(T.x0, y + 8, 98, 0, -Math.PI / 2, 0));
     for (const s of [-1, 1]) for (let r = 0; r < 3; r++) k.box(T.x0 + 1.6, y + 8.3 + r * 1.75, 98 + s * (10.7 - r * 4), 5.4, 0.35, 4.6, TILE[r], s * 0.4);
     k.box(T.x0, y + 7.6, 98, 1.5, 0.8, 8.4, beam).box(T.x1, y + 7.6, 98, 1.5, 0.8, 10, beam);
-    k.within(mat4(T.x0 - 1.6, y + 11, 98, 0, -Math.PI / 2, 0), () => { // the parrot
+    k.within(mat4(T.x0 - 0.2, y + 15.4, 98, 0, -Math.PI / 2, 0, 1.25), () => { // the parrot
       k.ball(0, 0, 0, 0.95, '#e0403a', 1.5).ball(0, 1.6, 0.2, 0.75, '#e0403a').ball(0, 1.55, 0.75, 0.42, '#ffd23f', 0.9, 1.2).ball(0, 1.6, 0.42, 0.5, '#fff6e4');
       for (const s of [-1, 1]) k.ball(s * 0.85, 0, -0.1, 0.8, '#2f7fd0', 1.6, 0.8, 0.4).ball(s * 0.36, 1.85, 0.72, 0.13, '#1b1726').box(s * 0.25, -1.9, -0.2, 0.35, 1.8, 0.2, s > 0 ? '#2f7fd0' : '#ffd23f', 0.2);
     });
@@ -227,7 +227,7 @@ export default function build_(course) {
   const tubes = pipes(course, { rim: false, mouth: (k, p) => {
     const col = p.cellar ? '#d9a520' : '#8a3b3b';
     for (const s of [-1, 1]) k.box(s * 2.9, 2.4, 0.7, 0.5, 5, 0.8, col);
-    k.box(0, 5, 0.7, 6.4, 0.6, 0.9, col).within(mat4(0, 6, 0.4, 0, Math.PI, 0), () => (p.cellar ? barrel(k.within(mat4(), () => {}), 0) : skullFace(k, 0.7)));
+    k.box(0, 5, 0.7, 6.4, 0.6, 0.9, col).within(mat4(0, 6, 0.4, 0, Math.PI, 0), () => (p.cellar ? barrel(k) : skullFace(k, 0.7)));
   } });
   group.add(tubes.group, sheet(course.seaY, '#3aa3c4', 900, 0, 40));
   const Y = course.high, at = (x, z, ry, id = 'pirate', extra = {}) => ({ id, x, y: extra.y ?? course.heightAt(x, z), z, ry, s: 1.25, ...extra });
@@ -237,7 +237,6 @@ export default function build_(course) {
     at(98, 40, 1.4, 'pirate'), at(126, 18, -1.7, 'pirate-cheer', { hop: true }), at(60, 13, 3.3, 'pirate-cheer', { hop: true }), at(54, 14, 3.1, 'explorer-f', { hop: true }), at(47, 14.5, 3, 'pirate-sword'),
   ]);
   group.add(people.group);
-  void many; void BONE;
   return { group, update(time, tick) {
     const t = tick ?? time * 60;
     pose(time, t); tubes.update(time); people.update(time);

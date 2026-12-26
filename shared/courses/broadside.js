@@ -14,7 +14,7 @@ const o = obstacles();
 const hole = { x: B.x, z: -5 };
 
 // Ship one. The cabin at the break of the quarterdeck leaves a stair on either side.
-o.box(-6, 6, 0, POOP + 3, 21, 38, 'cabin');
+o.box(-6, 6, 0, POOP + 3, 21, 38, 'cabin', { bounce: 1 });
 o.post(0, 50, 1.7, 0, 9, 'mast', { bounce: 0.8, top: 46 });
 const HOLDS = [R(-6, 6, 60, 70, { ship: 0 }), R(-68, -52, 56, 66, { ship: 1 })];
 o.post(0, 106, 1.6, 0, 9, 'mast', { bounce: 0.8, top: 40 });
@@ -34,6 +34,10 @@ o.post(-60, 46, 1.7, 0, 9, 'mast', { bounce: 0.8, top: 46 });
 for (const s of [-1, 1]) o.box(B.x + Math.min(s * 6.5, s * HW), B.x + Math.max(s * 6.5, s * HW), 0, POOP + 2.6, 21, 38, 'cabin');
 for (const x of [-70, -50]) o.post(x, -5, 1.3, POOP, 2.6, 'chest', { bounce: 0.8 });
 o.wall(-64, 6, -56, 6, 'grating', { y: POOP, h: 2 });
+// Stowed along the rails: the helm, barrels and the captain's gold.
+o.post(-12.5, 14, 0.9, POOP, 3, 'helm', { bounce: 0.7 });
+for (const [x, z] of [[-15.4, 44], [15.4, 58], [-44.6, 44], [-75.4, 72]]) o.post(x, z, 0.85, 0, 1.8, 'barrel', { bounce: 0.8 });
+for (const x of [-74, -46]) o.post(x, -20, 2.4, POOP, 2, 'heap', { bounce: 0.5 });
 
 const cannon = (x, z, w, offset = 0) => ({ id: 'loose', x, y: 1.3, z, slide: { x: w, y: 0, z: 0 }, period: ROLL.period, offset, boxes: [{ x: 0, y: 0, z: 0, hx: 2.7, hy: 1.3, hz: 1.4 }] });
 const movers = [
@@ -45,7 +49,7 @@ export const rollAt = (tick) => Math.cos((tick * DT * Math.PI * 2) / ROLL.period
 const push = (x, z, tick, y, speed) => { const k = rollAt(tick); return speed > 5 && Math.abs(k) > 0.1 ? { x: Math.sign(k), z: 0, a: ROLL.a * Math.abs(k), max: 7 } : null; };
 
 export default puzzleHole({
-  id: 'broadside', name: 'Broadside', par: 7, theme: 'pirate', music: 'xmas', decor: 'broadside',
+  id: 'broadside', name: 'Broadside', par: 7, theme: 'pirate', music: 'haunted', weather: 'rain', decor: 'broadside',
   describe: "Two galleons locked together in a storm. The decks roll, the cannons are loose, and the cup is on the enemy captain's quarterdeck.",
   tee: { x: 0, z: 0 }, hole, o, movers, push, floor,
   lanes: [R(-HW, HW, STERN, BOW), { x: A.x, z: BOW, r: HW }, R(B.x - HW, B.x + HW, STERN, BOW), { x: B.x, z: BOW, r: HW }, PLANK],

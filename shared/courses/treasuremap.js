@@ -35,7 +35,7 @@ const push = (x, z, tick, y, speed) => {
   return d > 1 && d < ROSE.turn && speed > 4 ? { x: -dz / d, z: dx / d, a: 7, max: 9 } : null;
 };
 export default puzzleHole({
-  id: 'treasuremap', name: "The Captain's Map", par: 7, theme: 'pirate', music: 'sky', decor: 'treasuremap',
+  id: 'treasuremap', name: "The Captain's Map", par: 7, theme: 'pirate', music: 'sky', sheltered: true, decor: 'treasuremap',
   describe: "Play across the treasure map on the captain's desk. Daggers, a bony hand, a spinning compass needle and hot wax stand between you and the X.",
   tee: { x: 0, z: 0 }, hole, o, movers, push, floor, land: (x, z, d) => floor(x, z) * Math.max(0, 1 - d / 5), landSurf: SURF.PATH,
   lanes: [R(-11, 11, -21, 107), R(-131, 11, 85, 107), { x: ROSE.x, z: ROSE.z, r: ROSE.r }, R(-131, -109, 19, 107), R(-131, -50, 19, 41), { x: hole.x, z: hole.z, r: 23 }],
@@ -52,6 +52,8 @@ export default puzzleHole({
     swatch: 'linear-gradient(#3a2416 35%, #ecd6a4 35% 78%, #c0392b 78%)',
     sky: ['#1a0f0a', '#4a2c1a', '#8a5a34'], fog: ['#4a2f1e', 200, 640], sun: '#ffdca0', sunDir: [0.42, 0.82, -0.36], hemi: ['#ffe6c0', '#6a4a30', 1.25], sunI: 1.9,
     cliff: '#7a4c2a', clouds: { n: 0 }, night: true, sea: true, flag: '#c0392b',
+    // Off the edge of the map lies the desk.
+    tint: (x, z) => (x < -157 || x > 37 || z < -29 || z > 125 ? '#7a4526' : null),
     surf: { [SURF.PATH]: '#e6cf9c', [SURF.FAIRWAY]: '#ecd6a4', [SURF.GREEN]: '#ecd6a4', [SURF.TEE]: '#ecd6a4', [SURF.SAND]: '#fff3d8', [SURF.ROCK]: '#e6cf9c' },
   },
 });
