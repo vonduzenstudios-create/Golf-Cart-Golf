@@ -1,6 +1,9 @@
 // Cart configuration: the small serializable object that fully describes how
-// a player's cart looks and sounds. This file has NO imports on purpose, so the
+// a player's cart looks and sounds. This file imports no libraries on purpose, so the
 // Node server can import it to validate configs received from clients.
+// (world-sets.js is plain data, also without imports.)
+
+import { WORLD_SETS } from './world-sets.js';
 
 export const CART_CONFIG_VERSION = 1;
 
@@ -24,7 +27,13 @@ export const CART_DIMENSIONS = Object.freeze({
 });
 const opt = (id, label, group) => (group ? { id, label, group } : { id, label });
 
-/** Every selectable option. Everything is unlocked. */
+/** The world cart sets' options for one key. They carry `world`: they are earned by playing it. */
+const fromWorlds = (key) => WORLD_SETS.flatMap((s) => s.items.filter((i) => i.key === key).map((i) => ({ id: i.id, label: i.label, world: s.world })));
+
+/**
+ * Every selectable option. Those with a `world` are earned (see src/customizer/unlocks.js); the rest are always there.
+ * Earning is only enforced in the player's own garage: it is cosmetic, so everything here is valid from anyone.
+ */
 export const CART_OPTIONS = Object.freeze({
   body: [
     opt('stock', 'Stock'),
@@ -33,6 +42,7 @@ export const CART_OPTIONS = Object.freeze({
     opt('hotrod', 'Hot Rod'),
     opt('cruiser', 'Cruiser'),
     opt('sleigh', 'Sleigh'),
+    ...fromWorlds('body'),
   ],
   // `group` is the heading the garage files the driver under
   driver: [
@@ -115,6 +125,7 @@ export const CART_OPTIONS = Object.freeze({
     opt('star', 'Star'),
     opt('dish', 'Deep Dish'),
     opt('wire', 'Wire'),
+    ...fromWorlds('rims'),
   ],
   tires: [
     opt('standard', 'Standard'),
@@ -130,6 +141,7 @@ export const CART_OPTIONS = Object.freeze({
     opt('rollcage', 'Roll Cage'),
     opt('safari', 'Safari Rack'),
     opt('umbrella', 'Umbrella'),
+    ...fromWorlds('roof'),
   ],
   accessory: [
     opt('none', 'None'),
@@ -138,6 +150,7 @@ export const CART_OPTIONS = Object.freeze({
     opt('cooler', 'Cooler'),
     opt('wing', 'Wing'),
     opt('reindeer', 'Reindeer'),
+    ...fromWorlds('accessory'),
   ],
   underglow: [
     opt('off', 'Off'),
@@ -153,6 +166,7 @@ export const CART_OPTIONS = Object.freeze({
     opt('snow', 'Snow'),
     opt('smoke', 'Smoke'),
     opt('stars', 'Stars'),
+    ...fromWorlds('trail'),
   ],
   horn: [
     opt('beep', 'Beep Beep'),
@@ -236,9 +250,11 @@ export function sanitizeCartConfig(input) {
 /**
  * A random but valid config. Pass a seeded random function to get the same
  * cart on every machine (handy for bots or default player carts).
+ * World options are left out unless `allowed` lets them in.
  * @param {() => number} [random]
+ * @param {(option: object, key: string) => boolean} [allowed]
  */
-export function randomCartConfig(random = Math.random) {
+export function randomCartConfig(random = Math.random, allowed = (o) => !o.world) {
   const pick = (list) => list[Math.floor(random() * list.length) % list.length];
   const hsl = (h, s, l) => {
     const a = s * Math.min(l, 1 - l);
@@ -251,7 +267,7 @@ export function randomCartConfig(random = Math.random) {
   };
   const hue = random();
   const out = { ...DEFAULT_CART_CONFIG };
-  for (const key of Object.keys(CART_OPTIONS)) out[key] = pick(CART_OPTIONS[key]).id;
+  for (const key of Object.keys(CART_OPTIONS)) out[key] = pick(CART_OPTIONS[key].filter((o) => allowed(o, key))).id;
   out.paint = random() < 0.25 ? pick(PAINT_SWATCHES) : hsl(hue, 0.55 + random() * 0.4, 0.42 + random() * 0.2);
   out.accent = hsl((hue + 0.45 + random() * 0.2) % 1, 0.6, 0.45 + random() * 0.15);
   out.decalColor = hsl((hue + 0.3 + random() * 0.4) % 1, 0.8, 0.55);

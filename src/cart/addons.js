@@ -4,6 +4,7 @@
 
 import * as THREE from 'three';
 import { MODEL } from './model.js';
+import { WORLD_LOOKS } from './worlds/index.js';
 import { both, box, cone, cyl, extrudeSide, extrudeUp, mirrorX, place, roundBox, sphere, strut, torus, tube } from './geo.js';
 
 const M = MODEL;
@@ -145,7 +146,7 @@ const ROOFS = {
 };
 
 export function addRoof(parts, assets, config) {
-  (ROOFS[config.roof] || ROOFS.none)(parts, assets, config);
+  (ROOFS[config.roof] || WORLD_LOOKS[config.roof]?.roof || ROOFS.none)(parts, assets, config);
 }
 
 // ----------------------------------------------------------------- kits --
@@ -277,7 +278,7 @@ const KITS = {
 };
 
 export function addKit(parts, assets, config) {
-  return (KITS[config.body] || KITS.stock)(parts, assets, config) || {};
+  return (KITS[config.body] || WORLD_LOOKS[config.body]?.body || KITS.stock)(parts, assets, config) || {};
 }
 
 // ---------------------------------------------------------- accessories --
@@ -331,5 +332,5 @@ const ACCESSORIES = {
 };
 
 export function addAccessory(parts, assets, config) {
-  (ACCESSORIES[config.accessory] || ACCESSORIES.none)(parts, assets, config);
+  (ACCESSORIES[config.accessory] || WORLD_LOOKS[config.accessory]?.accessory || ACCESSORIES.none)(parts, assets, config);
 }
