@@ -147,7 +147,7 @@ function buildTerrainMesh(course, theme) {
 function buildSky(theme) {
   const mat = new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, fog: false,
-    uniforms: { top: { value: new THREE.Color(theme.sky[0]) }, mid: { value: new THREE.Color(theme.sky[1]) }, low: { value: new THREE.Color(theme.sky[2]) }, sunDir: { value: new THREE.Vector3(...theme.sunDir).normalize() }, sunCol: { value: new THREE.Color(theme.sun) }, night: { value: theme.night ? 1 : 0 }, aurora: { value: theme.aurora === false ? 0 : 1 } },
+    uniforms: { top: { value: new THREE.Color(theme.sky[0]) }, mid: { value: new THREE.Color(theme.sky[1]) }, low: { value: new THREE.Color(theme.sky[2]) }, sunDir: { value: new THREE.Vector3(...theme.sunDir).normalize() }, sunCol: { value: new THREE.Color(theme.sun) }, night: { value: theme.night && theme.stars !== false ? 1 : 0 }, aurora: { value: theme.aurora === false ? 0 : 1 } },
     vertexShader: 'varying vec3 vDir; void main(){ vDir = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
     fragmentShader: `
       varying vec3 vDir; uniform vec3 top, mid, low, sunDir, sunCol; uniform float night, aurora;
