@@ -127,5 +127,23 @@ const start = (extra) => {
   check(fast.z > slow.z * 1.15, `a fast carpet lets a ball roll further (${slow.z.toFixed(0)} m, now ${fast.z.toFixed(0)} m)`);
   check(!slow.oob && run({ loft: 0.2, lost: (x, y, z, what) => what === 'ball' && z > 12 }).oob, 'a ball in a marked hazard is lost at any height');
 }
+{
+  // One-way movers, flat drains, and pushes that know how fast the ball is going.
+  const solo = (extra) => { const g = new Game(flat({ loft: 0.2, ...extra }), { mode: 'solo' }), p = g.addPlayer('a', 1); for (let t = 0; t < 230; t++) g.step(); g.events.length = 0; return { g, p }; };
+  const barrel = { id: 'barrel', x: -20, y: 1.5, z: 0, slide: { x: 50, y: 0, z: 0 }, period: 2, loop: true, boxes: [{ x: 0, y: 0, z: 0, r: 1 }] };
+  check(Math.abs(moverPos(barrel, 90).x - 17.5) < 0.1 && Math.abs(moverPos(barrel, 121).x + 19.6) < 0.1, 'a looping part runs one way and starts again');
+  // The ball lies beyond where the barrel starts, off its line: jumping back must not sweep it along.
+  const b = solo({ movers: [{ ...barrel, z: 40 }] });
+  b.p.ball.body.setTranslation({ x: 0, y: 1.8, z: 43.2 }, true);
+  let drift = 0;
+  for (let t = 0; t < 300; t++) { b.g.step(); drift = Math.max(drift, Math.abs(b.p.ball.body.translation().z - 43.2)); }
+  check(drift < 0.5, `a part jumping back to its start leaves a ball beside its track alone (${drift.toFixed(2)} m)`);
+  b.g.free();
+  const roll = (extra) => { const { g, p } = solo(extra); g.applyHit(p.cart, p.ball, { x: 0, y: 0, z: 1 }, { x: 0, y: 0, z: 10 }, 10, { x: 0, y: 1, z: 0 }); let q = null; for (let t = 0; t < 500; t++) { g.step(); q ||= g.events.find((e) => e.t === 'portal'); g.events.length = 0; } const at = { ...p.ball.body.translation() }, v = p.ball.body.linvel(); g.free(); return { q, at, speed: Math.hypot(v.x, v.z) }; };
+  const d = roll({ portals: [{ x: 0, z: 10, y: 0, yaw: Math.PI, r: 3, sink: true, to: { x: 40, z: 0, y: 0, yaw: 0, speed: 8 } }] });
+  check(d.q && d.at.x > 35 && d.at.z > 3, 'a drain takes a ball from any side and sends it off at its own speed');
+  const s = roll({ ballPush: (x, z, tick, y, speed) => (speed > 5 ? { x: 1, z: 0, a: 4, max: 8 } : null) });
+  check(s.at.x > 1 && s.speed < 0.1, `a push can move rolling balls and leave them to settle (${s.at.x.toFixed(1)} m across)`);
+}
 console.log(failed ? `${failed} check(s) failed` : 'All course hook checks passed');
 process.exit(failed ? 1 : 0);

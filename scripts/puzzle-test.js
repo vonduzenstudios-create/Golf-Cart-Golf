@@ -1,6 +1,6 @@
 // The long putt-putt holes (Windmill Wharf, Pirate Cove, Neon Nebula, Candy Land, Haunted Manor): the tee and cup are
 // sound, every pipe and jump pad delivers a ball where it should, a cart can drive the whole way round, and a robot
-// golfer that only knows how to try shots can finish. Pass a hole id to check only that hole; V=1 lists every shot.
+// golfer that only knows how to try shots can finish. Pass hole ids to check only those holes; V=1 lists every shot.
 import { initPhysics, Game } from '../shared/sim.js';
 import { COURSES } from '../shared/courses/index.js';
 import { BALL, RULES } from '../shared/constants.js';
@@ -10,8 +10,8 @@ import { pathLen } from '../shared/courses/wild.js';
 await initPhysics();
 let failed = 0;
 const check = (ok, msg) => { console.log((ok ? '  ok   ' : '  FAIL ') + msg); if (!ok) failed++; };
-const IDS = ['windmill', 'pirate', 'neon', 'candy', 'haunted', 'witch', 'catacombs', 'clocktower', 'ghosttrain'];
-const only = process.argv[2];
+const IDS = ['windmill', 'pirate', 'neon', 'candy', 'haunted', 'witch', 'catacombs', 'clocktower', 'ghosttrain', 'pirateport', 'smugglers', 'treasuremap', 'broadside'];
+const only = process.argv.slice(2);
 
 /** Rams a ball lying at `from` along a heading, with the game's own hit, and follows it until it stops. */
 function shot(c, from, yaw, speed, startTick = 0) {
@@ -97,7 +97,7 @@ function drive(c) {
 }
 
 for (const id of IDS) {
-  if (only && only !== id) continue;
+  if (only.length && !only.includes(id)) continue;
   const c = COURSES.find((k) => k.id === id);
   if (!c.outOfPlay) continue;
   console.log(`${c.name} (par ${c.par}, ${c.length} m, ${c.decks.length} walls, ${c.props.length} props)`);
@@ -120,7 +120,9 @@ for (const id of IDS) {
   }
   for (const [k, p] of (c.pads || []).entries()) {
     const l = Math.hypot(p.to.x - p.x, p.to.z - p.z), ux = (p.to.x - p.x) / l, uz = (p.to.z - p.z) / l;
-    const r = shot(c, { x: p.x - ux * 9, z: p.z - uz * 9 }, Math.atan2(ux, uz), 16);
+    // A pad may name the heading it is reached on (`from`), when the straight line to it is not open.
+    const yaw = p.from ?? Math.atan2(ux, uz);
+    const r = shot(c, { x: p.x - Math.sin(yaw) * 9, z: p.z - Math.cos(yaw) * 9 }, yaw, 16);
     check(r.pads > 0 && !r.oob && c.out(r.x, r.z) < 0, `pad ${k + 1} throws a ball to the next part (${r.x.toFixed(0)}, ${r.z.toFixed(0)})`);
   }
   // Wherever a shot goes, the ball ends up somewhere a cart can reach it: on the ground inside the lanes.

@@ -6,13 +6,14 @@
 // Lane edges sit on odd metres and pits on even ones, which lines them up with the 2 m terrain grid.
 import { SURF } from '../constants.js';
 import { lerp, smoothstep, pathDist } from '../math.js';
-import { rect, disc, pathLen, contourWalls } from './wild.js';
+import { rect, disc, alongPath, pathLen, contourWalls } from './wild.js';
 import { collector } from './adventure-kit.js';
 
 export const WALL = { h: 2.6, slick: true, bounce: 0.8 };
 const BANK = { h: 3.4, slick: true, bounce: 1.02 };
 
-const shape = (s, x, z) => (s.r ? disc(x, z, s.x, s.z, s.r) : rect(x, z, s.x0, s.x1, s.z0, s.z1));
+// A lane is a rectangle { x0, x1, z0, z1 }, a disc { x, z, r } or a winding way { pts: [[x, z], ...], w } that is w metres to either side.
+const shape = (s, x, z) => (s.pts ? alongPath(x, z, s.pts).d - s.w : s.r ? disc(x, z, s.x, s.z, s.r) : rect(x, z, s.x0, s.x1, s.z0, s.z1));
 /** Is (x, z) inside a rectangle or disc, `pad` metres in from its edge? */
 export const within = (s, x, z, pad = 0) => shape(s, x, z) < -pad;
 export const R = (x0, x1, z0, z1, rest = {}) => ({ x0, x1, z0, z1, ...rest });
@@ -66,7 +67,8 @@ export function puzzleHole(spec) {
     return SURF.FAIRWAY;
   }
   const B = spec.bounds || (() => {
-    const pad = land ? margin + 4 : 6, xs = lanes.flatMap((s) => (s.r ? [s.x - s.r, s.x + s.r] : [s.x0, s.x1])), zs = lanes.flatMap((s) => (s.r ? [s.z - s.r, s.z + s.r] : [s.z0, s.z1]));
+    const pad = land ? margin + 4 : 6, ends = (s, i, c, a, b) => (s.pts ? s.pts.flatMap((p) => [p[i] - s.w, p[i] + s.w]) : s.r ? [s[c] - s.r, s[c] + s.r] : [s[a], s[b]]);
+    const xs = lanes.flatMap((s) => ends(s, 0, 'x', 'x0', 'x1')), zs = lanes.flatMap((s) => ends(s, 1, 'z', 'z0', 'z1'));
     const even = (v) => Math.round(v / 2) * 2;
     return { minX: even(Math.min(...xs) - pad), maxX: even(Math.max(...xs) + pad), minZ: even(Math.min(...zs) - pad), maxZ: even(Math.max(...zs) + pad) };
   })();
@@ -80,9 +82,9 @@ export function puzzleHole(spec) {
   if (o) decks.push(...o.decks);
   const portals = pipes.map((p) => ({ ...p, y: floor(p.x, p.z), to: { ...p.to, y: floor(p.to.x, p.to.z) } }));
   const pads = (spec.pads || []).map((p) => ({ ...p, y: floor(p.x, p.z), to: { ...p.to, y: floor(p.to.x, p.to.z) } }));
-  const ballPush = strips.length || push ? (x, z, tick) => {
+  const ballPush = strips.length || push ? (x, z, tick, y, speed) => {
     for (const s of strips) if (x > s.x0 && x < s.x1 && z > s.z0 && z < s.z1) return s;
-    return push ? push(x, z, tick) : null;
+    return push ? push(x, z, tick, y, speed) : null;
   } : undefined;
   const path = spec.path;
   return {

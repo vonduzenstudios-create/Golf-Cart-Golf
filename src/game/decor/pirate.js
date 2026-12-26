@@ -2,28 +2,8 @@
 // cannon, the kraken and Treasure Island. Colliders live in shared/courses/pirate.js; this only draws.
 import * as THREE from 'three';
 import { Kit, build, many, banks, pipes, walls, slab, merge, mat4, of, solidsOf, sheet, limb, loft, drawMovers, flames, hash, liquid } from '../puzzle-kit.js';
+import { PLANK, DARK, BONE, ROPE, IRON, barrel, cannon, skullFace } from '../pirate-kit.js';
 
-const PLANK = ['#9c6b3f', '#8a5a34', '#a97848', '#7f5230'], DARK = '#5b3a22', BONE = '#efe6cf', ROPE = '#d9c18a', IRON = '#34363f';
-const barrel = (k, c = 0) => {
-  k.lathe(0, 0, 0, [[0, 0], [1.05, 0], [1.3, 0.8], [1.35, 1.45], [1.3, 2.1], [1.05, 2.9], [0.95, 2.9], [0.95, 2.75], [0, 2.75]], (x, y, z) => PLANK[(Math.floor(((Math.atan2(z, x) + Math.PI) / (Math.PI * 2)) * 16) + c) % 4], 16);
-  for (const [y, r] of [[0.45, 1.23], [1.45, 1.38], [2.45, 1.23]]) k.torus(0, y, 0, r, 0.09, IRON);
-};
-const cannon = (k) => {
-  // Muzzle towards +z.
-  k.within(mat4(0, 1.9, 0, Math.PI / 2 - 0.06), () => k.lathe(0, -2.6, 0, [[0, 0], [0.5, 0.1], [1.15, 0.5], [1.2, 1.4], [1.05, 1.6], [1, 3.4], [1.08, 3.5], [0.9, 5.2], [1.15, 5.5], [1.1, 5.9], [0.7, 5.9], [0.7, 5.2], [0, 5.2]], IRON, 18));
-  k.ball(0, 1.95, -3, 0.38, IRON);
-  for (const s of [-1, 1]) {
-    k.box(s * 1.35, 1.1, -0.6, 0.35, 1.5, 3.8, '#8a5a34').box(s * 1.35, 1.9, 0.5, 0.35, 0.6, 1.4, '#8a5a34');
-    for (const z of [0.9, -1.9]) k.cyl(s * 1.75, 0.65, z, 0.7, 0.7, 0.4, DARK, 14, 0, 0, Math.PI / 2).cyl(s * 1.98, 0.65, z, 0.22, 0.22, 0.12, '#d9a520', 10, 0, 0, Math.PI / 2);
-  }
-  k.box(0, 0.65, 0.9, 3.4, 0.3, 0.3, IRON).box(0, 0.65, -1.9, 3.4, 0.3, 0.3, IRON);
-};
-const skullFace = (k, s = 1) => k.within(mat4(0, 0, 0, 0, 0, 0, s), () => {
-  k.ball(0, 0.35, 0, 1, BONE, 0.95, 0.5).round(0, -0.6, 0.02, 1.1, 0.6, 0.8, 0.15, BONE);
-  for (const e of [-1, 1]) k.ball(e * 0.4, 0.35, 0.36, 0.28, '#1b1726', 1, 0.6);
-  k.add(new THREE.ConeGeometry(0.13, 0.25, 3), '#1b1726', mat4(0, -0.05, 0.5));
-  for (let i = -2; i <= 2; i++) k.box(i * 0.19, -0.75, 0.42, 0.05, 0.3, 0.05, '#1b1726');
-});
 
 function ship(course) {
   const S = course.ship, group = new THREE.Group(), z0 = S.z0, L = S.z1 - S.z0;
