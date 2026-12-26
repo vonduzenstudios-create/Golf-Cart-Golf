@@ -23,6 +23,17 @@ Tall hats need headroom, so any roof is raised (its posts stretch) by just enoug
 
 Each driver is fetched only when a cart first uses it and is added to the cart when it arrives, so a cart never waits for its driver and nobody downloads characters they never see. `loadDriverAssets(ids)` preloads specific ones.
 
+## World sets
+
+Each world in `shared/worlds/` has a cart set: rims, a boost trail, an accessory, a roof and a body kit, all cosmetic. They are ordinary options whose id is the world's id (`{ roof: 'pirate' }`) and whose entry in `CART_OPTIONS` carries `world`. Sinking your ball on a world's holes, in any mode, earns the pieces in order, one per new hole in a world of five. `src/customizer/unlocks.js` keeps that in `localStorage` under `gcg.unlocks.v1`. Locked pieces can be tried on in the garage but are never saved. The server accepts any piece from anyone, since nothing depends on it.
+
+To add a set for a new world:
+
+1. Add an entry to `WORLD_SETS` in `world-sets.js`: the world's id, five labels and the set's colours.
+2. Add `worlds/<world>.js` with the five looks and list it in `worlds/index.js`. `worlds/kit.js` has the helpers.
+
+`node scripts/unlocks-test.js` checks that both halves are there.
+
 ## Conventions
 
 - Y is up, the cart faces +Z, 1 unit is 1 metre.
@@ -63,7 +74,7 @@ A flat JSON object of about 350 bytes. Send it over the network as is.
 
 | Key | Values |
 | --- | --- |
-| `body` | `stock`, `sport`, `offroad`, `hotrod`, `cruiser`, `sleigh` |
+| `body` | (these and `rims`, `roof`, `accessory`, `trail` also take a world id, see World sets) `stock`, `sport`, `offroad`, `hotrod`, `cruiser`, `sleigh` |
 | `driver` | `none` or any id in `CART_OPTIONS.driver` (52 characters, e.g. `cow`, `pirate`, `witch`, `pug`) |
 | `paint`, `accent` | `#rrggbb` (`paint` is the player's primary colour) |
 | `finish` | `gloss`, `matte`, `metallic`, `pearl`, `chrome`, `neon` |
@@ -78,7 +89,7 @@ A flat JSON object of about 350 bytes. Send it over the network as is.
 
 `CART_OPTIONS` holds the same lists with display labels.
 
-Always pass configs from other players through `sanitizeCartConfig(untrusted)`. It returns a complete valid config whatever it is given. `src/cart/config.js` has no imports, so the Node server can use it too.
+Always pass configs from other players through `sanitizeCartConfig(untrusted)`. It returns a complete valid config whatever it is given. `src/cart/config.js` imports only plain data, so the Node server can use it too.
 
 ## Cart API (`src/cart/index.js`)
 
@@ -93,7 +104,7 @@ Always pass configs from other players through `sanitizeCartConfig(untrusted)`. 
 | `createBoostTrail(config)` | Returns `{ object3D, update(dt, cart, { active, velocity, intensity }), clear(), dispose() }`. Particles live in world space. |
 | `playHorn(idOrConfig, audioContext?, destination?, volume?)` | Small WebAudio fallback. Returns the duration in seconds. |
 | `DEFAULT_CART_CONFIG`, `CART_OPTIONS`, `CART_DIMENSIONS`, `PAINT_SWATCHES` | Data. |
-| `sanitizeCartConfig`, `randomCartConfig(random?)`, `seededRandom(seed)`, `cartConfigsEqual` | Config helpers. |
+| `sanitizeCartConfig`, `randomCartConfig(random?, allowed?)`, `seededRandom(seed)`, `cartConfigsEqual` | Config helpers. |
 | `setOutlineThickness(metres)` | Ink line width for all carts (default 0.016). |
 
 Carts use `MeshToonMaterial`, so they are lit by whatever lights are in the scene. Paint highlights follow the first directional light. Meshes have `castShadow` set.

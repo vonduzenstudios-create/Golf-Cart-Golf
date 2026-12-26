@@ -72,7 +72,7 @@ function play(c, max = 12) {
 }
 
 const only = process.argv.slice(2);
-for (const id of ['kitchen', 'backyard', 'bedroom', 'bathroom']) {
+for (const id of ['kitchen', 'backyard', 'bedroom', 'bathroom', 'livingroom', 'garage']) {
   if (only.length && !only.includes(id)) continue;
   const c = courseById(id);
   console.log(c.name);
@@ -137,6 +137,42 @@ for (const id of ['kitchen', 'backyard', 'bedroom', 'bathroom']) {
     check(short.z < 30, `the yellow pipe comes out by the shower (${short.x.toFixed(0)}, ${short.z.toFixed(0)}${short.holed ? ', in' : ''})`);
     check(bath.z < 0 && !bath.oob, `the blue pipe floats a ball down the bath (${bath.x.toFixed(0)}, ${bath.z.toFixed(0)}${bath.holed ? ', in' : ''})`);
     check(back.z > 50 && back.x > -20, `the red pipe flushes it back to the towel (${back.x.toFixed(0)}, ${back.z.toFixed(0)})`);
+  }
+  if (id === 'livingroom') {
+    // A hard ram that comes off the side wall gets through both rows of cards; one straight at the king does not.
+    const far = (vx) => { let z = 0; shoot(c, at(c, 0, 0), { x: vx, y: 6, z: 54 }, { seconds: 4, each: (b) => { z = Math.max(z, b.translation().z); } }); return z; };
+    const bank = far(12), king = far(0);
+    check(bank > 54 && king < 32, `a bank shot beats the cards (z ${bank.toFixed(0)}) and a straight one does not (z ${king.toFixed(0)})`);
+    const swing = [0, 40, 80, 120, 160, 200].map((tick0) => roll(46, 149, 18, 0, { tick0, seconds: 1.4 }).x);
+    check(Math.min(...swing) < 60 && Math.max(...swing) > 62, `the pendulum stops some shots and lets others by (x ${swing.map((x) => x.toFixed(0)).join(', ')})`);
+    const up = roll(87, 149, 9, 0);
+    check(up.y > c.up, `the sheet music carries a ball up to the piano (y ${up.y.toFixed(1)})`);
+    const fly = roll(80, 134, 0, -10);
+    check(fly.y > c.up && fly.x > c.keys.x0 && fly.z < 80, `the cushion springs a ball on to the keys (${fly.x.toFixed(0)}, ${fly.z.toFixed(0)})`);
+    const ride = [60, 200].map((tick0) => roll(134, 100, 0, -7, { tick0, seconds: 1.8 }).z);
+    check(ride[0] < 75 && ride[1] > 86, `the run of notes carries a slow ball along the keys (z ${ride[0].toFixed(0)}, or ${ride[1].toFixed(0)} between runs)`);
+    const spin = [0, 330].map((tick0) => roll(c.record.x, c.record.z + 22, 0, 0, { tick0, seconds: 1.5 }));
+    check(Math.abs(spin[0].x - c.record.x) > 3 && Math.abs(spin[1].x - c.record.x) < 1, `the record carries a ball only while it turns (${spin.map((s) => (s.x - c.record.x).toFixed(1)).join(' m and ')} m)`);
+    check(roll(134, 51, -14, 0).oob, 'a ball through the gap in the piano rail is out of bounds');
+  }
+  if (id === 'garage') {
+    const saw = [0, 40, 80, 120, 160, 200].map((tick0) => roll(0, 20, 0, 24, { tick0, seconds: 1.4 }).z);
+    check(Math.min(...saw) < 34 && Math.max(...saw) > 38, `the saw stops some shots and lets others by (z ${saw.map((z) => z.toFixed(0)).join(', ')})`);
+    // The same line with and without a magnet in reach.
+    const bent = roll(-7, 66, 0, 24, { seconds: 2 });
+    check(bent.x < -14, `a magnet bends a straight shot round the plank (to ${bent.x.toFixed(0)}, ${bent.z.toFixed(0)})`);
+    const [back, long, up] = c.tins.map((t) => roll(-76, t.z, -14, 0));
+    check(up.y > c.bench && up.z < 5, `the green tin leads up to the bench (${up.x.toFixed(0)}, ${up.z.toFixed(0)})`);
+    check(long.x < -98 && long.y < 3, `the purple tin takes the long way round (${long.x.toFixed(0)}, ${long.z.toFixed(0)})`);
+    check(Math.abs(back.x) < 13 && back.z < 60, `the orange tin sends the ball back (${back.x.toFixed(0)}, ${back.z.toFixed(0)})`);
+    const climb = roll(-167, 86, 0, -10);
+    check(climb.y > c.bench, `the tape measure carries a ball up to the bench (y ${climb.y.toFixed(1)})`);
+    const vice = [0, 60, 120, 180, 240, 300].map((tick0) => roll(-167, 30, 0, -26, { tick0, seconds: 1.4 }));
+    check(vice.some((r) => r.z > 14) && vice.some((r) => r.z < 11) && vice.every((r) => !r.oob), `the vice stops some shots and lets others by (z ${vice.map((r) => r.z.toFixed(0)).join(', ')})`);
+    const fan = [0, 210].map((tick0) => roll(c.fan.x, -46, 0, 0, { tick0, seconds: 5 }));
+    check(fan[0].oob && !fan[1].oob, 'the fan blows a ball off the bench only while it is on');
+    const cog = [0, 60, 120, 180, 240, 300, 360].map((tick0) => roll(-82, c.hole.z, 14, 0, { tick0, seconds: 5 }));
+    check(cog.some((r) => r.holed) && cog.some((r) => !r.holed), `the cog lets ${cog.filter((r) => r.holed).length} of ${cog.length} shots through to the cup`);
   }
   const bot = play(c);
   check(bot.strokes >= 2 && bot.strokes <= c.par + 2, `a simple bot holes out in ${bot.strokes} (par ${c.par}): ${bot.log.join(' > ')}`);

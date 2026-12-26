@@ -40,7 +40,7 @@ const actions = {
     wire(session);
     session.start();
   },
-  create(isPrivate) { goOnline({ t: 'create', name: ui.getName(), cart, private: !!isPrivate }); },
+  create(isPrivate) { goOnline({ t: 'create', name: ui.getName(), cart, private: !!isPrivate, course: localStorage.getItem('gcg.course') }); },
   watchRooms,
   setPrivate(on) { session?.send?.({ t: 'private', on: !!on }); },
   join(code) { goOnline({ t: 'join', code, name: ui.getName(), cart }); },
@@ -79,6 +79,11 @@ const view = new GameView(canvas, input, ui);
 
 function wire(s) {
   view.setSession(s);
+  s.on('event', (e) => {
+    if (e.t !== 'holed' || e.id !== s.myId || !s.game) return;
+    const won = customizerMod?.recordHole?.(s.game.course.id) || [];
+    if (won.length) ui.unlocked(won);
+  });
   s.on('hole', () => { playing = true; paused = false; finalShown = false; input.enabled = true; });
   s.on('holeEnd', (m) => {
     const g = s.game;
@@ -94,6 +99,7 @@ function wire(s) {
     sound.music('menu');
     ui.final({
       players, card: m.card, mode: m.mode, myId: s.myId,
+      solo: !s.online,
       menuLabel: s.online ? 'Back to lobby' : 'Play again',
       again: () => (s.online ? actions.backToLobby() : actions.solo(soloHoles)),
     });

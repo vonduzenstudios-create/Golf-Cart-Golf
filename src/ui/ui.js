@@ -1,11 +1,17 @@
 // DOM user interface: menus, lobby, HUD, scorecards.
 import { COURSES, COURSE_SETS, courseSetById } from '../../shared/courses/index.js';
+import { WORLD_SIZE, worldOfCourse } from '../../shared/worlds/index.js';
 import { PLAYER_COLORS, RULES } from '../../shared/constants.js';
-import { sound } from '../optional.js';
+import { customizerMod, sound } from '../optional.js';
 import { WEATHER_CHOICES, choiceName, cleanChoice } from '../../shared/weather.js';
 import { LIGHTING_CHOICES, LIGHTING_NAMES, cleanLighting } from '../../shared/lighting.js';
 import { BAND_CHOICES, getCel, setCel, resetCel, celRange } from '../gfx/cel.js';
 
+/** How much of a world's cart set the player has earned, for its card in the picker. */
+const cartSetLine = (world) => {
+  const p = customizerMod?.setProgress?.(world);
+  return p ? `<em>🔓 Cart set: ${p.items.filter((i) => i.unlocked).length} of ${p.items.length}</em>` : '';
+};
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const el = (html) => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild; };
 const SWATCH = { green: 'linear-gradient(#bfe6ff 45%, #6ec24f 45%)', sky: 'linear-gradient(#9fd6ff 55%, #fff 55% 62%, #78cc55 62%)', christmas: 'linear-gradient(#2b3f7a 45%, #f2f7ff 45%)',
@@ -14,6 +20,10 @@ const SWATCH = { green: 'linear-gradient(#bfe6ff 45%, #6ec24f 45%)', sky: 'linea
   haunted: 'linear-gradient(#3a2460 45%, #f07c1e 45% 55%, #6b4ea0 55%)',
   space: 'linear-gradient(#140a33 50%, #29f3ff 50% 55%, #3a2c8f 55% 92%, #ff3df2 92%)',
   putt: 'linear-gradient(#aee0ff 40%, #2e9fd8 40% 55%, #2fae58 55% 80%, #c4553f 80%)' };
+
+// A world still being built says how many of its five holes are ready.
+const holeCount = (s) => (s.world && s.holes.length < WORLD_SIZE ? `${s.holes.length} of ${WORLD_SIZE} holes` : `${s.holes.length} holes`);
+const parOf = (s) => s.holes.reduce((a, i) => a + COURSES[i].par, 0);
 
 const WX_ICON = { clear: '☀️', rain: '🌧️', snow: '❄️', wind: '💨', fog: '🌫️' };
 const MODE_NAME = { classic: 'Classic', together: 'Together', chaos: 'Chaos', solo: 'Solo' };
@@ -99,26 +109,41 @@ export class UI {
     this.click(n, '[data-a]', back);
   }
 
-  solo(setId = localStorage.getItem('gcg.course')) {
+  /** Solo, step one: choose a world, or one of the other courses. */
+  solo() {
+    const last = localStorage.getItem('gcg.course');
+    const card = (s) => `<button class="card world" data-c="${s.id}" ${s.id === last ? 'autofocus' : ''}><span class="swatch" style="background:${s.swatch}"><i>${s.icon}</i></span><b>${esc(s.name)}</b><em>${holeCount(s)} · par ${parOf(s)}</em>${s.world ? cartSetLine(s.id) : ''}<small>${esc(s.describe)}</small></button>`;
+    const n = this.show(el(`
+      <div class="screen"><div class="panel wide">
+        <h2>Choose a world</h2>
+        <div class="cards worlds">${COURSE_SETS.filter((s) => s.world).map(card).join('')}</div>
+        <h3>Other courses</h3>
+        <div class="cards worlds">${COURSE_SETS.filter((s) => !s.world).map(card).join('')}</div>
+        <div class="row" style="margin-top:16px"><button class="btn plain" data-a="back">Back</button></div>
+      </div></div>`));
+    this.click(n, '[data-c]', (e, b) => { localStorage.setItem('gcg.course', b.dataset.c); this.soloHoles(b.dataset.c); });
+    this.click(n, '[data-a]', () => this.menu());
+  }
+
+  /** Solo, step two: play the whole world, or one hole of it. */
+  soloHoles(setId) {
     const set = courseSetById(setId);
-    const pars = set.holes.reduce((a, i) => a + COURSES[i].par, 0);
     const n = this.show(el(`
       <div class="screen"><div class="panel">
-        <h2>Solo play</h2>
-        <div class="row tabs">${COURSE_SETS.map((c) => `<button class="btn small ${c.id === set.id ? 'on' : 'plain'}" data-c="${c.id}">${esc(c.name)}</button>`).join('')}</div>
-        <p>${esc(set.describe)} Pick a hole, or play the round.</p>
-        <div class="cards">${set.holes.map((i, k) => { const c = COURSES[i]; return `<button class="card" data-h="${i}"><div class="swatch" style="background:${SWATCH[c.theme] || c.look?.swatch}"></div><b>${set.holes.length > 3 ? `${k + 1}. ` : ''}${esc(c.name)}</b>Par ${c.par}${c.length ? ` · ${c.length} m` : ''}<small>${esc(c.describe || '')}</small></button>`; }).join('')}</div>
+        <h2>${set.icon} ${esc(set.name)}</h2>
+        <p>${esc(set.describe)}${set.holes.length > 1 ? ' Play the round, or pick a hole.' : ''}</p>
+        <div class="row" style="margin:14px 0"><button class="btn" data-h="all" autofocus>${set.holes.length > 1 ? `Play all ${set.holes.length} holes` : 'Play'} (par ${parOf(set)})</button></div>
+        <div class="cards">${set.holes.map((i, k) => { const c = COURSES[i]; return `<button class="card" data-h="${i}"><div class="swatch" style="background:${SWATCH[c.theme] || c.look?.swatch || set.swatch}"></div><b>${set.holes.length > 1 ? `${k + 1}. ` : ''}${esc(c.name)}</b>Par ${c.par}${c.length ? ` · ${c.length} m` : ''}<small>${esc(c.describe || '')}</small></button>`; }).join('')}</div>
         <div class="row" style="margin-top:14px">${weatherSelect(cleanChoice(localStorage.getItem('gcg.weather')))}${lightingSelect(cleanLighting(localStorage.getItem('gcg.lighting')))}</div>
-        <div class="row" style="margin-top:16px"><button class="btn" data-h="all" autofocus>Play all ${set.holes.length} holes (par ${pars})</button><button class="btn plain" data-h="back">Back</button></div>
+        <div class="row" style="margin-top:16px"><button class="btn plain" data-h="back">Back to worlds</button></div>
       </div></div>`));
     const pick = n.querySelector('#wx');
     pick.addEventListener('change', () => localStorage.setItem('gcg.weather', pick.value));
     const lt = n.querySelector('#lt');
     lt.addEventListener('change', () => localStorage.setItem('gcg.lighting', lt.value));
-    this.click(n, '[data-c]', (e, b) => { localStorage.setItem('gcg.course', b.dataset.c); this.solo(b.dataset.c); });
     this.click(n, '[data-h]', (e, b) => {
       const h = b.dataset.h;
-      if (h === 'back') this.menu();
+      if (h === 'back') this.solo();
       else this.actions.solo(h === 'all' ? set.holes : [Number(h)], pick.value, lt.value);
     });
   }
@@ -152,7 +177,7 @@ export class UI {
       const focused = document.activeElement?.dataset?.code;
       box.innerHTML = rooms.length ? rooms.map((r) => `
         <div class="room">
-          <div class="who"><b>${esc(r.host)}'s room</b><span class="muted">${MODE_NAME[r.mode] || 'Classic'} · ${esc(courseSetById(r.course).name)} · ${r.state === 'waiting' ? 'Waiting to start' : esc(r.state)}</span></div>
+          <div class="who"><b>${esc(r.host)}'s room</b><span class="muted">${MODE_NAME[r.mode] || 'Classic'} · ${courseSetById(r.course).icon} ${esc(courseSetById(r.course).name)} · ${r.state === 'waiting' ? 'Waiting to start' : esc(r.state)}</span></div>
           <div class="seats" title="Players">${Array.from({ length: r.max }, (_, i) => `<span class="dot" style="background:${i < r.n ? PLAYER_COLORS[i % 4] : 'transparent'}"></span>`).join('')}<b>${r.n}/${r.max}</b></div>
           <button class="btn small" data-code="${esc(r.code)}" aria-label="Join ${esc(r.host)}'s room">Join</button>
         </div>`).join('') : '<p class="muted">No open rooms right now. Create one and it will show up here for everyone.</p>';
@@ -173,16 +198,21 @@ export class UI {
 
   lobby(room, myId) {
     const host = room.host === myId;
+    const set = courseSetById(room.course);
+    // The lobby is rebuilt on every change to the room, so keep the host's place in it.
+    const scroll = this.screen?.dataset.lobby ? this.screen.scrollTop : 0;
+    const focused = this.screen?.contains(document.activeElement) ? document.activeElement.dataset.course : null;
+    const tile = (s) => `<button class="tile ${s.id === set.id ? 'on' : ''}" data-course="${s.id}" aria-pressed="${s.id === set.id}"><span class="swatch" style="background:${s.swatch}"><i>${s.icon}</i></span><b>${esc(s.name)}</b></button>`;
     const n = this.show(el(`
-      <div class="screen"><div class="panel">
+      <div class="screen" data-lobby="1"><div class="panel ${host ? 'wide host' : ''}">
         <h2>Room code</h2>
         <div class="code-big">${esc(room.code)}</div>
         <p class="muted" style="text-align:center">${room.private ? 'Private room. Friends open this page, choose Play online, and enter the code.' : 'This room is listed under Play online for anyone to join. Friends can also enter the code.'}</p>
         <ul class="plist">${room.players.map((p) => `<li><span class="dot" style="background:${PLAYER_COLORS[p.slot % 4]}"></span>${esc(p.name)}${p.id === room.host ? ' <span class="muted">host</span>' : ''}${p.id === myId ? ' <span class="muted">(you)</span>' : ''}</li>`).join('')}</ul>
         <div class="row"><button class="btn small ${room.mode === 'classic' ? 'on' : 'plain'}" data-a="classic" ${host ? '' : 'disabled'}>Classic</button><button class="btn small ${room.mode === 'together' ? 'on' : 'plain'}" data-a="together" ${host ? '' : 'disabled'}>Together</button><button class="btn small ${room.mode === 'chaos' ? 'on' : 'plain'}" data-a="chaos" ${host ? '' : 'disabled'}>Chaos</button></div>
         <p class="muted" style="text-align:center">${MODE_BLURB[room.mode] || MODE_BLURB.classic}</p>
-        <div class="row">${COURSE_SETS.map((c) => `<button class="btn small ${c.id === courseSetById(room.course).id ? 'on' : 'plain'}" data-course="${c.id}" ${host ? '' : 'disabled'}>${esc(c.name)}</button>`).join('')}</div>
-        <p class="muted" style="text-align:center">${esc(courseSetById(room.course).describe)}</p>
+        <div class="picked"><span class="swatch" style="background:${set.swatch}"><i>${set.icon}</i></span><div><b>${esc(set.name)}</b><span>${holeCount(set)} · par ${parOf(set)}</span><small>${esc(set.describe)}</small></div></div>
+        ${host ? `<div class="tiles" role="group" aria-label="World">${[...COURSE_SETS.filter((s) => s.world), ...COURSE_SETS.filter((s) => !s.world)].map(tile).join('')}</div>` : ''}
         <div class="row">${weatherSelect(cleanChoice(room.weather), !host)}${lightingSelect(cleanLighting(room.lighting), !host)}</div>
         <div class="row" style="margin-top:10px">
           ${host ? '<button class="btn" data-a="start" autofocus>Start game</button>' : '<p><b>Waiting for the host to start…</b></p>'}
@@ -191,7 +221,9 @@ export class UI {
       </div></div>`));
     n.querySelector('#wx').addEventListener('change', (e) => this.actions.setWeather(e.target.value));
     n.querySelector('#lt').addEventListener('change', (e) => this.actions.setLighting?.(e.target.value));
-    this.click(n, '[data-course]', (e, b) => this.actions.setCourse?.(b.dataset.course));
+    if (focused) n.querySelector(`[data-course="${focused}"]`)?.focus({ preventScroll: true });
+    n.scrollTop = scroll;
+    this.click(n, '[data-course]', (e, b) => { localStorage.setItem('gcg.course', b.dataset.course); this.actions.setCourse?.(b.dataset.course); });
     this.click(n, '[data-a]', (e, b) => ({
       classic: () => this.actions.setMode('classic'), chaos: () => this.actions.setMode('chaos'), together: () => this.actions.setMode('together'), start: () => this.actions.start(), private: () => this.actions.setPrivate(!room.private),
       garage: () => this.actions.garage(() => this.actions.backToLobby()), leave: () => this.actions.leave(),
@@ -328,11 +360,12 @@ export class UI {
     chip.innerHTML = wx ? `${WX_ICON[wx.id] || ''} ${esc(wx.name)}${wx.s > 0 ? ' · <i class="windarrow" id="h-windarrow">↑</i> <span id="h-windspeed"></span>' : ''}` : '';
     this.lastWind = '';
     this.q('h-name').textContent = course.name;
-    this.q('h-sub').textContent = `Hole ${index + 1} of ${total} · Par ${course.par} · ${MODE_NAME[mode] || 'Classic'}`;
+    const world = total > 1 ? worldOfCourse(course.id) : null;
+    this.q('h-sub').textContent = `${world ? `${world.name} · ` : ''}Hole ${index + 1} of ${total} · Par ${course.par} · ${MODE_NAME[mode] || 'Classic'}`;
     this.q('h-overlay').innerHTML = '';
     this.q('h-overlay').style.pointerEvents = 'none';
     this.holeInfo = { index, total, course, mode };
-    if (index === 0) this.parByHole = [];
+    if (index === 0) { this.parByHole = []; this.won = []; }
     this.parByHole[index] = course.par;
   }
 
@@ -424,14 +457,26 @@ export class UI {
       </table>`;
   }
 
+  /** Cart pieces the player just earned, from the customizer's recordHole(). */
+  unlocked(items) {
+    this.won = [...(this.won || []), ...items];
+    sound.play('confirm');
+    this.toast(`🔓 Unlocked: ${items.map((i) => i.label).join(', ')} (${items[0].name} cart set)`, 'big long');
+  }
+
+  wonHtml() {
+    return this.won?.length ? `<p class="won">🔓 New in your garage: ${this.won.map((i) => esc(i.label)).join(', ')}</p>` : '';
+  }
+
   holeEnd({ players, card, mode, myId, last, headline }) {
     if (!this.hudEl) return;
     this.cardPinned = true;
-    this.q('h-overlay').innerHTML = `<div class="panel">${this.cardHtml(players, card, mode, myId, headline)}<p class="muted" style="text-align:center">${last ? 'Final results coming up…' : 'Next hole starting…'}</p></div>`;
+    this.q('h-overlay').innerHTML = `<div class="panel">${this.cardHtml(players, card, mode, myId, headline)}${this.wonHtml()}<p class="muted" style="text-align:center">${last ? 'Final results coming up…' : 'Next hole starting…'}</p></div>`;
     setTimeout(() => { this.cardPinned = false; }, (RULES.holeEndDelay - 0.3) * 1000);
   }
 
-  final({ players, card, mode, myId, again, menuLabel }) {
+  final(args) {
+    const { players, card, mode, myId, again, menuLabel, solo } = args;
     this.cardPinned = false;
     const chaos = mode === 'chaos';
     const totals = players.map((p) => ({ p, t: (card[p.id] || []).reduce((a, b) => a + (b || 0), 0) })).sort((a, b) => (chaos ? b.t - a.t : a.t - b.t));
@@ -445,8 +490,10 @@ export class UI {
       headline = `Round complete: ${totals[0].t} stroke${totals[0].t === 1 ? '' : 's'} (${d === 0 ? 'level par' : d > 0 ? `${d} over par` : `${-d} under par`})`;
     }
     this.hideHud();
-    const n = this.show(el(`<div class="screen"><div class="panel">${this.cardHtml(players, card, mode, myId, headline)}
-      <div class="row" style="margin-top:16px"><button class="btn" data-a="again" autofocus>${esc(menuLabel)}</button><button class="btn plain" data-a="menu">Main menu</button></div></div></div>`));
-    this.click(n, '[data-a]', (e, b) => (b.dataset.a === 'again' ? again() : this.actions.leave()));
+    const n = this.show(el(`<div class="screen"><div class="panel">${this.cardHtml(players, card, mode, myId, headline)}${this.wonHtml()}
+      <div class="row" style="margin-top:16px"><button class="btn" data-a="again" autofocus>${esc(menuLabel)}</button>${this.won?.length ? '<button class="btn alt" data-a="garage">Garage</button>' : ''}${solo ? '<button class="btn alt" data-a="worlds">Choose a world</button>' : ''}<button class="btn plain" data-a="menu">Main menu</button></div></div></div>`));
+    this.click(n, '[data-a]', (e, b) => ({
+      again, garage: () => this.actions.garage(() => this.final(args)), menu: () => this.actions.leave(), worlds: () => { this.actions.leave(); this.solo(); },
+    })[b.dataset.a]());
   }
 }
